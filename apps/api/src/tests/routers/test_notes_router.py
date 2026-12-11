@@ -26,6 +26,7 @@ from src.db.users import AnonymousUser, APITokenUser, PublicUser, User
 from src.routers.notes import router as notes_router
 from src.security.auth import get_current_user
 from src.services.notes.notes import purge_expired_trash
+from src.services.notes.sync import purge_old_tombstones
 
 
 def _doc(text):
@@ -1094,3 +1095,145 @@ class TestIdempotencyConditions:
         assert (await e["c"].put(f"/api/v1/notes/{u}", json={"title": "t", "editor_schema": 0})).status_code == 422
         default = await _post_note(e)
         assert default.json()["editor_schema"] == 1
+
+
+# ---------------------------------------------------------------------------
+# Sincronização: feed /notes/sync
+# ---------------------------------------------------------------------------
+
+
+async def _feed(e, since=0, limit=None):
+    params = {"org_id": 1, "since": since}
+    if limit is not None:
+        params["limit"] = limit
+    r = await e["c"].get("/api/v1/notes/sync", params=params)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _feed_seqs(page):
+    return sorted(i["change_seq"] for k in ("notes", "collections", "tombstones") for i in page[k])
+
+
+class TestSyncFeed:
+    @pytest.mark.asyncio
+    async def test_feed_initial_lists_everything_in_order(self, env):
+        e = env
+        a = await _create(e, title="A")
+        b = await _create(e, title="B")
+        await e["c"].delete(f"/api/v1/notes/{b['note_uuid']}")
+        col = (await e["c"].post("/api/v1/notes/collections", json={"org_id": 1, "name": "C"})).json()
+        page = await _feed(e)
+        assert [n["note_uuid"] for n in page["notes"]] == [a["note_uuid"], b["note_uuid"]]
+        assert page["notes"][1]["deleted_at"]
+        assert [c["collection_uuid"] for c in page["collections"]] == [col["collection_uuid"]]
+        assert page["tombstones"] == [] and page["has_more"] is False and page["full_resync"] is False
+        assert page["cursor"] == max(_feed_seqs(page))
+        n = page["notes"][0]
+        assert n["revision"] == 1 and n["editor_schema"] == 1 and n["title"] == "A"
+        assert "content_json" in n and "tags" in n and "properties" in n and "created_day" in n
+
+    @pytest.mark.asyncio
+    async def test_feed_since_returns_only_newer(self, env):
+        e = env
+        a = await _create(e, title="A")
+        await _create(e, title="B")
+        cursor = (await _feed(e))["cursor"]
+        await e["c"].put(f"/api/v1/notes/{a['note_uuid']}", json={"title": "A2"})
+        page = await _feed(e, since=cursor)
+        assert [(n["note_uuid"], n["revision"], n["title"]) for n in page["notes"]] == [(a["note_uuid"], 2, "A2")]
+        assert page["collections"] == [] and page["tombstones"] == []
+        assert page["cursor"] > cursor
+        assert (await _feed(e, since=page["cursor"]))["notes"] == []
+
+    @pytest.mark.asyncio
+    async def test_feed_tombstone_after_permanent_delete(self, env):
+        e = env
+        a = await _create(e, title="A")
+        cursor = (await _feed(e))["cursor"]
+        await e["c"].delete(f"/api/v1/notes/{a['note_uuid']}")
+        await e["c"].delete(f"/api/v1/notes/{a['note_uuid']}/permanent")
+        page = await _feed(e, since=cursor)
+        assert page["notes"] == []
+        assert [(t["kind"], t["uuid"]) for t in page["tombstones"]] == [("note", a["note_uuid"])]
+        assert page["tombstones"][0]["deleted_at"]
+
+    @pytest.mark.asyncio
+    async def test_feed_pagination_across_tables(self, env):
+        e = env
+        expected = set()
+        for i in range(3):
+            expected.add((await _create(e, title=f"N{i}"))["note_uuid"])
+            if i < 2:
+                c = (await e["c"].post("/api/v1/notes/collections", json={"org_id": 1, "name": f"C{i}"})).json()
+                expected.add(c["collection_uuid"])
+        seen, seqs, since, pages = [], [], 0, 0
+        while True:
+            page = await _feed(e, since=since, limit=2)
+            pages += 1
+            items = page["notes"] + page["collections"]
+            assert len(items) <= 2
+            seen += [i.get("note_uuid") or i.get("collection_uuid") for i in items]
+            seqs += _feed_seqs(page)
+            since = page["cursor"]
+            if not page["has_more"]:
+                break
+            assert pages < 10
+        assert sorted(seen) == sorted(expected) and len(seen) == 5
+        assert seqs == sorted(set(seqs))
+
+    @pytest.mark.asyncio
+    async def test_feed_is_private(self, env):
+        e = env
+        await _create(e, title="Da autora")
+        e["as"].user = e["other"]
+        page = await _feed(e)
+        assert page["notes"] == [] and page["collections"] == [] and page["cursor"] == 0
+        e["as"].user = e["outsider"]
+        assert (await e["c"].get("/api/v1/notes/sync", params={"org_id": 1})).status_code == 403
+        for user, codes in ((e["anon"], {401, 403}), (e["token"], {403})):
+            e["as"].user = user
+            r = await e["c"].get("/api/v1/notes/sync", params={"org_id": 1})
+            assert r.status_code in codes, (user, r.status_code)
+
+    @pytest.mark.asyncio
+    async def test_cursor_beyond_last_seq_requests_full_resync(self, env):
+        e = env
+        await _create(e)
+        cursor = (await _feed(e))["cursor"]
+        page = await _feed(e, since=cursor + 1000)
+        assert page["full_resync"] is True and page["cursor"] == 0 and page["has_more"] is False
+        assert page["notes"] == [] and page["collections"] == [] and page["tombstones"] == []
+
+    @pytest.mark.asyncio
+    async def test_cursor_before_purged_tombstones_requests_full_resync(self, env):
+        e = env
+        db = e["db"]
+        a = await _create(e, title="A")
+        await _create(e, title="B")
+        await e["c"].delete(f"/api/v1/notes/{a['note_uuid']}")
+        await e["c"].delete(f"/api/v1/notes/{a['note_uuid']}/permanent")
+        row = (await db.execute(select(NoteTombstone))).scalars().first()
+        row.deleted_at = (datetime.now(timezone.utc) - timedelta(days=91)).isoformat()
+        db.add(row)
+        await db.commit()
+        assert await purge_old_tombstones(db, user_id=e["author"].id) == 1
+        await db.commit()
+        page = await _feed(e, since=1)
+        assert page["full_resync"] is True and page["notes"] == []
+        page = await _feed(e, since=0)
+        assert page["full_resync"] is False and [n["title"] for n in page["notes"]] == ["B"]
+
+    @pytest.mark.asyncio
+    async def test_limit_bounds(self, env):
+        e = env
+        for bad in ({"limit": 0}, {"limit": 501}, {"since": -1}):
+            r = await e["c"].get("/api/v1/notes/sync", params={"org_id": 1, **bad})
+            assert r.status_code == 422, bad
+
+    @pytest.mark.asyncio
+    async def test_sync_route_not_shadowed(self, env):
+        e = env
+        r = await e["c"].get("/api/v1/notes/sync", params={"org_id": 1})
+        assert r.status_code == 200, r.text
+        assert set(r.json()) >= {"notes", "collections", "tombstones", "cursor", "has_more", "full_resync"}

@@ -500,6 +500,57 @@ class CollectionUpdate(BaseModel):
     position: Optional[int] = None
 
 
+# --- Feed /notes/sync (sincronização offline) -------------------------------
+
+
+class NoteSyncItem(BaseModel):
+    note_uuid: str
+    org_id: int
+    title: str
+    content_json: str
+    kind: str
+    tcd_date: Optional[str] = None
+    collection_uuid: Optional[str] = None
+    visibility: str
+    properties: List[PropertyItem] = []
+    tags: List[str] = []
+    day: Optional[str] = None
+    created_day: Optional[str] = None
+    revision: int
+    editor_schema: int
+    change_seq: int
+    created_at: str
+    updated_at: str
+    deleted_at: Optional[str] = None
+
+
+class CollectionSyncItem(BaseModel):
+    collection_uuid: str
+    name: str
+    parent_uuid: Optional[str] = None
+    position: int = 0
+    revision: int
+    change_seq: int
+    created_at: str
+    updated_at: str
+
+
+class TombstoneItem(BaseModel):
+    uuid: str
+    kind: str
+    change_seq: int
+    deleted_at: str
+
+
+class SyncResponse(BaseModel):
+    notes: List[NoteSyncItem] = []
+    collections: List[CollectionSyncItem] = []
+    tombstones: List[TombstoneItem] = []
+    cursor: int
+    has_more: bool
+    full_resync: bool = False
+
+
 class TagRead(BaseModel):
     tag_uuid: str
     name: str

@@ -39,9 +39,13 @@ from src.db.notes import (
     TemplateCreate,
     TemplateRead,
     TemplateUpdate,
+    SYNC_LIMIT_DEFAULT,
+    SYNC_LIMIT_MAX,
+    SyncResponse,
 )
 from src.security.auth import get_current_user
 from src.services.notes import attachments as att_svc
+from src.services.notes import feed as feed_svc
 from src.services.notes import notes as svc
 from src.services.notes import templates as tpl_svc
 
@@ -81,6 +85,14 @@ async def api_create_note(body: NoteCreate, current_user=Depends(get_current_use
 async def api_resolve(org_id: int = Query(...), title: str = Query(..., max_length=300),
                       current_user=Depends(get_current_user), db: AsyncSession = Depends(get_db_session)):
     return await svc.resolve_title(db, current_user, org_id, title)
+
+
+# Antes de GET /{note_uuid}: senão "sync" seria lido como uuid de nota.
+@router.get("/sync", response_model=SyncResponse, summary="Changes since a cursor (offline sync)")
+async def api_sync(org_id: int = Query(...), since: int = Query(0, ge=0),
+                   limit: int = Query(SYNC_LIMIT_DEFAULT, ge=1, le=SYNC_LIMIT_MAX),
+                   current_user=Depends(get_current_user), db: AsyncSession = Depends(get_db_session)):
+    return await feed_svc.sync_feed(db, current_user, org_id, since, limit)
 
 
 @router.post("/tcd", response_model=NoteRead, summary="Get or create the TCD of a day")
