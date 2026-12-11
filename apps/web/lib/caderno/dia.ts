@@ -16,3 +16,11 @@ export function tituloDoDia(data: string, local: string): string {
   const [a, m, d] = data.split('-').map(Number)
   return new Date(a, m - 1, d).toLocaleDateString(local, { weekday: 'long', day: 'numeric', month: 'long' })
 }
+
+/**
+ * Dia do calendário que abre a página do dia: hoje, o passado e qualquer dia
+ * futuro que já tenha notas (ex.: preparo de culto com data marcada).
+ */
+export function diaNavegavel(data: string, hoje: string, temNotas: boolean): boolean {
+  return data <= hoje || temNotas
+}

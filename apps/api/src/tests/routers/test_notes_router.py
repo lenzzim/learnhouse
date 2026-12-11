@@ -689,9 +689,26 @@ class TestDayPage:
         e = env
         await e["c"].post("/api/v1/notes/tcd", json={"org_id": 1, "date": "2026-12-10"})
         await _create(e, **_data("2026-12-10"))
-        e["as"].user = e["other"]
-        page = await _day(e, "2026-12-10")
-        assert page["tcd"] is None and page["notes"] == []
+        # outra pessoa da org e o admin: página e calendário vazios
+        for user in (e["other"], e["admin"]):
+            e["as"].user = user
+            page = await _day(e, "2026-12-10")
+            assert page["tcd"] is None and page["notes"] == [], user.username
+            cal = await _note_dates(e)
+            assert cal["dates"] == [] and cal["note_dates"] == [], user.username
+        # visitante de fora da org: 403
+        e["as"].user = e["outsider"]
+        r = await e["c"].get("/api/v1/notes/day/2026-12-10", params={"org_id": 1})
+        assert r.status_code == 403
+        # anônimo e token de API: recusados
+        for user, codes in ((e["anon"], {401, 403}), (e["token"], {403})):
+            e["as"].user = user
+            for url, params in (
+                ("/api/v1/notes/day/2026-12-10", {"org_id": 1}),
+                ("/api/v1/notes/tcd-calendar", {"org_id": 1, "month": "2026-12", "today": "2026-12-11"}),
+            ):
+                r = await e["c"].get(url, params=params)
+                assert r.status_code in codes, (url, r.status_code)
 
     @pytest.mark.asyncio
     async def test_trashed_note_leaves_day_and_calendar(self, env):

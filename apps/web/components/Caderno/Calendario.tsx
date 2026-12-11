@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query'
 import { CaretLeft, CaretRight } from '@phosphor-icons/react'
 import { calendarioTcd } from '@services/caderno/notas'
 import { dataLocal, gradeDoMes, mesDe, mesVizinho, rotuloMes } from '@/lib/caderno/conteudo'
+import { diaNavegavel } from '@/lib/caderno/dia'
 import { useCaderno, CHAVES_CADERNO } from './CadernoContexto'
 import { ICONE_PEQUENO, SECAO, FOCO } from './estilos'
 import { hrefCaderno } from './PainelEsquerdo'
@@ -82,13 +83,13 @@ export function Calendario() {
                 const tem = comTcd.has(data)
                 const temNotas = comNotas.has(data)
                 const ehHoje = data === hoje
-                const futuro = data > hoje
+                const bloqueado = !diaNavegavel(data, hoje, temNotas)
                 const atual = data === aberto
                 const marcas = [tem && t('caderno.tem_tcd'), temNotas && t('caderno.tem_notas')].filter(Boolean).join(', ')
                 const rotulo = `${new Date(a, m - 1, dia).toLocaleDateString(local, { day: 'numeric', month: 'long' })}${marcas ? ` — ${marcas}` : ''}`
                 return (
                   <td key={j} className="p-0">
-                    {futuro ? (
+                    {bloqueado ? (
                       <span className="mx-auto flex h-9 w-9 items-center justify-center text-xs tabular-nums text-[var(--text-3)] opacity-50 lg:h-8 lg:w-8">
                         {dia}
                       </span>
