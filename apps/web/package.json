@@ -93,6 +93,7 @@
     "dayjs": "^1.11.19",
     "dompurify": "^3.3.1",
     "emblor": "^1.4.8",
+    "fflate": "0.8.4",
     "formik": "^2.4.6",
     "get-youtube-id": "^1.0.1",
     "github-markdown-css": "^5.9.0",
@@ -166,7 +167,8 @@
     "eslint-plugin-unused-imports": "^4.3.0",
     "postcss": "^8.5.6",
     "tailwindcss": "^4.1.16",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vite": "8.4.2"
   },
   "overrides": {
     "@types/react": "19.2.18",
