@@ -224,6 +224,9 @@ async def discussion_share_eligible(db: AsyncSession, discussion: Discussion, co
     """O post pode ganhar link público, sem contar a escolha do autor."""
     if (discussion.visibility or DISCUSSION_VISIBILITY_PUBLIC) != DISCUSSION_VISIBILITY_PUBLIC:
         return False
+    # Fora do ar pela moderação (denúncias ou filtro de termos): nunca sai.
+    if discussion.moderation_state:
+        return False
     if (discussion.label or "") in NEVER_SHARE_LABELS:
         return False
     return await community_is_shareable(db, community)

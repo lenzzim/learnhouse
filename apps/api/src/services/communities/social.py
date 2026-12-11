@@ -14,6 +14,10 @@ Regras de privacidade, todas checadas aqui no servidor:
 - **Menções** só notificam quem pode ler o espaço; a checagem roda com as
   regras de leitura do mencionado, não as de quem escreveu.
 - **Contagens** (seguidores, reações "Amém" e "Orando") só para o dono (N22).
+- **Bloqueio** (``bloqueios.py``): na página Pessoas, seguir e menções vale
+  nos dois sentidos; posts, comentários e menções do bloqueado somem para
+  quem bloqueou. **Moderação** (``moderacao.py``): perfil ou post fora do ar
+  só aparece para o próprio dono.
 """
 
 from __future__ import annotations
@@ -26,7 +30,7 @@ from typing import Dict, Iterable, List, Optional, Set, Union
 from uuid import uuid4
 
 from fastapi import HTTPException, Request
-from sqlalchemy import func, or_
+from sqlalchemy import and_, func, or_
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -41,6 +45,7 @@ from src.db.communities.discussions import (
 from src.db.communities.social import (
     FAITH_REACTIONS,
     NOTIFICATION_MENTION,
+    NOTIFICATION_MODERATION_WARNING,
     PROFILE_BIO_MAX,
     CommunityNotification,
     CommunityProfile,
@@ -67,6 +72,7 @@ from src.security.rbac import (
     readable_communities_clause,
 )
 from src.services.communities.moderation import get_community_settings
+from src.services.communities.bloqueios import blocked_ids, ensure_can_interact, has_blocked, relation_ids
 from src.services.communities.visibility import (
     ensure_discussion_open_for_interaction,
     ensure_discussion_visible,
@@ -194,7 +200,11 @@ async def _visible_profiles(db: AsyncSession, org_id: int, user_ids: Optional[It
         select(CommunityProfile)
         .join(UserOrganization, (UserOrganization.user_id == CommunityProfile.user_id)
               & (UserOrganization.org_id == CommunityProfile.org_id))
-        .where(CommunityProfile.org_id == org_id, CommunityProfile.visible == True)  # noqa: E712
+        .where(
+            CommunityProfile.org_id == org_id,
+            CommunityProfile.visible == True,  # noqa: E712
+            CommunityProfile.moderation_state.is_(None),  # type: ignore[union-attr]
+        )
     )
     if user_ids is not None:
         ids = list(set(user_ids))
@@ -220,6 +230,10 @@ async def _person_or_404(
         )).scalars().first()
         return user, own
     if not profile:
+        raise HTTPException(status_code=404, detail="Person not found")
+    # Bloqueio vale nos dois sentidos aqui: para quem foi bloqueado, é igual a
+    # a pessoa ter desligado o perfil (silencioso).
+    if user.id in await relation_ids(db, viewer_id, org_id):
         raise HTTPException(status_code=404, detail="Person not found")
     vis = await _visibility_for(db, org_id, viewer_id, [user.id])
     if not vis.can_see(user.id):
@@ -329,8 +343,18 @@ async def list_people(
         select(User, CommunityProfile)
         .join(CommunityProfile, CommunityProfile.user_id == User.id)
         .join(UserOrganization, (UserOrganization.user_id == User.id) & (UserOrganization.org_id == org_id))
-        .where(CommunityProfile.org_id == org_id, CommunityProfile.visible == True)  # noqa: E712
+        .where(
+            CommunityProfile.org_id == org_id,
+            CommunityProfile.visible == True,  # noqa: E712
+            or_(
+                CommunityProfile.moderation_state.is_(None),  # type: ignore[union-attr]
+                User.id == viewer_id,
+            ),
+        )
     )
+    hidden_people = await relation_ids(db, viewer_id, org_id)
+    if hidden_people:
+        stmt = stmt.where(User.id.not_in(hidden_people))  # type: ignore[union-attr]
     if q and q.strip():
         like = f"%{q.strip().lower()[:60]}%"
         stmt = stmt.where(or_(
@@ -404,6 +428,11 @@ async def _readable_public_discussions(
     if not ids:
         return []
     clause = await readable_communities_clause(request, db, current_user, org, is_member=True)
+    viewer_id = _viewer_id(current_user)
+    blocked = await blocked_ids(db, viewer_id, org.id)
+    ids = [i for i in ids if i not in blocked]
+    if not ids:
+        return []
     rows = (await db.execute(
         select(Discussion, Community.community_uuid, Community.name)
         .join(Community, Community.id == Discussion.community_id)
@@ -412,6 +441,8 @@ async def _readable_public_discussions(
             Community.org_id == org.id,
             Discussion.author_id.in_(ids),  # type: ignore[attr-defined]
             Discussion.visibility == DISCUSSION_VISIBILITY_PUBLIC,
+            # Fora do ar pela moderação: só o próprio autor vê.
+            or_(Discussion.moderation_state.is_(None), Discussion.author_id == viewer_id),  # type: ignore[union-attr]
             clause,
         )
         .order_by(Discussion.creation_date.desc())  # type: ignore[union-attr]
@@ -579,6 +610,9 @@ async def notify_mentions(
 async def _notify_mentions(request, db, actor_id, discussion, new_content, old_content, comment) -> int:
     if not actor_id or is_private(discussion):
         return 0
+    # Conteúdo em revisão ou oculto pela moderação não notifica ninguém.
+    if discussion.moderation_state or (comment is not None and comment.moderation_state):
+        return 0
     names = extract_mentions(new_content) - extract_mentions(old_content)
     if not names:
         return 0
@@ -599,6 +633,9 @@ async def _notify_mentions(request, db, actor_id, discussion, new_content, old_c
         # Limite por autor: no máximo 30 pessoas notificadas por hora.
         if not _throttle(f"social_mention:{actor_id}", 30, 3600):
             break
+        # Quem bloqueou o autor não recebe menção dele (silencioso).
+        if await has_blocked(db, user.id, actor_id, discussion.org_id):
+            continue
         if not await user_can_read_community(request, db, user, community):
             continue
         dup = (await db.execute(
@@ -655,6 +692,7 @@ async def mention_candidates(
                 select(DiscussionComment.author_id).where(DiscussionComment.discussion_id == d.id)
             )).scalars().all())
     candidate_ids.discard(viewer_id)
+    candidate_ids -= await relation_ids(db, viewer_id, org_id)
     if not candidate_ids:
         return []
 
@@ -712,15 +750,24 @@ async def _notifications_query(request, db, current_user, org_id):
         .where(
             # Nunca revela o título de algo que a pessoa deixou de poder ler.
             Discussion.visibility == DISCUSSION_VISIBILITY_PUBLIC,
+            # Nem de algo que a moderação tirou do ar.
+            Discussion.moderation_state.is_(None),  # type: ignore[union-attr]
             clause,
         )
     )
+    from_discussions = CommunityNotification.discussion_id.in_(readable_discussions)  # type: ignore[union-attr]
+    blocked = await blocked_ids(db, viewer_id, org_id)
+    if blocked:
+        # Menções antigas de quem a pessoa bloqueou também somem.
+        from_discussions = and_(from_discussions, CommunityNotification.actor_id.not_in(blocked))  # type: ignore[attr-defined]
     base = select(CommunityNotification).where(
         CommunityNotification.user_id == viewer_id,
         CommunityNotification.org_id == org_id,
         or_(
-            CommunityNotification.discussion_id.in_(readable_discussions),  # type: ignore[union-attr]
+            from_discussions,
             CommunityNotification.event_id.is_not(None),  # type: ignore[union-attr]
+            # Aviso da moderação (N53, A6): não aponta para post nenhum.
+            CommunityNotification.kind == NOTIFICATION_MODERATION_WARNING,
         ),
     )
     return viewer_id, base
@@ -769,6 +816,15 @@ async def list_notifications(request, db, current_user, org_id: int, limit: int 
                 event_uuid=ev.event_uuid,
                 event_title=ev.title,
                 event_starts_at=ev.starts_at,
+            ))
+            continue
+        if n.kind == NOTIFICATION_MODERATION_WARNING:
+            # Nunca diz quem moderou nem quem denunciou.
+            out.append(NotificationRead(
+                notification_uuid=n.notification_uuid,
+                kind=n.kind,
+                creation_date=n.creation_date,
+                read=n.read_at is not None,
             ))
             continue
         pair = discussions.get(n.discussion_id)
@@ -839,12 +895,17 @@ async def _discussion_and_community(request, db, current_user, discussion_uuid: 
     if not c:
         raise HTTPException(status_code=404, detail="Community not found")
     await check_resource_access(request, db, current_user, c.community_uuid, AccessAction.READ)
+    from src.services.communities.moderacao import ensure_discussion_reachable
+
+    await ensure_discussion_reachable(db, d, current_user)
     return d, c
 
 
 async def get_faith_reactions(request, db, current_user, discussion_uuid: str) -> FaithReactionsRead:
     d, _c = await _discussion_and_community(request, db, current_user, discussion_uuid, interact=False)
     viewer_id = _viewer_id(current_user)
+    # O autor não vê nas contagens as reações de quem ele bloqueou.
+    blocked = await blocked_ids(db, viewer_id, d.org_id)
 
     rows = (await db.execute(
         select(DiscussionReaction.emoji, DiscussionReaction.user_id).where(
@@ -854,7 +915,7 @@ async def get_faith_reactions(request, db, current_user, discussion_uuid: str) -
     )).all()
     disc: Dict[str, FaithReactionState] = {}
     for kind in FAITH_REACTIONS:
-        users = [uid for k, uid in rows if k == kind]
+        users = [uid for k, uid in rows if k == kind and (uid == viewer_id or uid not in blocked)]
         disc[kind] = FaithReactionState(
             reacted=bool(viewer_id) and viewer_id in users,
             count=len(users) if viewer_id and viewer_id == d.author_id else None,
@@ -874,7 +935,10 @@ async def get_faith_reactions(request, db, current_user, discussion_uuid: str) -
         for cid, cuuid, author_id in comments:
             states = {}
             for kind in FAITH_REACTIONS:
-                users = [uid for rc, k, uid in reacts if rc == cid and k == kind]
+                users = [
+                    uid for rc, k, uid in reacts
+                    if rc == cid and k == kind and (uid == viewer_id or uid not in blocked)
+                ]
                 states[kind] = FaithReactionState(
                     reacted=bool(viewer_id) and viewer_id in users,
                     count=len(users) if viewer_id and viewer_id == author_id else None,
@@ -926,6 +990,8 @@ async def toggle_discussion_faith_reaction(request, db, current_user, discussion
         await db.delete(row)
         await db.commit()
         return {"kind": kind, "reacted": False}
+    # Bloqueado não reage no post de quem o bloqueou (N53, A3).
+    await ensure_can_interact(db, viewer_id, [d.author_id], d.org_id)
     db.add(DiscussionReaction(
         discussion_id=d.id, user_id=viewer_id, emoji=kind,
         reaction_uuid=f"reaction_{uuid4()}", creation_date=_now(),
@@ -961,6 +1027,8 @@ async def toggle_comment_faith_reaction(request, db, current_user, comment_uuid:
         await db.delete(row)
         await db.commit()
         return {"kind": kind, "reacted": False}
+    # Bloqueado não reage no conteúdo de quem o bloqueou (N53, A3).
+    await ensure_can_interact(db, viewer_id, [d.author_id, comment.author_id], d.org_id)
     db.add(DiscussionCommentReaction(comment_id=comment.id, user_id=viewer_id, kind=kind, creation_date=_now()))
     await db.commit()
     return {"kind": kind, "reacted": True}

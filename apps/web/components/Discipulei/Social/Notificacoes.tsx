@@ -11,7 +11,7 @@ import React, { useEffect } from 'react'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { BellSimple, ChatsCircle } from '@phosphor-icons/react'
+import { BellSimple, ChatsCircle, ShieldWarning } from '@phosphor-icons/react'
 import { useDadosNav } from '@components/Discipulei/Navegacao/useDadosNav'
 import { FOCO, SERIF, caminhoDiscussao } from '@components/Discipulei/Navegacao/estilos'
 import { getUriWithOrg } from '@services/config/config'
@@ -83,6 +83,36 @@ export default function PaginaNotificacoes({ orgslug }: { orgslug: string }) {
         ) : (
           <ul className={`${PAINEL} divide-y divide-[var(--line)] overflow-hidden`}>
             {lista.data!.map((n) => {
+              if (n.kind === 'moderation_warning') {
+                // Aviso da moderação (N53, A6): sem link, sem dizer quem moderou.
+                return (
+                  <li
+                    key={n.notification_uuid}
+                    className={`flex items-start gap-3 px-4 py-3.5 ${n.read ? '' : 'bg-[var(--surface)]'}`}
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--line-strong)] text-[var(--text)]">
+                      <ShieldWarning size={18} weight="fill" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold leading-snug text-[var(--text)]">
+                        {t('social.notificacoes.aviso_moderacao_titulo')}
+                      </span>
+                      <span className="mt-0.5 block text-sm leading-snug text-[var(--text-2)]">
+                        {t('social.notificacoes.aviso_moderacao')}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-[var(--text-3)]">
+                        {parseApiDate(n.creation_date).fromNow()}
+                        {!n.read && (
+                          <>
+                            <span aria-hidden="true"> · </span>
+                            <span className="font-semibold text-[var(--text)]">{t('social.notificacoes.nova')}</span>
+                          </>
+                        )}
+                      </span>
+                    </span>
+                  </li>
+                )
+              }
               if (n.event_uuid) {
                 const classe = `flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-[var(--surface)] ${FOCO} focus-visible:outline-offset-[-2px] ${
                   n.read ? '' : 'bg-[var(--surface)]'

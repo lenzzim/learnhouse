@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import toast from 'react-hot-toast'
 import { Globe, Loader2, Lock } from 'lucide-react'
+import { avisarSeEmRevisao } from '@components/Discipulei/Moderacao/AvisoModeracao'
 import { useLHSession } from '@components/Contexts/LHSessionContext'
 import {
   DiscussionVisibility,
@@ -62,6 +63,7 @@ export function useChangeVisibility() {
           ? t('communities.visibility.published')
           : t('communities.visibility.made_private')
       )
+      if (visibility === 'public') avisarSeEmRevisao(updated, 'post', t)
       return updated
     } catch (err: any) {
       toast.error(errorMessage(err, t('communities.visibility.failed')))

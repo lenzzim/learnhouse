@@ -12,6 +12,7 @@ from src.db.communities.communities import Community
 from src.db.communities.discussions import Discussion
 from src.db.communities.discussion_votes import DiscussionVote, DiscussionVoteRead
 from src.security.rbac import check_resource_access, AccessAction, authorization_verify_if_user_is_anon
+from src.services.communities.bloqueios import ensure_can_interact
 from src.services.communities.visibility import (
     ensure_discussion_open_for_interaction,
     ensure_discussion_visible,
@@ -71,6 +72,8 @@ async def upvote_discussion(
             status_code=400,
             detail="You have already upvoted this discussion",
         )
+    # Bloqueado não reage no post de quem o bloqueou (N53, A3).
+    await ensure_can_interact(db_session, current_user.id, [discussion.author_id], discussion.org_id)
 
     vote = DiscussionVote(
         discussion_id=discussion.id,

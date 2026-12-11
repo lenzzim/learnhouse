@@ -291,10 +291,19 @@ async def buscar_por_passagem(
             Discussion.org_id == org.id,
             # nada de nota privada, nem do próprio autor
             Discussion.visibility == DISCUSSION_VISIBILITY_PUBLIC,
+            # nem post fora do ar pela moderação
+            Discussion.moderation_state.is_(None),  # type: ignore[union-attr]
             Discussion.id.in_(citam),  # type: ignore[union-attr]
             community_access,
         )
     )
+    # Bloqueio: posts de quem a pessoa bloqueou não aparecem.
+    from src.services.communities.bloqueios import blocked_ids
+    from src.services.communities.visibility import privacy_viewer_id
+
+    blocked = await blocked_ids(db_session, privacy_viewer_id(current_user), org.id)
+    if blocked:
+        base = base.where(Discussion.author_id.not_in(blocked))  # type: ignore[attr-defined]
     total = (await db_session.execute(
         select(func.count()).select_from(base.subquery())
     )).scalar_one()

@@ -7,7 +7,7 @@ import relativeTime from 'dayjs/plugin/relativeTime'
 
 dayjs.extend(relativeTime)
 import { Trash2, MoreVertical, Lock } from 'lucide-react'
-import { PencilSimple } from '@phosphor-icons/react'
+import { Flag, PencilSimple, Prohibit } from '@phosphor-icons/react'
 import toast from 'react-hot-toast'
 import UserAvatar from '@components/Objects/UserAvatar'
 import { useRouter } from 'next/navigation'
@@ -23,6 +23,8 @@ import { CommentSection } from './CommentSection'
 import { DiscussionContent } from './DiscussionContent'
 import { useLHSession } from '@components/Contexts/LHSessionContext'
 import ConfirmationModal from '@components/Objects/StyledElements/ConfirmationModal/ConfirmationModal'
+import { useDialogosModeracao } from '@components/Discipulei/Moderacao/useDialogosModeracao'
+import { AvisoModeracao } from '@components/Discipulei/Moderacao/AvisoModeracao'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -107,6 +109,17 @@ export function DiscussionDetail({
     ? `${discussion.author.first_name} ${discussion.author.last_name}`.trim() || discussion.author.username
     : t('common.unknown')
 
+  // Denunciar e bloquear: para quem está logado e não é o autor.
+  const podeDenunciar = !!currentUserId && !isAuthor && !isPrivate
+  const moderacao = useDialogosModeracao({
+    alvo: { tipo: 'discussion', uuid: discussion.discussion_uuid },
+    pessoa: discussion.author ? { user_uuid: discussion.author.user_uuid, nome: authorName } : null,
+    aoBloquear: () => {
+      router.push(getUriWithOrg(orgslug, `/community/${communityId}`))
+      router.refresh()
+    },
+  })
+
   const handleDelete = async () => {
     try {
       await deleteDiscussion(discussion.discussion_uuid, accessToken)
@@ -185,6 +198,28 @@ export function DiscussionDetail({
             </DropdownMenu>
             </div>
           )}
+
+          {podeDenunciar && !editando && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button aria-label={t('social.discussao.mais_acoes')} className="flex-shrink-0 inline-flex h-11 w-11 items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]">
+                  <MoreVertical size={18} />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuItem onSelect={moderacao.abrirDenuncia}>
+                  <Flag size={16} aria-hidden="true" className="me-2" />
+                  {t('moderacao.denunciar_post')}
+                </DropdownMenuItem>
+                {discussion.author && (
+                  <DropdownMenuItem onSelect={moderacao.abrirBloqueio}>
+                    <Prohibit size={16} aria-hidden="true" className="me-2" />
+                    {t('moderacao.bloquear_nome', { nome: authorName })}
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
         {!editando && (
           <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-gray-200 px-2.5 py-0.5 text-xs text-gray-600">
@@ -203,6 +238,9 @@ export function DiscussionDetail({
             <PublishDiscussionButton discussion={discussion} onUpdated={onDiscussionUpdated} />
           </div>
         )}
+
+        {/* Moderação: só o autor e a Equipe chegam a ver um post retido. */}
+        {!editando && <AvisoModeracao estado={discussion.moderation_state} className="mt-4" />}
 
         {/* Author info - Mobile only */}
         <div className="mt-4 flex items-center gap-3 md:hidden">
@@ -260,6 +298,7 @@ export function DiscussionDetail({
           onDiscussionUpdated={onDiscussionUpdated}
         />
       </div>
+      {moderacao.dialogos}
     </div>
   )
 }

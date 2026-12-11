@@ -22,6 +22,7 @@ import PassoWhatsapp from '@components/Discipulei/WhatsApp/PassoWhatsapp'
 import ShellDiscipulei from '@components/Discipulei/Navegacao/ShellDiscipulei'
 import useAdminStatus from '@components/Hooks/useAdminStatus'
 import { MARCA_LEARNHOUSE_SO_ADMIN } from '@/lib/discipulei/nav'
+import { LinkDenunciarProblema } from '@components/Discipulei/Moderacao/ContatoModeracao'
 
 // Helper to convert hex to rgba
 const hexToRgba = (hex: string, alpha: number): string => {
@@ -47,6 +48,8 @@ function OrgFooter() {
     <footer className="w-full py-8 mt-12">
       <div className="flex flex-col items-center justify-center space-y-4">
         {footerText && <p className="text-sm text-gray-500 text-center px-4">{footerText}</p>}
+        {/* Contato publicado para denúncias (lojas de apps); some sem e-mail configurado. */}
+        <LinkDenunciarProblema orgId={org?.id} />
         {showWatermark && (
           <Link href="https://learnhouse.app" target="_blank" rel="noopener noreferrer">
             <Image

@@ -17,6 +17,7 @@ import { EmojiPicker } from '@components/Objects/Communities/EmojiPicker'
 import { Loader2, AlertCircle, Check, Lock, Globe } from 'lucide-react'
 import { getLabelIcon } from '@components/Objects/Communities/labelIcons'
 import { useLHAnalytics, AnalyticsEvent } from '@services/analytics'
+import { avisarSeEmRevisao } from '@components/Discipulei/Moderacao/AvisoModeracao'
 
 export interface CommunityOption {
   community_uuid: string
@@ -182,6 +183,7 @@ export function CreateDiscussionModal({
         // Revalidate SWR cache to show new discussion immediately
         mutateDiscussions(targetCommunity)
         onCreated?.(result, targetCommunity)
+        avisarSeEmRevisao(result, 'post', t)
         resetForm()
         onClose()
       }

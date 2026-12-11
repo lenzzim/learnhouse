@@ -5,7 +5,7 @@ import dayjs from 'dayjs'
 import { parseApiDate } from '@/lib/datas'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import { MoreHorizontal, Pencil, Trash2, X, Check, Loader2, AlertCircle } from 'lucide-react'
-import { SealCheck } from '@phosphor-icons/react'
+import { Flag, Prohibit, SealCheck } from '@phosphor-icons/react'
 import toast from 'react-hot-toast'
 import { useLHSession } from '@components/Contexts/LHSessionContext'
 import {
@@ -25,6 +25,8 @@ import UserAvatar from '@components/Objects/UserAvatar'
 import { CommentUpvoteButton } from './CommentUpvoteButton'
 import { ReferenciasNoTexto, TextoComReferencias } from '@components/Biblia/ReferenciasNoTexto'
 import { BotoesReacaoFe } from './ReacoesFe'
+import { useDialogosModeracao } from '@components/Discipulei/Moderacao/useDialogosModeracao'
+import { SeloModeracao, avisarSeEmRevisao } from '@components/Discipulei/Moderacao/AvisoModeracao'
 
 dayjs.extend(relativeTime)
 
@@ -54,6 +56,8 @@ interface CommentCardProps {
   reacoesAtivas?: boolean
   respostaUtil?: boolean
   aoAlternarUtil?: () => void
+  /** Quem lê bloqueou o autor: a lista tira os comentários dele. */
+  onAuthorBlocked?: (userUuid: string) => void
 }
 
 export function CommentCard({
@@ -65,6 +69,7 @@ export function CommentCard({
   reacoesAtivas = false,
   respostaUtil = false,
   aoAlternarUtil,
+  onAuthorBlocked,
 }: CommentCardProps) {
   const { t } = useTranslation()
   const session = useLHSession() as any
@@ -79,11 +84,18 @@ export function CommentCard({
 
   const isAuthor = currentUserId === comment.author_id
   const canDelete = isAuthor || canManage
-  const showMenu = isAuthor || canManage
+  // Denunciar e bloquear: qualquer pessoa logada que não seja o autor.
+  const podeDenunciar = !!currentUserId && !isAuthor
+  const showMenu = isAuthor || canManage || podeDenunciar
   const timeAgo = parseApiDate(comment.creation_date).fromNow()
   const authorName = comment.author
     ? `${comment.author.first_name} ${comment.author.last_name}`.trim() || comment.author.username
     : t('common.unknown')
+  const moderacao = useDialogosModeracao({
+    alvo: { tipo: 'comment', uuid: comment.comment_uuid },
+    pessoa: comment.author ? { user_uuid: comment.author.user_uuid, nome: authorName } : null,
+    aoBloquear: onAuthorBlocked,
+  })
 
   const handleEdit = async () => {
     if (!editContent.trim() || isSubmitting) return
@@ -97,6 +109,7 @@ export function CommentCard({
         accessToken
       )
       onUpdated(updated)
+      avisarSeEmRevisao(updated, 'comentario', t)
       setIsEditing(false)
     } catch (err: any) {
       const message =
@@ -229,6 +242,7 @@ export function CommentCard({
                 <div className="flex items-center gap-2 mb-0.5">
                   <span className="font-medium text-gray-900 text-sm">{authorName}</span>
                   <span className="text-gray-400 text-xs">{timeAgo}</span>
+                  <SeloModeracao estado={comment.moderation_state} />
                 </div>
                 <ReferenciasNoTexto>
                   <p className="text-sm text-gray-700 whitespace-pre-wrap" dir="auto">
@@ -278,7 +292,7 @@ export function CommentCard({
                 <MoreHorizontal size={16} className="text-gray-400" />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-36">
+            <DropdownMenuContent align="end" className="w-52">
               {isAuthor && (
                 <DropdownMenuItem onClick={() => setIsEditing(true)}>
                   <Pencil className="me-2 h-4 w-4" />
@@ -294,10 +308,23 @@ export function CommentCard({
                   {t('communities.comments.delete')}
                 </DropdownMenuItem>
               )}
+              {podeDenunciar && (
+                <DropdownMenuItem onSelect={moderacao.abrirDenuncia}>
+                  <Flag size={16} aria-hidden="true" className="me-2" />
+                  {t('moderacao.denunciar_comentario')}
+                </DropdownMenuItem>
+              )}
+              {podeDenunciar && comment.author && (
+                <DropdownMenuItem onSelect={moderacao.abrirBloqueio}>
+                  <Prohibit size={16} aria-hidden="true" className="me-2" />
+                  {t('moderacao.bloquear_nome', { nome: authorName })}
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
       )}
+      {moderacao.dialogos}
     </div>
   )
 }

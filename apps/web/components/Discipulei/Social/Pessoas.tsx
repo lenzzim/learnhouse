@@ -28,6 +28,7 @@ import {
   type Pessoa,
 } from '@services/communities/social'
 import { AvatarPessoa, PAINEL, rotaPessoa } from './comum'
+import { PessoasBloqueadas } from '@components/Discipulei/Moderacao/PessoasBloqueadas'
 
 const BIO_MAX = 280
 
@@ -223,6 +224,9 @@ export default function PaginaPessoas() {
       {orgId && token && (
         <div className="mt-6">
           <CartaoMeuPerfil orgId={orgId} token={token} />
+          <div className="mt-3">
+            <PessoasBloqueadas orgId={orgId} token={token} />
+          </div>
         </div>
       )}
 

@@ -14,6 +14,7 @@ from src.db.communities.discussion_reactions import (
     ReactionUser,
 )
 from src.security.rbac import check_resource_access, AccessAction, authorization_verify_if_user_is_anon
+from src.services.communities.bloqueios import ensure_can_interact
 from src.services.communities.visibility import (
     ensure_discussion_open_for_interaction,
     ensure_discussion_visible,
@@ -181,6 +182,8 @@ async def toggle_reaction(
         await db_session.commit()
         return {"action": "removed", "emoji": emoji}
     else:
+        # Bloqueado não reage no post de quem o bloqueou (N53, A3).
+        await ensure_can_interact(db_session, current_user.id, [discussion.author_id], discussion.org_id)
         # Add the reaction
         reaction = DiscussionReaction(
             discussion_id=discussion.id,

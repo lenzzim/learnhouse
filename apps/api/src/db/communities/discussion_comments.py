@@ -1,5 +1,5 @@
 from typing import Optional
-from sqlalchemy import Column, ForeignKey, Integer, Text, Index
+from sqlalchemy import Column, ForeignKey, Integer, String, Text, Index
 from sqlmodel import Field, SQLModel
 from src.db.users import UserReadAuthor
 
@@ -23,6 +23,8 @@ class DiscussionComment(DiscussionCommentBase, table=True):
     )
     comment_uuid: str = Field(default="", index=True)
     upvote_count: int = 0
+    # Moderação: NULL = visível (ver ``Discussion.moderation_state``).
+    moderation_state: Optional[str] = Field(default=None, sa_column=Column(String(20), nullable=True))
     creation_date: str = ""
     update_date: str = ""
 
@@ -42,6 +44,7 @@ class DiscussionCommentRead(DiscussionCommentBase):
     author_id: int = Field(default=None, foreign_key="user.id")
     comment_uuid: str
     upvote_count: int = 0
+    moderation_state: Optional[str] = None
     creation_date: str
     update_date: str
 

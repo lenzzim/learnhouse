@@ -30,6 +30,8 @@ FAITH_REACTIONS = ("amem", "orando", "obrigado", "tocou")
 PROFILE_BIO_MAX = 280
 
 NOTIFICATION_MENTION = "mention"
+# Aviso da moderação (N53, A6): sem post, sem quem moderou, sem quem denunciou.
+NOTIFICATION_MODERATION_WARNING = "moderation_warning"
 
 
 class CommunityProfile(SQLModel, table=True):
@@ -48,6 +50,9 @@ class CommunityProfile(SQLModel, table=True):
         default=False, sa_column=Column(Boolean, nullable=False, default=False, server_default="false")
     )
     bio: str = Field(default="", sa_column=Column(String(PROFILE_BIO_MAX), nullable=False, default="", server_default=""))
+    # Moderação do perfil (denúncias): NULL = visível. Oculto, some da página
+    # Pessoas para todos, menos a própria pessoa.
+    moderation_state: Optional[str] = Field(default=None, sa_column=Column(String(20), nullable=True))
     creation_date: str = ""
     update_date: str = ""
 
