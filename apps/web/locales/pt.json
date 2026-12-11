@@ -1699,6 +1699,10 @@
         "current_session_subtitle": "O dispositivo em que você está conectado agora.",
         "this_device": "Este dispositivo",
         "sign_out": "Sair",
+        "sign_out_all": "Sair de todos os aparelhos",
+        "sign_out_all_hint": "Encerra a sessão no computador, no celular e no app. Anotações que ainda não foram enviadas pelo app continuam guardadas nele.",
+        "sign_out_all_confirm": "Sair de todos os aparelhos agora?",
+        "sign_out_all_error": "Não foi possível sair de todos os aparelhos. Tente de novo.",
         "mfa": {
           "rate_limited": "Muitas tentativas. Aguarde um momento e tente novamente.",
           "status_error": "Não foi possível carregar suas configurações de dois fatores.",

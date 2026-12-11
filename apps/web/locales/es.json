@@ -1699,6 +1699,10 @@
         "current_session_subtitle": "El dispositivo desde el que has iniciado sesión ahora mismo.",
         "this_device": "Este dispositivo",
         "sign_out": "Cerrar sesión",
+        "sign_out_all": "Cerrar sesión en todos los dispositivos",
+        "sign_out_all_hint": "Cierra la sesión en el ordenador, el móvil y la app. Las notas que la app aún no envió siguen guardadas en ella.",
+        "sign_out_all_confirm": "¿Cerrar sesión en todos los dispositivos ahora?",
+        "sign_out_all_error": "No se pudo cerrar sesión en todos los dispositivos. Inténtalo de nuevo.",
         "mfa": {
           "rate_limited": "Demasiados intentos. Espera un momento e inténtalo de nuevo.",
           "status_error": "No se pudo cargar tu configuración de verificación en dos pasos.",

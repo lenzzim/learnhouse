@@ -2146,6 +2146,10 @@
         "current_session_subtitle": "The device you are signed in from right now.",
         "this_device": "This device",
         "sign_out": "Sign out",
+        "sign_out_all": "Sign out of all devices",
+        "sign_out_all_hint": "Ends the session on your computer, phone and app. Notes the app has not sent yet stay saved on it.",
+        "sign_out_all_confirm": "Sign out of all devices now?",
+        "sign_out_all_error": "Could not sign out of all devices. Try again.",
         "mfa": {
           "rate_limited": "Too many attempts. Please wait a moment and try again.",
           "status_error": "Could not load your two-factor settings.",

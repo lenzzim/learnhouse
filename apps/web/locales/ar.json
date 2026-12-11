@@ -1713,6 +1713,10 @@
         "current_session_subtitle": "الجهاز الذي سجلت الدخول منه الآن.",
         "this_device": "هذا الجهاز",
         "sign_out": "تسجيل الخروج",
+        "sign_out_all": "Sign out of all devices",
+        "sign_out_all_hint": "Ends the session on your computer, phone and app. Notes the app has not sent yet stay saved on it.",
+        "sign_out_all_confirm": "Sign out of all devices now?",
+        "sign_out_all_error": "Could not sign out of all devices. Try again.",
         "mfa": {
           "rate_limited": "محاولات كثيرة جدًا. يرجى الانتظار قليلًا ثم المحاولة مرة أخرى.",
           "status_error": "تعذّر تحميل إعدادات التحقق بخطوتين.",

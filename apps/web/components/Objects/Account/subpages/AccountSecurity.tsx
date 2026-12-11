@@ -1053,6 +1053,25 @@ function AccountSecurity() {
   const access_token = session?.data?.tokens?.access_token;
   const { t } = useTranslation();
 
+  // Ends every session of this account (browsers and the app), then signs
+  // this browser out. Same call shape as the MFA requests above.
+  const [signingOutAll, setSigningOutAll] = React.useState(false)
+  const handleSignOutAll = async () => {
+    if (!window.confirm(t('user.settings.security.sign_out_all_confirm', { defaultValue: 'Sign out of all devices now?' }))) return
+    setSigningOutAll(true)
+    try {
+      const res = await fetch(
+        `${getAPIUrl()}auth/logout-all`,
+        RequestBodyWithAuthHeader('POST', null, null, access_token)
+      )
+      if (!res.ok) throw new Error(`logout-all ${res.status}`)
+      await signOut({ redirect: true, callbackUrl: getUriWithoutOrg('/') })
+    } catch {
+      toast.error(t('user.settings.security.sign_out_all_error', { defaultValue: 'Could not sign out of all devices. Try again.' }))
+      setSigningOutAll(false)
+    }
+  }
+
   // Current device/browser, parsed client-side from the user agent (in an effect
   // to avoid SSR hydration mismatch).
   const [device, setDevice] = React.useState<{ browser: string; os: string } | null>(null)
@@ -1141,6 +1160,20 @@ function AccountSecurity() {
             >
               <LogOut size={14} />
               {t('user.settings.security.sign_out', { defaultValue: 'Sign out' })}
+            </Button>
+          </div>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-gray-500">
+              {t('user.settings.security.sign_out_all_hint', { defaultValue: 'Ends the session on your computer, phone and app. Notes the app has not sent yet stay saved on it.' })}
+            </p>
+            <Button
+              variant="outline"
+              onClick={handleSignOutAll}
+              disabled={signingOutAll}
+              className="gap-1.5 shrink-0 self-start sm:self-auto"
+            >
+              <LogOut size={14} />
+              {t('user.settings.security.sign_out_all', { defaultValue: 'Sign out of all devices' })}
             </Button>
           </div>
         </div>
