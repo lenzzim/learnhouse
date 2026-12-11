@@ -68,6 +68,7 @@ export const CHAVES_CADERNO = {
   colecoes: (orgId: number | undefined) => ['caderno', 'colecoes', orgId ?? 0] as const,
   tags: (orgId: number | undefined) => ['caderno', 'tags', orgId ?? 0] as const,
   calendario: (orgId: number | undefined, mes: string) => ['caderno', 'calendario', orgId ?? 0, mes] as const,
+  dia: (orgId: number | undefined, data: string) => ['caderno', 'dia', orgId ?? 0, data] as const,
   backlinks: (uuid: string) => ['caderno', 'backlinks', uuid] as const,
   links: (uuid: string) => ['caderno', 'links', uuid] as const,
 }

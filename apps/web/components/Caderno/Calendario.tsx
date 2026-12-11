@@ -13,7 +13,8 @@ import { ICONE_PEQUENO, SECAO, FOCO } from './estilos'
 import { hrefCaderno } from './PainelEsquerdo'
 
 /**
- * Calendário do TCD: um mês, um ponto nos dias com TCD, hoje com contorno.
+ * Calendário do Caderno: um mês, um ponto nos dias com TCD e um traço nos
+ * dias com outras notas, hoje com contorno. O dia abre a página do dia.
  * A sequência aparece só a partir de 2 dias e nunca cobra quem parou.
  */
 export function Calendario() {
@@ -22,7 +23,7 @@ export function Calendario() {
   const pathname = usePathname() || ''
   const hoje = dataLocal()
   const [mes, setMes] = useState(mesDe(hoje))
-  const aberto = /\/caderno\/tcd\/(\d{4}-\d{2}-\d{2})/.exec(pathname)?.[1]
+  const aberto = /\/caderno\/(?:dia|tcd)\/(\d{4}-\d{2}-\d{2})/.exec(pathname)?.[1]
 
   const q = useQuery({
     queryKey: CHAVES_CADERNO.calendario(c.orgId, mes),
@@ -31,6 +32,7 @@ export function Calendario() {
     staleTime: 30_000,
   })
   const comTcd = useMemo(() => new Set(q.data?.dates ?? []), [q.data])
+  const comNotas = useMemo(() => new Set(q.data?.note_dates ?? []), [q.data])
   const semanas = useMemo(() => gradeDoMes(mes), [mes])
   const local = i18n.language?.startsWith('pt') ? 'pt-BR' : i18n.language || 'pt-BR'
 
@@ -78,10 +80,12 @@ export function Calendario() {
                 if (!data) return <td key={j} />
                 const dia = Number(data.slice(8))
                 const tem = comTcd.has(data)
+                const temNotas = comNotas.has(data)
                 const ehHoje = data === hoje
                 const futuro = data > hoje
                 const atual = data === aberto
-                const rotulo = `${new Date(a, m - 1, dia).toLocaleDateString(local, { day: 'numeric', month: 'long' })}${tem ? ` — ${t('caderno.tem_tcd')}` : ''}`
+                const marcas = [tem && t('caderno.tem_tcd'), temNotas && t('caderno.tem_notas')].filter(Boolean).join(', ')
+                const rotulo = `${new Date(a, m - 1, dia).toLocaleDateString(local, { day: 'numeric', month: 'long' })}${marcas ? ` — ${marcas}` : ''}`
                 return (
                   <td key={j} className="p-0">
                     {futuro ? (
@@ -90,7 +94,7 @@ export function Calendario() {
                       </span>
                     ) : (
                       <Link
-                        href={hrefCaderno(c.orgslug, `/tcd/${data}`)}
+                        href={hrefCaderno(c.orgslug, `/dia/${data}`)}
                         aria-label={rotulo}
                         aria-current={atual ? 'date' : undefined}
                         className={`relative mx-auto flex h-9 w-9 flex-col items-center justify-center rounded-full text-xs tabular-nums transition-colors lg:h-8 lg:w-8 ${FOCO} ${
@@ -102,11 +106,13 @@ export function Calendario() {
                         }`}
                       >
                         {dia}
-                        {tem && (
-                          <span
-                            aria-hidden="true"
-                            className={`absolute bottom-1 h-1 w-1 rounded-full ${atual ? 'bg-[var(--cta-fg)]' : 'bg-[var(--text)]'}`}
-                          />
+                        {(tem || temNotas) && (
+                          <span aria-hidden="true" className="absolute bottom-1 flex items-center gap-0.5">
+                            {tem && <span className={`h-1 w-1 rounded-full ${atual ? 'bg-[var(--cta-fg)]' : 'bg-[var(--text)]'}`} />}
+                            {temNotas && (
+                              <span className={`h-px w-1.5 rounded-full ${atual ? 'bg-[var(--cta-fg)]' : 'bg-[var(--text-3)]'}`} />
+                            )}
+                          </span>
                         )}
                       </Link>
                     )}

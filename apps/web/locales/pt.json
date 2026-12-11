@@ -7095,6 +7095,15 @@
     "mes_anterior": "Mês anterior",
     "mes_seguinte": "Próximo mês",
     "tem_tcd": "tem TCD",
+    "tem_notas": "tem notas",
+    "dia": {
+      "nova_nota": "Nova nota neste dia",
+      "tcd_abrir": "TCD do dia",
+      "tcd_comecar": "Começar o TCD deste dia",
+      "vazio": "Nenhuma outra nota neste dia.",
+      "data_invalida": "Essa data não existe. Escolha um dia no calendário.",
+      "erro_carregar": "Não foi possível abrir este dia. Tente de novo."
+    },
     "sequencia_one": "{{count}} dia seguido",
     "sequencia_other": "{{count}} dias seguidos",
     "n_notas_one": "{{count}} nota",

@@ -7114,6 +7114,15 @@
     "mes_anterior": "Previous month",
     "mes_seguinte": "Next month",
     "tem_tcd": "has a quiet time",
+    "tem_notas": "has notes",
+    "dia": {
+      "nova_nota": "New note on this day",
+      "tcd_abrir": "Quiet time for this day",
+      "tcd_comecar": "Start this day’s quiet time",
+      "vazio": "No other notes on this day.",
+      "data_invalida": "That date doesn’t exist. Pick a day on the calendar.",
+      "erro_carregar": "Couldn’t open this day. Try again."
+    },
     "sequencia_one": "{{count}} day in a row",
     "sequencia_other": "{{count}} days in a row",
     "n_notas_one": "{{count}} note",
