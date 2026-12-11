@@ -7,7 +7,7 @@ O design cobre vários subsistemas. Cada parte abaixo vira um plano próprio, qu
 | # | Parte | Fase do design | Depende de | Repositório | Plano |
 |---|---|---|---|---|---|
 | 1 | Página do dia (servidor + site) | §6.9 | — | learnhouse | `2026-12-11-pagina-do-dia.md` (detalhado) |
-| 2 | Servidor da sincronização: `revision`, `change_seq`, lápides, criação idempotente, `PUT` condicional, feed `/notes/sync`, versão do esquema do editor; site enviando `base_revision` com cópia de conflito | F1 (§6.3) | 1 | learnhouse | a escrever |
+| 2 | Servidor da sincronização: `revision`, `change_seq`, lápides, criação idempotente, `PUT` condicional, feed `/notes/sync`, versão do esquema do editor; site enviando `base_revision` com cópia de conflito | F1 (§6.3) | 1 | learnhouse | `2026-12-11-servidor-sincronizacao.md` (detalhado) |
 | 3 | Sessões por aparelho: família de tokens, `/auth/app/*`, logout por aparelho, "sair de todos", CORS das origens do app sem credenciais e `localhost` só no desenvolvimento | F1 (§6.4) | — | learnhouse | a escrever |
 | 4 | Teste descartável no Android: tela local com o editor, SQLite, ponte de token, navegação local ↔ remoto | F0 | 3 (pode usar token atual) | ambos | sem plano (descartável); resultado registrado no design |
 | 5 | Login com Google pelo navegador do sistema | F0a | 3 | ambos | a escrever |
