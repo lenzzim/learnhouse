@@ -61,6 +61,7 @@ from src.db.notes import (
     SharedNoteRead,
     TagRead,
     TcdCalendar,
+    DayNotes,
 )
 from src.db.user_organizations import UserOrganization
 from src.db.users import AnonymousUser, APITokenUser, PublicUser, User
@@ -889,7 +890,33 @@ async def tcd_calendar(
     while cursor.isoformat() in recent:
         streak += 1
         cursor -= timedelta(days=1)
-    return TcdCalendar(dates=list(in_month), streak=streak)
+    note_dates = (await db.execute(
+        select(Note.day).distinct().where(
+            Note.user_id == user_id, Note.org_id == org_id, Note.kind != NOTE_KIND_TCD,
+            Note.deleted_at.is_(None),  # type: ignore[union-attr]
+            Note.day.like(f"{month}-%"),  # type: ignore[attr-defined]
+        ).order_by(Note.day)
+    )).scalars().all()
+    return TcdCalendar(dates=list(in_month), streak=streak, note_dates=list(note_dates))
+
+
+async def notes_of_day(db: AsyncSession, current_user: CurrentUser, org_id: int, date_str: str) -> DayNotes:
+    """Página do dia: o Tempo com Deus do dia (mesmo vazio) e as outras notas daquele dia."""
+    user_id = await require_user_id(current_user)
+    await require_member(db, user_id, org_id)
+    iso = _parse_date(date_str).isoformat()
+    tcd = await _find_tcd(db, user_id, org_id, iso)
+    if tcd is not None and tcd.deleted_at:
+        tcd = None
+    others = (await db.execute(
+        select(Note).where(
+            Note.user_id == user_id, Note.org_id == org_id, Note.kind != NOTE_KIND_TCD,
+            Note.deleted_at.is_(None),  # type: ignore[union-attr]
+            Note.day == iso,
+        ).order_by(Note.created_at, Note.id)
+    )).scalars().all()
+    tcd_summary = (await summaries(db, [tcd]))[0] if tcd is not None else None
+    return DayNotes(date=iso, tcd=tcd_summary, notes=await summaries(db, others))
 
 
 # ---------------------------------------------------------------------------

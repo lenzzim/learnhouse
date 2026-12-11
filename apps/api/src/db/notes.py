@@ -393,6 +393,14 @@ class TcdRequest(BaseModel):
 class TcdCalendar(BaseModel):
     dates: List[str]
     streak: int
+    # Dias do mês com outras notas (não Tempo com Deus), fora da lixeira.
+    note_dates: List[str] = []
+
+
+class DayNotes(BaseModel):
+    date: str
+    tcd: Optional[NoteSummary] = None
+    notes: List[NoteSummary] = []
 
 
 class CollectionRead(BaseModel):

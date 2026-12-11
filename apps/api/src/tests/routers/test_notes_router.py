@@ -651,3 +651,85 @@ class TestNoteDay:
         r = await e["c"].post("/api/v1/notes/tcd", json={"org_id": 1, "date": "2026-12-10"})
         assert r.status_code == 200, r.text
         assert r.json()["day"] == "2026-12-10"
+
+
+async def _day(e, d):
+    r = await e["c"].get(f"/api/v1/notes/day/{d}", params={"org_id": 1})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def _note_dates(e, month="2026-12"):
+    r = await e["c"].get("/api/v1/notes/tcd-calendar", params={"org_id": 1, "month": month, "today": "2026-12-11"})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _data(d, **extra):
+    props = [{"key": "data", "value": d}] + [{"key": k, "value": v} for k, v in extra.items()]
+    return {"properties": props}
+
+
+class TestDayPage:
+    @pytest.mark.asyncio
+    async def test_day_page_lists_tcd_and_other_notes(self, env):
+        e = env
+        tcd = (await e["c"].post("/api/v1/notes/tcd", json={"org_id": 1, "date": "2026-12-10"})).json()
+        await e["c"].put(f"/api/v1/notes/{tcd['note_uuid']}", json={"content_json": _doc("Sl 23")})
+        a = await _create(e, title="Culto", **_data("2026-12-10"))
+        b = await _create(e, title="Estudo", **_data("2026-12-10"))
+        await _create(e, title="Outro dia", **_data("2026-12-09"))
+        page = await _day(e, "2026-12-10")
+        assert page["date"] == "2026-12-10"
+        assert page["tcd"]["note_uuid"] == tcd["note_uuid"]
+        assert [n["note_uuid"] for n in page["notes"]] == [a["note_uuid"], b["note_uuid"]]
+
+    @pytest.mark.asyncio
+    async def test_day_page_is_private(self, env):
+        e = env
+        await e["c"].post("/api/v1/notes/tcd", json={"org_id": 1, "date": "2026-12-10"})
+        await _create(e, **_data("2026-12-10"))
+        e["as"].user = e["other"]
+        page = await _day(e, "2026-12-10")
+        assert page["tcd"] is None and page["notes"] == []
+
+    @pytest.mark.asyncio
+    async def test_trashed_note_leaves_day_and_calendar(self, env):
+        e = env
+        n = await _create(e, **_data("2026-12-10"))
+        await e["c"].delete(f"/api/v1/notes/{n['note_uuid']}")
+        assert (await _day(e, "2026-12-10"))["notes"] == []
+        assert "2026-12-10" not in (await _note_dates(e))["note_dates"]
+        r = await e["c"].post(f"/api/v1/notes/{n['note_uuid']}/restore")
+        assert r.status_code == 200, r.text
+        assert [x["note_uuid"] for x in (await _day(e, "2026-12-10"))["notes"]] == [n["note_uuid"]]
+        assert "2026-12-10" in (await _note_dates(e))["note_dates"]
+
+    @pytest.mark.asyncio
+    async def test_empty_tcd_day_with_note(self, env):
+        e = env
+        tcd = (await e["c"].post("/api/v1/notes/tcd", json={"org_id": 1, "date": "2026-12-09"})).json()
+        n = await _create(e, title="Culto", **_data("2026-12-09", tipo="Culto"))
+        page = await _day(e, "2026-12-09")
+        assert page["tcd"]["note_uuid"] == tcd["note_uuid"] and page["tcd"]["excerpt"] == ""
+        assert [x["note_uuid"] for x in page["notes"]] == [n["note_uuid"]]
+        cal = await _note_dates(e)
+        assert "2026-12-09" not in cal["dates"]
+        assert "2026-12-09" in cal["note_dates"]
+
+    @pytest.mark.asyncio
+    async def test_changing_data_property_moves_note(self, env):
+        e = env
+        n = await _create(e, **_data("2026-12-07"))
+        assert "2026-12-07" in (await _note_dates(e))["note_dates"]
+        r = await e["c"].put(f"/api/v1/notes/{n['note_uuid']}", json=_data("2026-12-08"))
+        assert r.status_code == 200, r.text
+        cal = await _note_dates(e)
+        assert "2026-12-07" not in cal["note_dates"] and "2026-12-08" in cal["note_dates"]
+        assert [x["note_uuid"] for x in (await _day(e, "2026-12-08"))["notes"]] == [n["note_uuid"]]
+
+    @pytest.mark.asyncio
+    async def test_invalid_day(self, env):
+        e = env
+        r = await e["c"].get("/api/v1/notes/day/2026-13-01", params={"org_id": 1})
+        assert r.status_code == 422

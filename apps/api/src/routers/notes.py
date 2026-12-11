@@ -34,6 +34,7 @@ from src.db.notes import (
     TagRead,
     TagRename,
     TcdCalendar,
+    DayNotes,
     TcdRequest,
     TemplateCreate,
     TemplateRead,
@@ -92,6 +93,12 @@ async def api_tcd(body: TcdRequest, current_user=Depends(get_current_user),
 async def api_tcd_calendar(org_id: int = Query(...), month: str = Query(...), today: Optional[str] = Query(default=None),
                            current_user=Depends(get_current_user), db: AsyncSession = Depends(get_db_session)):
     return await svc.tcd_calendar(db, current_user, org_id, month, today)
+
+
+@router.get("/day/{date}", response_model=DayNotes, summary="All my notes of a day (TCD first)")
+async def api_day(date: str, org_id: int = Query(...), current_user=Depends(get_current_user),
+                  db: AsyncSession = Depends(get_db_session)):
+    return await svc.notes_of_day(db, current_user, org_id, date)
 
 
 @router.get("/tcd/{date}", response_model=NoteRead, summary="Get the TCD of a day")
