@@ -14,6 +14,7 @@ import {
   CHAVE_MAX,
   type Propriedade,
 } from '@/lib/caderno/propriedades'
+import { dataLocal } from '@/lib/caderno/conteudo'
 import type { ValoresPropriedade } from '@services/caderno/notas'
 import { FOCO } from './estilos'
 
@@ -105,7 +106,7 @@ export function BlocoPropriedades({
     setErro(null)
     setNovaChave('')
     setAdicionando(false)
-    aoMudar([...propriedades, { key: k, value: k.toLowerCase() === 'data' ? new Date().toISOString().slice(0, 10) : '' }])
+    aoMudar([...propriedades, { key: k, value: k.toLowerCase() === 'data' ? dataLocal() : '' }])
   }
 
   if (somenteLeitura && !propriedades.length) return null

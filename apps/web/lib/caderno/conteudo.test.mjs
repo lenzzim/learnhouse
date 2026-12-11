@@ -143,3 +143,7 @@ test('colar: detecta markdown, ignora texto comum', () => {
   assert.ok(!pareceMarkdown('linha um\nlinha dois'))
   assert.ok(!pareceMarkdown('#oração de hoje'))
 })
+
+test('dataLocal usa a hora local, não a UTC (23h30 continua no mesmo dia)', () => {
+  assert.equal(dataLocal(new Date(2026, 11, 14, 23, 30)), '2026-12-14')
+})

@@ -149,11 +149,14 @@ export function NovaNota() {
   useEffect(() => {
     if (!c.autenticado || !c.orgId || !c.token || criou.current) return
     criou.current = true
+    const data = params?.get('data')
     criarNota(
       {
         org_id: c.orgId,
         title: (params?.get('titulo') ?? '').slice(0, 300),
         collection_uuid: params?.get('colecao') || null,
+        // vinda da página do dia: a nota nasce naquele dia
+        ...(data && dataValida(data) ? { properties: [{ key: 'data', value: data }] } : {}),
       },
       c.token
     )

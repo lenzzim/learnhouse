@@ -6,6 +6,7 @@
 import { getAPIUrl } from '@services/config/config'
 import { RequestBodyWithAuthHeader, errorHandling } from '@services/utils/ts/requests'
 import type { Propriedade } from '@/lib/caderno/propriedades'
+import { dataLocal } from '@/lib/caderno/conteudo'
 import { EVENTO_NOTA_PUBLICADA, EVENTO_TCD_SALVO } from '@/lib/discipulei/convitesEstudo'
 
 /** Avisa o app (convites de estudo, N40) sem acoplar o Caderno à comunidade. */
@@ -40,6 +41,8 @@ export interface NotaResumo {
   excerpt: string
   tags: string[]
   properties?: Propriedade[]
+  /** dia da nota (AAAA-MM-DD): propriedade data, data do TCD ou dia da criação */
+  day?: string
   created_at: string
   updated_at: string
   deleted_at: string | null
@@ -151,10 +154,12 @@ export function criarNota(
     kind?: TipoNota
     collection_uuid?: string | null
     properties?: Propriedade[]
+    /** dia local de quem cria (AAAA-MM-DD); o servidor usa para o dia da criação */
+    local_date?: string
   },
   token?: string
 ) {
-  return chamar<Nota>(base(), 'POST', dados, token)
+  return chamar<Nota>(base(), 'POST', { ...dados, local_date: dados.local_date ?? dataLocal() }, token)
 }
 
 export function obterNota(noteUuid: string, token?: string) {
@@ -219,12 +224,19 @@ export function abrirTcd(orgId: number, data: string, token?: string) {
 }
 
 export function calendarioTcd(orgId: number, mes: string, hoje: string, token?: string) {
-  return chamar<{ dates: string[]; streak: number }>(
+  return chamar<{ dates: string[]; streak: number; note_dates: string[] }>(
     `${base()}/tcd-calendar?org_id=${orgId}&month=${mes}&today=${hoje}`,
     'GET',
     null,
     token
   )
+}
+
+export type NotasDoDia = { date: string; tcd: NotaResumo | null; notes: NotaResumo[] }
+
+/** Todas as notas do dia: o TCD (se existir e não estiver na lixeira) e as demais. */
+export function notasDoDia(orgId: number, data: string, token?: string) {
+  return chamar<NotasDoDia>(`${base()}/day/${encodeURIComponent(data)}?org_id=${orgId}`, 'GET', null, token)
 }
 
 export function backlinks(noteUuid: string, token?: string) {
