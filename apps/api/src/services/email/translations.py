@@ -86,6 +86,13 @@ EMAIL_TRANSLATIONS: dict[str, dict[str, str]] = {
         "email_verification.cta": "Verify Email Address",
         "email_verification.copy_paste": "Or copy and paste this link:",
         "email_verification.footer": "This link expires in 1 hour. If you didn't create a LearnHouse account, you can safely ignore this email.",
+
+        "magic_login.subject": "Your LearnHouse login link",
+        "magic_login.heading": "Sign in to LearnHouse",
+        "magic_login.body": "Hi {username}, click the button below to sign in. This link works once and expires in 15 minutes. If you didn't request it, you can safely ignore this email.",
+        "magic_login.cta": "Sign in",
+        "magic_login.copy_paste": "Or paste this link into your browser:",
+        "magic_login.footer": "This link signs you in to your LearnHouse account.",
     },
     "fr": {
         "account_creation.subject": "Bienvenue sur LearnHouse, {username} !",
@@ -362,6 +369,13 @@ EMAIL_TRANSLATIONS: dict[str, dict[str, str]] = {
         "email_verification.cta": "Verificar endereço de e-mail",
         "email_verification.copy_paste": "Ou copie e cole esta ligação:",
         "email_verification.footer": "Esta ligação expira em 1 hora. Se não criou uma conta LearnHouse, pode ignorar este e-mail.",
+
+        "magic_login.subject": "Seu link para entrar no Discipulei",
+        "magic_login.heading": "Entrar no Discipulei",
+        "magic_login.body": "Olá, {username}! Toque no botão abaixo para entrar. O link funciona uma vez só e vale por 15 minutos. Se não foi você que pediu, pode ignorar este e-mail.",
+        "magic_login.cta": "Entrar",
+        "magic_login.copy_paste": "Ou copie e cole este link no navegador:",
+        "magic_login.footer": "Este link faz você entrar na sua conta do Discipulei.",
     },
     "ru": {
         "account_creation.subject": "Добро пожаловать в LearnHouse, {username}!",
