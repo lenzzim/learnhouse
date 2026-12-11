@@ -81,6 +81,10 @@ class Discussion(DiscussionBase, table=True):
     share_disabled: bool = Field(
         default=False, sa_column=Column(Boolean, nullable=False, default=False, server_default="false")
     )
+    # Moderação (denúncias e filtro de termos): NULL = visível; ``review``,
+    # ``auto_hidden`` ou ``hidden`` = fora do ar para todos, menos o autor e a
+    # Equipe (ver ``src/db/communities/moderacao.py``). Ocultar nunca apaga.
+    moderation_state: Optional[str] = Field(default=None, sa_column=Column(String(20), nullable=True))
     creation_date: str = ""
     update_date: str = ""
 
@@ -138,6 +142,9 @@ class DiscussionRead(SQLModel):
     share_disabled: bool = False
     # Contagem de comentários na lista do espaço (evita N+1 no front).
     comment_count: Optional[int] = None
+    # Só chega preenchido para o autor e para a Equipe (os demais nem recebem
+    # o item enquanto ele estiver fora do ar).
+    moderation_state: Optional[str] = None
     creation_date: str
     update_date: str
 

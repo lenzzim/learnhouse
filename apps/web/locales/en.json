@@ -7753,5 +7753,140 @@
     "descer": "Move down",
     "nova_regiao": "New region",
     "nome_obrigatorio": "Every region needs a name."
+  },
+  "moderacao": {
+    "nav": "Moderation",
+    "denunciar": "Report",
+    "denunciar_post": "Report post",
+    "denunciar_comentario": "Report comment",
+    "denunciar_perfil": "Report profile",
+    "bloquear": "Block",
+    "bloquear_nome": "Block {{nome}}",
+    "mais_opcoes_perfil": "More options",
+    "enviado_revisao_post": "Your post went to the team for review and will be visible to everyone once approved.",
+    "enviado_revisao_comentario": "Your comment went to the team for review and will be visible to everyone once approved.",
+    "denuncia": {
+      "titulo_discussion": "Report post",
+      "titulo_comment": "Report comment",
+      "titulo_profile": "Report profile",
+      "descricao": "Reports are confidential: the reported person never finds out who reported them.",
+      "motivo": "Why are you reporting this?",
+      "motivos": {
+        "spam": "Spam",
+        "offensive": "Offensive or hate speech",
+        "harassment": "Harassment or threat",
+        "sexual": "Sexual or inappropriate content",
+        "personal_data": "Sharing personal information",
+        "other": "Other"
+      },
+      "detalhes": "Details (optional)",
+      "detalhes_placeholder": "If you like, tell us what happened.",
+      "enviar": "Send report",
+      "enviando": "Sending…",
+      "cancelar": "Cancel",
+      "fechar": "Close",
+      "escolha_motivo": "Choose a reason.",
+      "recebida_titulo": "Report sent",
+      "recebida": "We received your report; the team reviews it within 24 hours.",
+      "recebida_bloquear": "If you no longer want to see what this person posts, you can also block them.",
+      "erro": "Could not send the report. Please try again.",
+      "proprio": "You cannot report your own content.",
+      "devagar": "Too many actions in a short time. Wait a few minutes and try again."
+    },
+    "bloqueio": {
+      "titulo": "Block {{nome}}?",
+      "explica_1": "You will stop seeing this person's posts and comments in spaces, the feed, discussions and People.",
+      "explica_2": "They won't be able to follow or mention you, and nothing they do will notify you.",
+      "explica_3": "Nobody is told. To unblock, go to People > Blocked people.",
+      "confirmar": "Block",
+      "cancelar": "Cancel",
+      "feito": "Person blocked.",
+      "erro": "Could not block. Please try again."
+    },
+    "bloqueadas": {
+      "titulo": "Blocked people",
+      "contagem": "Blocked: {{count}}",
+      "descricao": "You don't see what these people post, and they can't follow or mention you. Unblocking is silent too.",
+      "vazio": "You haven't blocked anyone.",
+      "desbloquear": "Unblock",
+      "desbloquear_nome": "Unblock {{nome}}",
+      "desbloqueada": "Person unblocked.",
+      "erro": "Could not unblock. Please try again.",
+      "erro_carregar": "Could not load the list."
+    },
+    "estado": {
+      "review": "Under review: only you and the team can see this until it is approved.",
+      "auto_hidden": "Hidden until the team reviews it, after several reports. Only you and the team can see it.",
+      "hidden": "Hidden by the moderation team. Only you and the team can see it.",
+      "selo_review": "Under review",
+      "selo_auto_hidden": "Hidden pending review",
+      "selo_hidden": "Hidden"
+    },
+    "contato": {
+      "link": "Report a problem",
+      "assunto": "Community report"
+    },
+    "fila": {
+      "titulo": "Moderation",
+      "descricao": "Reports and content held by the filter. Reporters never appear here. Hiding deletes nothing.",
+      "sem_permissao": "Only admins and the Team can see this page.",
+      "abas": {
+        "open": "Open",
+        "hidden": "Hidden",
+        "dismissed": "Dismissed"
+      },
+      "vazio_open": "Nothing to review right now.",
+      "vazio_hidden": "No hidden content.",
+      "vazio_dismissed": "No dismissed cases.",
+      "tipo": {
+        "discussion": "Post",
+        "comment": "Comment",
+        "profile": "Profile"
+      },
+      "denuncias": "Reports: {{count}}",
+      "filtro": "Filter: {{termo}}",
+      "auto_oculto": "Hidden automatically",
+      "autor": "Author: {{nome}}",
+      "espaco": "Space: {{espaco}}",
+      "motivos": "Reasons",
+      "detalhes": "Details sent ({{count}})",
+      "decidido": "{{acao}} by {{nome}} on {{quando}}",
+      "sistema": "system",
+      "acoes": {
+        "hide": "Hidden",
+        "dismiss": "Dismissed",
+        "restore": "Restored"
+      },
+      "abrir": "Open in context",
+      "ocultar": "Hide content",
+      "descartar": "Dismiss",
+      "aprovar": "Approve",
+      "reexibir": "Show again",
+      "feito_hide": "Content hidden.",
+      "feito_dismiss": "Reports dismissed.",
+      "feito_restore": "Content is visible again.",
+      "erro": "Could not complete. Please try again.",
+      "erro_carregar": "Could not load the queue.",
+      "paginas": "Pages",
+      "anterior": "Previous",
+      "proxima": "Next"
+    },
+    "config": {
+      "titulo": "Moderation and reports",
+      "descricao": "Required by the app stores for member-posted content. Admins and the authors group (Team) handle the queue.",
+      "abrir_fila": "Open moderation queue",
+      "email": "Email for reports",
+      "email_ajuda": "Shown as “Report a problem” in the profile menu and the footer.",
+      "email_vazio_aviso": "Without an email, the “Report a problem” link stays hidden. The app stores ask for a published contact.",
+      "limite": "Hide automatically after how many reports",
+      "limite_ajuda": "Reports from different people needed to hide the item until the Team reviews it. 0 turns it off.",
+      "limite_invalido": "Use a number from 0 to {{max}}.",
+      "termos": "Terms that send content to review",
+      "termos_ajuda": "One per line. A post or comment with one of these terms stays hidden until the Team approves it. Case and accent insensitive; whole words only.",
+      "salvar": "Save",
+      "salvo": "Moderation saved.",
+      "erro": "Could not save.",
+      "erro_carregar": "Could not load the moderation settings."
+    }
   }
 }

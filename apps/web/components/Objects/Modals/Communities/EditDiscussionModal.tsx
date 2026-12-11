@@ -9,6 +9,7 @@ import Modal from '@components/Objects/StyledElements/Modal/Modal'
 import { DiscussionEditor } from '@components/Objects/Communities/DiscussionEditor'
 import { EmojiPicker } from '@components/Objects/Communities/EmojiPicker'
 import { Loader2, AlertCircle, Check, Info } from 'lucide-react'
+import { avisarSeEmRevisao } from '@components/Discipulei/Moderacao/AvisoModeracao'
 
 interface EditDiscussionModalProps {
   isOpen: boolean
@@ -123,6 +124,7 @@ export function EditDiscussionForm({
 
       if (result) {
         onUpdated(result)
+        avisarSeEmRevisao(result, 'post', t)
       }
     } catch (err: any) {
       const message =

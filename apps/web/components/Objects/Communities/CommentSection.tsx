@@ -15,6 +15,7 @@ import {
 } from '@services/communities/discussions'
 import { marcarRespostaUtil } from '@services/communities/social'
 import { CommentCard } from './CommentCard'
+import { avisarSeEmRevisao } from '@components/Discipulei/Moderacao/AvisoModeracao'
 import { ListaMencoes, useMencoesTextarea } from './Mencoes'
 import { useLHAnalytics, AnalyticsEvent } from '@services/analytics'
 
@@ -129,6 +130,7 @@ export function CommentSection({
         is_locked: isLocked,
       })
       setComments((prev) => [...prev, comment])
+      avisarSeEmRevisao(comment, 'comentario', t)
       setNewComment('')
       setIsFocused(false)
     } catch (err: any) {
@@ -153,6 +155,10 @@ export function CommentSection({
 
   const handleCommentDeleted = (commentUuid: string) => {
     setComments((prev) => prev.filter((c) => c.comment_uuid !== commentUuid))
+  }
+
+  const handleAuthorBlocked = (userUuid: string) => {
+    setComments((prev) => prev.filter((c) => c.author?.user_uuid !== userUuid))
   }
 
   const handleCommentUpdated = (updatedComment: DiscussionCommentWithAuthor) => {
@@ -188,6 +194,7 @@ export function CommentSection({
               reacoesAtivas={!isPrivate}
               respostaUtil={ehPergunta && comment.comment_uuid === aceitoUuid}
               aoAlternarUtil={podeMarcarUtil ? () => alternarUtil(comment) : undefined}
+              onAuthorBlocked={handleAuthorBlocked}
             />
           ))}
         </>

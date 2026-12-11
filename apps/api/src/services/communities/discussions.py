@@ -35,6 +35,8 @@ from src.services.communities.moderation import (
 )
 from src.services.communities.social import notify_mentions
 from src.services.communities.publicacao import ensure_can_post
+from src.services.communities.bloqueios import blocked_ids
+from src.services.communities import moderacao
 from src.services.communities.visibility import (
     apply_visibility,
     announce_publication,
@@ -176,6 +178,10 @@ async def create_discussion(
     )
     db_session.add(vote)
 
+    # Filtro de termos: com termo da lista, o post vai para revisão (fica fora
+    # do ar até a Equipe aprovar) em vez de ser recusado.
+    await moderacao.screen_discussion(db_session, discussion)
+
     await db_session.commit()
     await db_session.refresh(discussion)
 
@@ -253,6 +259,9 @@ async def get_discussion(
 
     await check_resource_access(request, db_session, current_user, community.community_uuid, AccessAction.READ)
 
+    # Post de quem a pessoa bloqueou ou fora do ar pela moderação: 404.
+    await moderacao.ensure_discussion_reachable(db_session, discussion, current_user)
+
     # Get author info
     author_statement = select(User).where(User.id == discussion.author_id)
     author = (await db_session.execute(author_statement)).scalars().first()
@@ -327,8 +336,14 @@ async def get_discussions_by_community(
         if author_id is None:
             return []
 
-    # Caderno privado: públicas + as privadas do próprio usuário
+    # Caderno privado: públicas + as privadas do próprio usuário (e, da
+    # moderação, só o que está no ar ou é do próprio autor).
     visible = visible_discussions_clause(current_user)
+    # Bloqueio: posts de quem a pessoa bloqueou somem para ela.
+    viewer_id = privacy_viewer_id(current_user)
+    blocked = await blocked_ids(db_session, viewer_id, community.org_id)
+    if blocked:
+        visible = visible & Discussion.author_id.not_in(blocked)  # type: ignore[attr-defined]
 
     # For first page, get pinned discussions first
     pinned_discussions = []
@@ -410,10 +425,15 @@ async def get_discussions_by_community(
     # Contagem de comentários em lote (antes o front pedia uma por post).
     comment_counts: dict = {}
     if discussion_ids:
+        counted = select(DiscussionComment.discussion_id, func.count(DiscussionComment.id)).where(
+            DiscussionComment.discussion_id.in_(discussion_ids),  # type: ignore[attr-defined]
+            # Só os comentários que a pessoa vê (no ar e de quem ela não bloqueou).
+            DiscussionComment.moderation_state.is_(None),  # type: ignore[union-attr]
+        )
+        if blocked:
+            counted = counted.where(DiscussionComment.author_id.not_in(blocked))  # type: ignore[attr-defined]
         comment_counts = dict((await db_session.execute(
-            select(DiscussionComment.discussion_id, func.count(DiscussionComment.id))
-            .where(DiscussionComment.discussion_id.in_(discussion_ids))  # type: ignore[attr-defined]
-            .group_by(DiscussionComment.discussion_id)
+            counted.group_by(DiscussionComment.discussion_id)
         )).all())
 
     # Build response
@@ -546,6 +566,10 @@ async def update_discussion(
         just_published = apply_visibility(discussion, new_visibility)
 
     db_session.add(discussion)
+    if just_published or (content_changed and not is_private(discussion)):
+        # Filtro de termos: edição ou publicação com termo da lista vai para
+        # revisão (fica fora do ar até a Equipe aprovar).
+        await moderacao.screen_discussion(db_session, discussion)
     await db_session.commit()
     await db_session.refresh(discussion)
 
@@ -771,6 +795,7 @@ async def delete_discussion(
     if not is_author and not is_admin:
         raise HTTPException(status_code=403, detail="You don't have permission to delete this discussion")
 
+    await moderacao.forget_item(db_session, "discussion", discussion.id)
     await db_session.delete(discussion)
     await db_session.commit()
 

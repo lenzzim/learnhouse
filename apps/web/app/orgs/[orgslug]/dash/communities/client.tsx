@@ -14,6 +14,7 @@ import AuthenticatedClientElement from '@components/Security/AuthenticatedClient
 import FeatureGate from '@components/Dashboard/Shared/FeatureGate/FeatureGate'
 import ComunidadeConfigOrg from '@components/Dashboard/Pages/Community/ComunidadeConfigOrg'
 import AgendaConfigOrg from '@components/Dashboard/Pages/Community/AgendaConfigOrg'
+import ModeracaoConfigOrg from '@components/Dashboard/Pages/Community/ModeracaoConfigOrg'
 
 interface CommunitiesDashClientProps {
   org_id: number
@@ -65,6 +66,8 @@ const CommunitiesDashClient = ({
       <ComunidadeConfigOrg orgId={org_id} />
       {/* Agenda: grupo de organizadores e regiões. */}
       <AgendaConfigOrg orgId={org_id} />
+      {/* Moderação: e-mail de denúncias, ocultação automática e termos. */}
+      <ModeracaoConfigOrg orgId={org_id} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
         {communities.map((community) => (

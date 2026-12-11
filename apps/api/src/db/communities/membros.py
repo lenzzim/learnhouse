@@ -17,9 +17,9 @@ para não mexer na tabela ``community``.
 """
 
 import os
-from typing import Optional
+from typing import List, Optional
 
-from sqlalchemy import Boolean, Column, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Column, ForeignKey, Index, Integer, String, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 
@@ -82,6 +82,19 @@ class CommunityOrgSettings(SQLModel, table=True):
     )
     whatsapp_women_url: str = Field(
         default="", sa_column=Column(String(300), nullable=False, default="", server_default="")
+    )
+    # Moderação (denunciar e bloquear). O e-mail de contato é o "contato
+    # publicado" que as lojas exigem; nunca fica no código (repositório
+    # público): vem só do painel. Limite 0 desliga a ocultação automática.
+    moderation_contact_email: str = Field(
+        default="", sa_column=Column(String(254), nullable=False, default="", server_default="")
+    )
+    report_auto_hide_threshold: int = Field(
+        default=3, sa_column=Column(Integer, nullable=False, default=3, server_default="3")
+    )
+    # Termos que mandam um post/comentário para revisão (em vez de recusar).
+    moderation_filter_terms: List[str] = Field(
+        default_factory=list, sa_column=Column(JSON, nullable=False, default=list, server_default="[]")
     )
     creation_date: str = ""
     update_date: str = ""
@@ -154,6 +167,8 @@ class CommunityConfigRead(SQLModel):
     """O que qualquer membro precisa saber para montar a interface."""
     is_author: bool = False
     can_manage_events: bool = False
+    # Admins, mantenedores e grupo Equipe (autores): veem a fila de moderação.
+    can_moderate: bool = False
     whatsapp: WhatsappConfigured
 
 

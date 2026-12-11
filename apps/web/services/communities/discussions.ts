@@ -91,6 +91,8 @@ export interface Discussion {
   share_disabled?: boolean
   /** Contagem de comentários (vem na lista do espaço, sem N+1). */
   comment_count?: number | null
+  /** Moderação: só o autor e a Equipe veem itens nesse estado. */
+  moderation_state?: 'review' | 'auto_hidden' | 'hidden' | null
   creation_date: string
   update_date: string
 }
@@ -384,6 +386,8 @@ export interface DiscussionComment {
   comment_uuid: string
   content: string
   upvote_count: number
+  /** Moderação: só o autor e a Equipe veem itens nesse estado. */
+  moderation_state?: 'review' | 'auto_hidden' | 'hidden' | null
   creation_date: string
   update_date: string
 }

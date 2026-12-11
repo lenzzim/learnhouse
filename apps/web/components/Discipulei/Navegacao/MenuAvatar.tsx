@@ -10,8 +10,10 @@ import {
   CalendarBlank,
   CalendarCheck,
   CaretUpDown,
+  Flag,
   Globe,
   GraduationCap,
+  ShieldCheck,
   SignOut,
   SquaresFour,
   UserCircle,
@@ -38,6 +40,8 @@ import { useIdiomaDiscipulei } from '../useIdioma'
 import { FOCO } from './estilos'
 import { ROTA_NOTIFICACOES, ROTA_PESSOAS, useNaoLidas } from '../Social/comum'
 import { abrirPassoWhatsapp, useMeuWhatsapp } from '../WhatsApp/comum'
+import { ROTA_MODERACAO, useModeracaoNav } from '../Moderacao/useModeracaoNav'
+import { mailtoDenuncia, useContatoModeracao } from '../Moderacao/ContatoModeracao'
 
 /** Rotas da v5: salvos (N44) e Agenda (antes bate-papos, N45). */
 const ROTA_SALVOS = '/salvos'
@@ -56,9 +60,12 @@ const ITEM =
 export function MenuAvatar({ variante }: { variante: 'completa' | 'compacta' }) {
   const { t } = useTranslation()
   const idioma = useIdiomaDiscipulei()
-  const { usuario, ehAdmin } = useDadosNav()
+  const { usuario, ehAdmin, orgId } = useDadosNav()
   const naoLidas = useNaoLidas()
   const whatsapp = useMeuWhatsapp()
+  // Moderação (admins e Equipe) e o contato publicado para denúncias.
+  const moderacao = useModeracaoNav()
+  const emailDenuncia = useContatoModeracao(orgId)
   // Ponto discreto no avatar quando há menção nova (N39).
   const ponto = naoLidas > 0 && (
     <span
@@ -186,6 +193,27 @@ export function MenuAvatar({ variante }: { variante: 'completa' | 'compacta' }) 
               <SquaresFour size={18} aria-hidden="true" />
               {t('nav.painel_admin')}
             </Link>
+          </DropdownMenuItem>
+        )}
+        {moderacao.podeModerar && (
+          <DropdownMenuItem asChild className={ITEM}>
+            <Link href={ROTA_MODERACAO}>
+              <ShieldCheck size={18} aria-hidden="true" />
+              <span className="flex-1">{t('moderacao.nav')}</span>
+              {moderacao.pendentes > 0 && (
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--text)] px-1.5 text-xs font-semibold text-[var(--page)]">
+                  {moderacao.pendentes}
+                </span>
+              )}
+            </Link>
+          </DropdownMenuItem>
+        )}
+        {emailDenuncia && (
+          <DropdownMenuItem asChild className={ITEM}>
+            <a href={mailtoDenuncia(emailDenuncia, t('moderacao.contato.assunto'))}>
+              <Flag size={18} aria-hidden="true" />
+              {t('moderacao.contato.link')}
+            </a>
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator className="my-1 bg-[var(--line)]" />

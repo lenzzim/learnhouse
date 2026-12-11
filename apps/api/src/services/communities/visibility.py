@@ -20,7 +20,7 @@ from datetime import datetime
 from typing import List, Union
 
 from fastapi import HTTPException, Request
-from sqlalchemy import or_
+from sqlalchemy import and_, or_
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -96,12 +96,18 @@ def ensure_discussion_open_for_interaction(
 
 
 def visible_discussions_clause(current_user: CurrentUser):
-    """Filtro SQL: públicas + as privadas do próprio usuário."""
+    """Filtro SQL: públicas + as privadas do próprio usuário.
+
+    Posts fora do ar pela moderação (denúncias ou filtro de termos) só
+    aparecem nas listagens para o próprio autor; a Equipe os vê na fila.
+    """
     viewer_id = privacy_viewer_id(current_user)
     public = Discussion.visibility == DISCUSSION_VISIBILITY_PUBLIC
+    on_air = Discussion.moderation_state.is_(None)  # type: ignore[union-attr]
     if viewer_id:
-        return or_(public, Discussion.author_id == viewer_id)
-    return public
+        own = Discussion.author_id == viewer_id
+        return and_(or_(public, own), or_(on_air, own))
+    return and_(public, on_air)
 
 
 def validate_visibility(value: str) -> str:
@@ -243,6 +249,11 @@ async def set_discussion_visibility(
 
     just_published = apply_visibility(discussion, visibility)
     db_session.add(discussion)
+    if just_published:
+        # Filtro de termos: com termo da lista, o post vai para revisão.
+        from src.services.communities.moderacao import screen_discussion
+
+        await screen_discussion(db_session, discussion)
     await db_session.commit()
     await db_session.refresh(discussion)
 

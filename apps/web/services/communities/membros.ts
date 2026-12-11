@@ -33,6 +33,8 @@ export interface MeuWhatsapp {
 export interface ConfigComunidade {
   is_author: boolean
   can_manage_events: boolean
+  /** Admin ou grupo Equipe: vê a fila de moderação. */
+  can_moderate?: boolean
   whatsapp: WhatsappConfigurado
 }
 

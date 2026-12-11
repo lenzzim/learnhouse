@@ -21,6 +21,7 @@ from datetime import datetime
 from typing import Dict, List, Optional, Union
 
 from fastapi import HTTPException, Request
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -154,7 +155,11 @@ async def get_config(db: AsyncSession, current_user: CurrentUser, org_id: int) -
     row = await get_org_settings_row(db, org_id)
     author = await is_author(db, viewer_id, org_id, row)
     manage = author or await can_manage_events(db, viewer_id, org_id)
-    return CommunityConfigRead(is_author=author, can_manage_events=manage, whatsapp=whatsapp_configured(row))
+    # Fila de moderação: admins, mantenedores e o grupo Equipe (autores).
+    moderate = author or await _is_admin(db, viewer_id, org_id)
+    return CommunityConfigRead(
+        is_author=author, can_manage_events=manage, can_moderate=moderate, whatsapp=whatsapp_configured(row)
+    )
 
 
 async def _group_ref(db: AsyncSession, group_id: Optional[int]) -> Optional[UserGroupRef]:
@@ -355,6 +360,10 @@ async def _readable_discussion(request: Request, db: AsyncSession, current_user:
     if not c:
         raise HTTPException(status_code=404, detail="Community not found")
     await check_resource_access(request, db, current_user, c.community_uuid, AccessAction.READ)
+    # Post de quem a pessoa bloqueou ou fora do ar pela moderação: 404.
+    from src.services.communities.moderacao import ensure_discussion_reachable
+
+    await ensure_discussion_reachable(db, d, current_user)
     return d, c
 
 
@@ -393,12 +402,14 @@ async def list_saved(request: Request, db: AsyncSession, current_user: CurrentUs
     """Os salvos da própria pessoa que ela ainda pode ler (mais recentes primeiro)."""
     from src.services.communities.social import _discussions_read, _get_org
 
+    from src.services.communities.bloqueios import blocked_ids
+
     viewer_id = await _require_member(db, current_user, org_id)
     org = await _get_org(db, org_id)
     clause = await readable_communities_clause(request, db, current_user, org, is_member=True)
     page = max(1, page)
     limit = max(1, min(limit, SAVED_PAGE_MAX))
-    rows = (await db.execute(
+    stmt = (
         select(Discussion, Community.community_uuid, Community.name)
         .join(SavedDiscussion, SavedDiscussion.discussion_id == Discussion.id)
         .join(Community, Community.id == Discussion.community_id)
@@ -407,8 +418,16 @@ async def list_saved(request: Request, db: AsyncSession, current_user: CurrentUs
             SavedDiscussion.org_id == org_id,
             Discussion.org_id == org_id,
             Discussion.visibility == DISCUSSION_VISIBILITY_PUBLIC,
+            # Fora do ar pela moderação: só o próprio autor vê.
+            or_(Discussion.moderation_state.is_(None), Discussion.author_id == viewer_id),  # type: ignore[union-attr]
             clause,
         )
+    )
+    blocked = await blocked_ids(db, viewer_id, org_id)
+    if blocked:
+        stmt = stmt.where(Discussion.author_id.not_in(blocked))  # type: ignore[attr-defined]
+    rows = (await db.execute(
+        stmt
         .order_by(SavedDiscussion.creation_date.desc())  # type: ignore[union-attr]
         .offset((page - 1) * limit)
         .limit(limit)

@@ -34,6 +34,7 @@ from src.routers.communities import discussions as discussions_router_module
 from src.routers.communities import social as social_router_module
 from src.routers.communities import membros as membros_router_module
 from src.routers.communities import batepapos as batepapos_router_module
+from src.routers.communities import moderacao as moderacao_router_module
 # Discipulei: Caderno Bíblico (notas pessoais, separadas das discussions)
 from src.routers import notes as notes_router_module
 from src.routers.courses.activities import activities, blocks
@@ -255,6 +256,14 @@ v1_router.include_router(
 # (N42, N44, N45), no mesmo prefixo do social.
 v1_router.include_router(
     membros_router_module.router,
+    prefix="/social",
+    tags=["social"],
+    dependencies=[Depends(require_plan_for_community("standard", "Communities"))]
+)
+# Denunciar, bloquear e fila de moderação (requisito das lojas para conteúdo
+# gerado por usuário), no mesmo prefixo do social.
+v1_router.include_router(
+    moderacao_router_module.router,
     prefix="/social",
     tags=["social"],
     dependencies=[Depends(require_plan_for_community("standard", "Communities"))]

@@ -1,6 +1,7 @@
 from typing import List, Union
 from uuid import uuid4
 from datetime import datetime
+from sqlalchemy import or_
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 from fastapi import HTTPException, Request
@@ -18,11 +19,14 @@ from src.security.rbac import check_resource_access, AccessAction, authorization
 from src.services.communities.visibility import (
     ensure_discussion_open_for_interaction,
     ensure_discussion_visible,
+    privacy_viewer_id,
 )
 from src.services.communities.moderation import validate_comment_content, enforce_auto_lock
 from src.services.webhooks.dispatch import dispatch_webhooks
 from src.services.communities.social import notify_mentions
 from src.services.communities.publicacao import ensure_can_comment
+from src.services.communities.bloqueios import blocked_ids
+from src.services.communities import moderacao
 
 
 async def create_comment(
@@ -75,6 +79,9 @@ async def create_comment(
         request, db_session, current_user, community.community_uuid, AccessAction.READ
     )
 
+    # Post de quem a pessoa bloqueou ou fora do ar pela moderação: 404.
+    await moderacao.ensure_discussion_reachable(db_session, discussion, current_user)
+
     # Comentários continuam abertos, a menos que o admin desligue (N45).
     await ensure_can_comment(db_session, current_user.id, community)
 
@@ -92,6 +99,8 @@ async def create_comment(
     )
 
     db_session.add(comment)
+    # Filtro de termos: com termo da lista, o comentário vai para revisão.
+    await moderacao.screen_comment(db_session, comment, discussion)
     await db_session.commit()
     await db_session.refresh(comment)
 
@@ -156,6 +165,9 @@ async def get_comments_by_discussion(
         request, db_session, current_user, community.community_uuid, AccessAction.READ
     )
 
+    # Post de quem a pessoa bloqueou ou fora do ar pela moderação: 404.
+    await moderacao.ensure_discussion_reachable(db_session, discussion, current_user)
+
     offset = (page - 1) * limit
 
     # Get comments
@@ -166,6 +178,7 @@ async def get_comments_by_discussion(
         .offset(offset)
         .limit(limit)
     )
+    query = await _visible_comments(query, discussion, current_user, db_session)
 
     comments = (await db_session.execute(query)).scalars().all()
 
@@ -251,6 +264,9 @@ async def update_comment(
     comment.update_date = str(datetime.now())
 
     db_session.add(comment)
+    if discussion and comment_update.content is not None:
+        # Filtro de termos: edição com termo da lista vai para revisão.
+        await moderacao.screen_comment(db_session, comment, discussion)
     await db_session.commit()
     await db_session.refresh(comment)
 
@@ -344,6 +360,7 @@ async def delete_comment(
         discussion.accepted_comment_id = None
         db_session.add(discussion)
 
+    await moderacao.forget_item(db_session, "comment", comment.id)
     await db_session.delete(comment)
     await db_session.commit()
 
@@ -388,6 +405,21 @@ async def get_comment_count(
     count_statement = select(func.count(DiscussionComment.id)).where(
         DiscussionComment.discussion_id == discussion.id
     )
+    count_statement = await _visible_comments(count_statement, discussion, current_user, db_session)
     count = (await db_session.execute(count_statement)).scalar_one_or_none()
 
     return count or 0
+
+
+async def _visible_comments(query, discussion: Discussion, current_user, db_session: AsyncSession):
+    """Comentários que a pessoa vê: sem os de quem ela bloqueou e sem os que
+    estão fora do ar pela moderação (o autor vê os próprios, com o aviso; a
+    Equipe vê todos, para revisar no contexto)."""
+    viewer_id = privacy_viewer_id(current_user)
+    blocked = await blocked_ids(db_session, viewer_id, discussion.org_id)
+    if blocked:
+        query = query.where(DiscussionComment.author_id.not_in(blocked))  # type: ignore[attr-defined]
+    if not (viewer_id and await moderacao.is_moderator(db_session, viewer_id, discussion.org_id)):
+        on_air = DiscussionComment.moderation_state.is_(None)  # type: ignore[union-attr]
+        query = query.where(or_(on_air, DiscussionComment.author_id == viewer_id) if viewer_id else on_air)
+    return query

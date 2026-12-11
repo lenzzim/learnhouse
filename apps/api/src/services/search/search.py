@@ -283,6 +283,13 @@ async def search_across_org(
         # Comunidades restritas por grupo: só quem pode ler a comunidade
         .where(community_access)
     )
+    # Bloqueio: posts de quem a pessoa bloqueou não aparecem na busca.
+    from src.services.communities.bloqueios import blocked_ids
+    from src.services.communities.visibility import privacy_viewer_id
+
+    blocked = await blocked_ids(db_session, privacy_viewer_id(current_user), org.id)
+    if blocked:
+        discussions_q = discussions_q.where(Discussion.author_id.not_in(blocked))  # type: ignore[attr-defined]
     discussions, total_discussions = await _paginate_and_count_rows(
         db_session, discussions_q, page, limit
     )

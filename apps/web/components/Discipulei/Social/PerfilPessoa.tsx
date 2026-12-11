@@ -9,17 +9,29 @@
 
 import React from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft } from '@phosphor-icons/react'
+import { ArrowLeft, DotsThreeVertical, Flag, Prohibit } from '@phosphor-icons/react'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@components/ui/dropdown-menu'
+import { useDialogosModeracao } from '@components/Discipulei/Moderacao/useDialogosModeracao'
 import { useDadosNav } from '@components/Discipulei/Navegacao/useDadosNav'
-import { FOCO, SERIF, caminhoDiscussao } from '@components/Discipulei/Navegacao/estilos'
+import { BOTAO_ICONE, FOCO, SERIF, caminhoDiscussao } from '@components/Discipulei/Navegacao/estilos'
 import { getUriWithOrg } from '@services/config/config'
 import { getLabelInfo } from '@services/communities/discussions'
 import { nomeDaPessoa, obterPessoa, postsDaPessoa, type Pessoa, type PostDoFeed } from '@services/communities/social'
 import { parseApiDate } from '@/lib/datas'
 import { AvatarPessoa, PAINEL, ROTA_PESSOAS, uuidDaPessoa } from './comum'
 import { BotaoSeguir } from './Pessoas'
+
+const ITEM_MENU =
+  'flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-3 text-sm text-[var(--text)] ' +
+  'focus:bg-[var(--surface)] data-[highlighted]:bg-[var(--surface)] outline-none'
 
 export function ListaPosts({ posts, orgslug }: { posts: PostDoFeed[]; orgslug: string }) {
   const { t } = useTranslation()
@@ -57,6 +69,7 @@ export default function PerfilPessoa({ id, orgslug }: { id: string; orgslug: str
   const queryClient = useQueryClient()
   const userUuid = uuidDaPessoa(id)
   const chave = ['social', 'pessoa', orgId ?? 0, userUuid]
+  const router = useRouter()
 
   const pessoa = useQuery<Pessoa>({
     queryKey: chave,
@@ -68,6 +81,13 @@ export default function PerfilPessoa({ id, orgslug }: { id: string; orgslug: str
     queryKey: ['social', 'pessoa-posts', orgId ?? 0, userUuid],
     queryFn: () => postsDaPessoa(orgId as number, userUuid, 1, token),
     enabled: !!pessoa.data,
+  })
+
+  // Denunciar perfil e bloquear (não aparece no próprio perfil).
+  const moderacao = useDialogosModeracao({
+    alvo: { tipo: 'profile', uuid: userUuid },
+    pessoa: pessoa.data && !pessoa.data.is_self ? { user_uuid: userUuid, nome: nomeDaPessoa(pessoa.data) } : null,
+    aoBloquear: () => router.push(ROTA_PESSOAS),
   })
 
   const voltar = (
@@ -128,6 +148,29 @@ export default function PerfilPessoa({ id, orgslug }: { id: string; orgslug: str
                 }}
               />
             )}
+            {!p.is_self && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" aria-label={t('moderacao.mais_opcoes_perfil')} className={`${BOTAO_ICONE} -me-2`}>
+                    <DotsThreeVertical size={22} aria-hidden="true" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-60 rounded-xl border border-[var(--line-strong)] bg-[var(--panel)] p-1.5 text-[var(--text)]"
+                  style={{ zIndex: 'var(--z-dropdown)' as any, boxShadow: 'var(--sombra-md)' }}
+                >
+                  <DropdownMenuItem className={ITEM_MENU} onSelect={moderacao.abrirDenuncia}>
+                    <Flag size={18} aria-hidden="true" />
+                    {t('moderacao.denunciar_perfil')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className={ITEM_MENU} onSelect={moderacao.abrirBloqueio}>
+                    <Prohibit size={18} aria-hidden="true" />
+                    {t('moderacao.bloquear_nome', { nome: nomeDaPessoa(p) })}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
           {p.bio && (
             <p className="mt-4 whitespace-pre-wrap text-base leading-relaxed text-[var(--text)]" dir="auto">
@@ -146,8 +189,17 @@ export default function PerfilPessoa({ id, orgslug }: { id: string; orgslug: str
               {t('salvos.titulo')}
             </Link>
           )}
+          {p.is_self && (
+            <Link
+              href={`${ROTA_PESSOAS}#bloqueadas`}
+              className={`mt-3 ms-4 inline-flex min-h-11 items-center text-sm font-medium text-[var(--text)] underline underline-offset-2 ${FOCO}`}
+            >
+              {t('moderacao.bloqueadas.titulo')}
+            </Link>
+          )}
         </section>
       )}
+      {moderacao.dialogos}
 
       {p && (
         <section aria-labelledby="posts-pessoa" className="mt-8">
