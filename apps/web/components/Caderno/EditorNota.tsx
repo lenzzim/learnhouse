@@ -52,7 +52,16 @@ import {
   type Nota,
   type RefBiblica,
 } from '@services/caderno/notas'
-import { carimbo, decidirConflito, novoUuidNota, propriedadesDaCopia, tituloCopia } from '@/lib/caderno/conflito'
+import {
+  carimbo,
+  decidirConflito,
+  divergiuDaBase,
+  mesmoConteudo,
+  novoUuidNota,
+  propriedadesAposReenvio,
+  propriedadesDaCopia,
+  tituloCopia,
+} from '@/lib/caderno/conflito'
 import { dataBR, dataLocal, lerDoc, pareceMarkdown, textoDoDoc, type NoTiptap } from '@/lib/caderno/conteudo'
 import { markdownParaDocPublico } from '@/lib/caderno/importar'
 import { COMANDOS, filtrarComandos, type IdComando } from '@/lib/caderno/comandos'
@@ -192,6 +201,13 @@ export function EditorNota({
     jsonServidor: notaInicial.content_json ?? '',
     /** uuid da cópia de conflito em criação: repetir não duplica a cópia. */
     copiaUuid: null as string | null,
+    /**
+     * Versão do servidor com título/texto diferentes da base, vista numa
+     * gravação feita fora do salvarAgora (mover, restaurar, TCD criado em outro
+     * aparelho). O próximo salvamento passa por resolverConflito em vez de
+     * sobrescrever.
+     */
+    divergente: null as Nota | null,
     pendente: false,
     salvando: false,
     timer: 0 as any,
@@ -258,8 +274,18 @@ export function EditorNota({
         .then((criada) => {
           v.uuid = criada.note_uuid
           v.revisao = criada.revision ?? 0
-          v.ultimoTitulo = criada.title
-          v.jsonServidor = criada.content_json ?? ''
+          // TCD já criado (e escrito) em outro aparelho: a base continua a nota
+          // em branco desta tela e o salvamento resolve como conflito.
+          const base = { titulo: notaInicial.title, json: '' }
+          if (divergiuDaBase(base, { titulo: criada.title, json: criada.content_json ?? '' })) {
+            v.ultimoTitulo = base.titulo
+            v.jsonServidor = base.json
+            v.divergente = criada
+            v.pendente = true
+          } else {
+            v.ultimoTitulo = criada.title
+            v.jsonServidor = criada.content_json ?? ''
+          }
           setNota((n) => ({ ...n, ...criada }))
           const ed = v.editor
           if (ed) ctxRef.current.setNotaAberta({ note_uuid: v.uuid, title: v.titulo, doc: ed.getJSON() as NoTiptap })
@@ -270,85 +296,120 @@ export function EditorNota({
         })
     }
     return v.criando
-  }, [])
+  }, [notaInicial.title])
 
   /**
    * A nota mudou em outro aparelho (409 com a versão atual). Reenvia se lá só
    * mudaram metadados; adota a versão de lá se aqui só mudaram propriedades;
    * senão guarda o daqui como cópia. Nada do que foi escrito se perde.
    */
-  const resolverConflito = async (
-    atual: Nota,
-    enviado: { titulo: string; json: string; props: Propriedade[] }
-  ): Promise<'reenviar' | 'servidor' | 'copia'> => {
+  const resolverConflito = async (atual: Nota): Promise<'igual' | 'reenviar' | 'servidor' | 'copia'> => {
     const v = vivo.current
     const ctx = ctxRef.current
     const tr = t
-    const decisao = decidirConflito({
-      base: { titulo: v.ultimoTitulo, json: v.jsonServidor },
-      local: { titulo: enviado.titulo, json: enviado.json },
-      servidor: { titulo: atual.title, json: atual.content_json },
-    })
-    if (decisao === 'reenviar') {
-      v.revisao = atual.revision
-      v.ultimoTitulo = atual.title
-      v.jsonServidor = atual.content_json
-      v.pendente = true
-      return decisao
-    }
-    if (decisao === 'servidor') {
-      if (!mesmasPropriedades(enviado.props, v.ultimasPropriedades)) {
-        await salvarNota(v.uuid, { properties: enviado.props, base_revision: atual.revision }, ctx.token)
+    const ed = v.editor
+    // Trava a edição enquanto decide: nada digitado agora cai entre a leitura
+    // abaixo e a recarga da nota. Sem evento de update (não agenda salvamento).
+    const editavel = ed?.isEditable ?? false
+    ed?.setEditable(false, false)
+    let liberar = true
+    try {
+      // Versão daqui lida agora (inclui o que foi digitado durante o salvamento).
+      const enviado = {
+        titulo: v.titulo.trim(),
+        json: ed ? JSON.stringify(ed.getJSON()) : v.ultimoJson,
+        props: v.propriedades,
       }
-      toast(tr('caderno.conflito.atualizada'))
-    } else {
-      v.copiaUuid ??= novoUuidNota()
-      const copia = await criarNota(
-        {
-          org_id: atual.org_id,
-          note_uuid: v.copiaUuid,
-          kind: 'note',
-          title: tituloCopia(
-            enviado.titulo,
-            tr('caderno.conflito.sufixo', { quando: carimbo(new Date()) }),
-            tr('caderno.sem_titulo')
+      const decisao = decidirConflito({
+        base: { titulo: v.ultimoTitulo, json: v.jsonServidor },
+        local: { titulo: enviado.titulo, json: enviado.json },
+        servidor: { titulo: atual.title, json: atual.content_json },
+      })
+      if (decisao === 'igual' || decisao === 'reenviar') {
+        v.revisao = atual.revision
+        v.ultimoTitulo = atual.title
+        v.jsonServidor = atual.content_json
+        // Propriedades mudadas no outro aparelho valem, se aqui não mexeram nelas.
+        const doServidor = normalizarPropriedades(atual.properties)
+        const props = propriedadesAposReenvio(v.propriedades, v.ultimasPropriedades, doServidor)
+        v.ultimasPropriedades = doServidor
+        if (props !== v.propriedades) {
+          v.propriedades = props
+          setPropriedades(props)
+        }
+        if (decisao === 'igual') {
+          // O daqui já está lá (a resposta do salvamento se perdeu): sem cópia.
+          v.ultimoJson = enviado.json
+          if (!mesmasPropriedades(v.propriedades, doServidor)) v.pendente = true
+          setNota((n) => ({ ...n, ...atual }))
+          setStatus(v.pendente ? 'pendente' : 'salvo')
+        } else {
+          v.pendente = true
+        }
+        return decisao
+      }
+      if (decisao === 'servidor') {
+        if (!mesmasPropriedades(enviado.props, v.ultimasPropriedades)) {
+          await salvarNota(v.uuid, { properties: enviado.props, base_revision: atual.revision }, ctx.token)
+        }
+        toast(tr('caderno.conflito.atualizada'))
+      } else {
+        v.copiaUuid ??= novoUuidNota()
+        const copia = await criarNota(
+          {
+            org_id: atual.org_id,
+            note_uuid: v.copiaUuid,
+            kind: 'note',
+            title: tituloCopia(
+              enviado.titulo,
+              tr('caderno.conflito.sufixo', { quando: carimbo(new Date()) }),
+              tr('caderno.sem_titulo')
+            ),
+            content_json: enviado.json,
+            collection_uuid: atual.collection_uuid,
+            properties: propriedadesDaCopia(
+              enviado.props,
+              v.uuid,
+              notaInicial.kind === 'tcd' ? notaInicial.tcd_date : null
+            ),
+          },
+          ctx.token
+        )
+        // Cópia já criada numa tentativa anterior (mesmo uuid): leva o texto de agora.
+        if (!mesmoConteudo(copia.content_json ?? '', enviado.json)) {
+          await salvarNota(copia.note_uuid, { content_json: enviado.json, base_revision: copia.revision }, ctx.token)
+        }
+        v.copiaUuid = null
+        const destino = hrefCaderno(ctx.orgslug, `/${idDaNota(copia.note_uuid)}`)
+        toast(
+          (aviso) => (
+            <span className="flex items-center gap-3">
+              <span>{tr('caderno.conflito.copia_criada')}</span>
+              <button
+                type="button"
+                className={`${BOTAO_SECUNDARIO} ${FOCO} shrink-0`}
+                onClick={() => {
+                  toast.dismiss(aviso.id)
+                  router.push(destino)
+                }}
+              >
+                {tr('caderno.conflito.abrir_copia')}
+              </button>
+            </span>
           ),
-          content_json: enviado.json,
-          collection_uuid: atual.collection_uuid,
-          properties: propriedadesDaCopia(
-            enviado.props,
-            v.uuid,
-            notaInicial.kind === 'tcd' ? notaInicial.tcd_date : null
-          ),
-        },
-        ctx.token
-      )
-      v.copiaUuid = null
-      const destino = hrefCaderno(ctx.orgslug, `/${idDaNota(copia.note_uuid)}`)
-      toast(
-        (aviso) => (
-          <span className="flex items-center gap-3">
-            <span>{tr('caderno.conflito.copia_criada')}</span>
-            <button
-              type="button"
-              className={`${BOTAO_SECUNDARIO} ${FOCO} shrink-0`}
-              onClick={() => {
-                toast.dismiss(aviso.id)
-                router.push(destino)
-              }}
-            >
-              {tr('caderno.conflito.abrir_copia')}
-            </button>
-          </span>
-        ),
-        { duration: 10_000 }
-      )
+          { duration: 10_000 }
+        )
+      }
+      v.pendente = false
+      setStatus('salvo')
+      ctx.invalidar()
+      // A recarga remonta o editor com a versão de lá: segue travado até lá.
+      liberar = false
+      aoRecarregarRef.current?.()
+      return decisao
+    } finally {
+      if (liberar && ed && !ed.isDestroyed) ed.setEditable(editavel, false)
     }
-    v.pendente = false
-    setStatus('salvo')
-    ctx.invalidar()
-    aoRecarregarRef.current?.()
-    return decisao
   }
 
   const salvarAgora = useCallback(async () => {
@@ -373,6 +434,19 @@ export function EditorNota({
     let atraso = ATRASO_SALVAR
     try {
       if (!v.uuid) await garantirUuid()
+      if (v.divergente) {
+        // O servidor mudou por fora desta tela: decide antes de gravar por cima.
+        const atual = v.divergente
+        try {
+          const d = await resolverConflito(atual)
+          v.divergente = null
+          if (d === 'reenviar' || d === 'igual') atraso = 0
+        } catch {
+          v.pendente = true
+          setStatus('erro')
+        }
+        return
+      }
       // JSON lido só agora: inclui o que foi digitado enquanto a nota era criada.
       const json = ed.getJSON() as NoTiptap
       const jsonTexto = JSON.stringify(json)
@@ -405,7 +479,8 @@ export function EditorNota({
       const atual = enviado ? conflitoDeRevisao(e) : null
       if (atual && enviado) {
         try {
-          if ((await resolverConflito(atual, enviado)) === 'reenviar') atraso = 0
+          const d = await resolverConflito(atual)
+          if (d === 'reenviar' || d === 'igual') atraso = 0
         } catch {
           // a cópia não foi criada: tenta de novo (o 409 volta e a cópia usa o mesmo uuid)
           v.pendente = true
@@ -925,6 +1000,12 @@ export function EditorNota({
   /** Resposta de uma gravação feita fora do salvarAgora: vira a nova base. */
   const lembrarRevisao = (n: Nota) => {
     const v = vivo.current
+    if (divergiuDaBase({ titulo: v.ultimoTitulo, json: v.jsonServidor }, { titulo: n.title, json: n.content_json ?? '' })) {
+      // Texto mudado em outro aparelho: não vira base; o salvamento decide.
+      v.divergente = n
+      agendar()
+      return
+    }
     v.revisao = n.revision ?? v.revisao
     v.ultimoTitulo = n.title
     v.jsonServidor = n.content_json ?? v.jsonServidor

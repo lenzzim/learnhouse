@@ -102,3 +102,39 @@ test('novoUuidNota tem o formato aceito pela API', () => {
   const re = /^note_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
   for (let i = 0; i < 20; i++) assert.match(novoUuidNota(), re)
 })
+
+// --- revisão final (achados C1, I2, M1, M2) ---
+
+const { divergiuDaBase, propriedadesAposReenvio } = await import('./conflito.ts')
+
+test('decidirConflito: local igual ao servidor (resposta perdida) → igual, sem cópia', () => {
+  const base = lado('A', 'v1')
+  assert.equal(decidirConflito({ base, local: lado('A', 'v2'), servidor: lado('A', 'v2') }), 'igual')
+  assert.equal(decidirConflito({ base, local: lado('B', 'v1'), servidor: lado('B', 'v1') }), 'igual')
+})
+
+test('tituloCopia não corta emoji ao meio', () => {
+  const sufixo = 'cópia do computador, 14/12 09:05'
+  const espaco = 300 - ` (${sufixo})`.length
+  // emoji (2 unidades UTF-16) começando na última posição que cabe
+  const t = tituloCopia('x'.repeat(espaco - 1) + '🙏' + 'resto', sufixo, 'Sem título')
+  assert.ok(t.length <= 300)
+  assert.equal(t.isWellFormed(), true)
+})
+
+test('divergiuDaBase: servidor com título ou texto diferente da base', () => {
+  const base = lado('A', 'x')
+  assert.equal(divergiuDaBase(base, lado('A', 'x')), false)
+  assert.equal(divergiuDaBase(base, lado('A', 'y')), true)
+  assert.equal(divergiuDaBase(base, lado('B', 'x')), true)
+  assert.equal(divergiuDaBase({ titulo: 'TCD', json: '' }, { titulo: 'TCD', json: doc('do celular') }), true)
+})
+
+test('propriedadesAposReenvio: adota as do servidor se aqui não mudaram', () => {
+  const ultimas = [{ key: 'tema', value: 'Graça' }]
+  const servidor = [{ key: 'tema', value: 'Fé' }]
+  assert.deepEqual(propriedadesAposReenvio(ultimas, ultimas, servidor), servidor)
+  const daqui = [{ key: 'tema', value: 'Amor' }]
+  assert.deepEqual(propriedadesAposReenvio(daqui, ultimas, servidor), daqui)
+  assert.deepEqual(propriedadesAposReenvio(ultimas, ultimas, undefined), [])
+})

@@ -1237,3 +1237,47 @@ class TestSyncFeed:
         r = await e["c"].get("/api/v1/notes/sync", params={"org_id": 1})
         assert r.status_code == 200, r.text
         assert set(r.json()) >= {"notes", "collections", "tombstones", "cursor", "has_more", "full_resync"}
+
+
+# ---------------------------------------------------------------------------
+# Revisão final: gravação trava a linha da nota (base_revision sem corrida)
+# ---------------------------------------------------------------------------
+
+
+class TestWriteLocks:
+    def test_owned_note_stmt_locks_for_update(self):
+        from sqlalchemy.dialects import postgresql
+        from src.services.notes.notes import _owned_note_stmt
+        pg = postgresql.dialect()
+        assert "FOR UPDATE" in str(_owned_note_stmt("note_x", 1, for_update=True).compile(dialect=pg))
+        assert "FOR UPDATE" not in str(_owned_note_stmt("note_x", 1).compile(dialect=pg))
+
+    @pytest.mark.asyncio
+    async def test_write_paths_lock_the_note(self, env):
+        from src.services.notes import notes as svc
+        e = env
+        u = (await _create(e))["note_uuid"]
+        real = svc.get_owned_note
+        calls = []
+
+        async def spy(db, note_uuid, user_id, for_update=False):
+            calls.append(for_update)
+            return await real(db, note_uuid, user_id, for_update=for_update)
+
+        async def step(coro):
+            calls.clear()
+            r = await coro
+            assert r.status_code == 200, r.text
+            assert calls and all(calls), (r.request.method, r.request.url, calls)
+
+        with patch.object(svc, "get_owned_note", spy):
+            await step(e["c"].put(f"/api/v1/notes/{u}", json={"title": "N"}))
+            share = e["c"].post(f"/api/v1/notes/{u}/shares", json={"scope": "members"})
+            calls.clear()
+            r = await share
+            assert r.status_code == 200 and calls and all(calls)
+            await step(e["c"].delete(f"/api/v1/notes/{u}/shares/{r.json()['share_uuid']}"))
+            await step(e["c"].delete(f"/api/v1/notes/{u}"))
+            await step(e["c"].post(f"/api/v1/notes/{u}/restore"))
+            await e["c"].delete(f"/api/v1/notes/{u}")
+            await step(e["c"].delete(f"/api/v1/notes/{u}/permanent"))

@@ -164,10 +164,19 @@ async def require_member(db: AsyncSession, user_id: int, org_id: int) -> None:
         raise HTTPException(status_code=403, detail="You are not a member of this organization")
 
 
-async def get_owned_note(db: AsyncSession, note_uuid: str, user_id: int) -> Note:
-    note = (await db.execute(
-        select(Note).where(Note.note_uuid == note_uuid, Note.user_id == user_id)
-    )).scalars().first()
+def _owned_note_stmt(note_uuid: str, user_id: int, for_update: bool = False):
+    stmt = select(Note).where(Note.note_uuid == note_uuid, Note.user_id == user_id)
+    if for_update:
+        # Gravação: trava a linha até o commit. Duas gravações simultâneas da
+        # mesma nota passam em fila, e a segunda confere base_revision contra a
+        # revisão que a primeira gravou (sem isso as duas passavam). Também fixa
+        # a ordem das travas (nota antes do contador), sem deadlock.
+        stmt = stmt.with_for_update().execution_options(populate_existing=True)
+    return stmt
+
+
+async def get_owned_note(db: AsyncSession, note_uuid: str, user_id: int, for_update: bool = False) -> Note:
+    note = (await db.execute(_owned_note_stmt(note_uuid, user_id, for_update))).scalars().first()
     if not note:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
     return note
@@ -519,7 +528,7 @@ async def get_note(db: AsyncSession, current_user: CurrentUser, note_uuid: str) 
 
 async def update_note(db: AsyncSession, current_user: CurrentUser, note_uuid: str, data) -> NoteRead:
     user_id = await require_user_id(current_user)
-    note = await get_owned_note(db, note_uuid, user_id)
+    note = await get_owned_note(db, note_uuid, user_id, for_update=True)
     schema = _validate_editor_schema(data.editor_schema)
     await _ensure_revision(db, note, data.base_revision)
     stored_schema = note.editor_schema or EDITOR_SCHEMA_DEFAULT
@@ -561,7 +570,7 @@ async def trash_note(
     db: AsyncSession, current_user: CurrentUser, note_uuid: str, base_revision: Optional[int] = None,
 ) -> dict:
     user_id = await require_user_id(current_user)
-    note = await get_owned_note(db, note_uuid, user_id)
+    note = await get_owned_note(db, note_uuid, user_id, for_update=True)
     await _ensure_revision(db, note, base_revision)
     if not note.deleted_at:
         note.deleted_at = now_iso()
@@ -581,7 +590,7 @@ def _trash_expired(note: Note, now: Optional[datetime] = None) -> bool:
 
 async def restore_note(db: AsyncSession, current_user: CurrentUser, note_uuid: str) -> NoteRead:
     user_id = await require_user_id(current_user)
-    note = await get_owned_note(db, note_uuid, user_id)
+    note = await get_owned_note(db, note_uuid, user_id, for_update=True)
     if note.deleted_at:
         if _trash_expired(note):
             raise HTTPException(status_code=410, detail="Trash retention expired")
@@ -608,7 +617,7 @@ async def _hard_delete(db: AsyncSession, note_ids: List[int]) -> None:
     await db.execute(delete(NoteProperty).where(NoteProperty.note_id.in_(note_ids)))  # type: ignore[attr-defined]
     gone = (await db.execute(
         select(Note.user_id, Note.org_id, Note.note_uuid).where(Note.id.in_(note_ids))  # type: ignore[union-attr]
-        .order_by(Note.id)
+        .order_by(Note.id).with_for_update()
     )).all()
     owners = sorted({uid for uid, _, _ in gone})
     # Lápide por nota, ANTES do DELETE: o feed /notes/sync avisa os aparelhos.
@@ -637,7 +646,7 @@ async def delete_note_permanently(
     db: AsyncSession, current_user: CurrentUser, note_uuid: str, base_revision: Optional[int] = None,
 ) -> dict:
     user_id = await require_user_id(current_user)
-    note = await get_owned_note(db, note_uuid, user_id)
+    note = await get_owned_note(db, note_uuid, user_id, for_update=True)
     await _ensure_revision(db, note, base_revision)
     if not note.deleted_at:
         raise HTTPException(status_code=409, detail="Move the note to the trash first")
@@ -1274,7 +1283,7 @@ async def rename_tag(db: AsyncSession, current_user: CurrentUser, tag_uuid: str,
 
 async def create_share(db: AsyncSession, current_user: CurrentUser, note_uuid: str, data) -> ShareCreated:
     user_id = await require_user_id(current_user)
-    note = await get_owned_note(db, note_uuid, user_id)
+    note = await get_owned_note(db, note_uuid, user_id, for_update=True)
     if note.deleted_at:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
     if data.scope not in SHARE_SCOPES:
@@ -1317,7 +1326,7 @@ async def list_shares(db: AsyncSession, current_user: CurrentUser, note_uuid: st
 
 async def revoke_share(db: AsyncSession, current_user: CurrentUser, note_uuid: str, share_uuid: str) -> dict:
     user_id = await require_user_id(current_user)
-    note = await get_owned_note(db, note_uuid, user_id)
+    note = await get_owned_note(db, note_uuid, user_id, for_update=True)
     share = (await db.execute(
         select(NoteShare).where(NoteShare.share_uuid == share_uuid, NoteShare.note_id == note.id)
     )).scalars().first()
@@ -1405,7 +1414,7 @@ async def publish_note(request: Request, db: AsyncSession, current_user: Current
     )
     if plan:
         await att_svc.materialize_discussion_copies(db, discussion.id, plan)
-    note = await get_owned_note(db, note_uuid, user_id)
+    note = await get_owned_note(db, note_uuid, user_id, for_update=True)
     note.published_discussion_id = discussion.id
     note.visibility = NOTE_VISIBILITY_COMMUNITY
     note.updated_at = now_iso()
