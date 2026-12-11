@@ -422,6 +422,8 @@ class NoteRead(BaseModel):
     created_at: str
     updated_at: str
     deleted_at: Optional[str] = None
+    revision: int = 1
+    editor_schema: int = 1
 
 
 class NoteListResponse(BaseModel):
@@ -474,6 +476,7 @@ class CollectionRead(BaseModel):
     parent_uuid: Optional[str] = None
     position: int = 0
     note_count: int = 0
+    revision: int = 1
 
 
 class CollectionCreate(BaseModel):

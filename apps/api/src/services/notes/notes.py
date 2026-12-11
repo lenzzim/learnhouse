@@ -62,6 +62,8 @@ from src.db.notes import (
     TagRead,
     TcdCalendar,
     DayNotes,
+    TOMBSTONE_KIND_COLLECTION,
+    TOMBSTONE_KIND_NOTE,
 )
 from src.db.user_organizations import UserOrganization
 from src.db.users import AnonymousUser, APITokenUser, PublicUser, User
@@ -69,6 +71,7 @@ from src.security.rbac import authorization_verify_if_user_is_anon
 from src.services.notes import attachments as att_svc
 from src.services.notes.days import creation_day, note_day
 from src.services.notes.properties import index_rows, normalize_properties, properties_to_frontmatter
+from src.services.notes.sync import add_tombstones, purge_old_tombstones, touch_collections, touch_notes
 from src.services.notes.parsing import (
     extract_links,
     extract_tags,
@@ -299,6 +302,8 @@ async def note_read(db: AsyncSession, note: Note) -> NoteRead:
         created_at=note.created_at,
         updated_at=note.updated_at,
         deleted_at=note.deleted_at,
+        revision=note.revision or 1,
+        editor_schema=note.editor_schema or 1,
     )
 
 
@@ -443,6 +448,7 @@ async def create_note(db: AsyncSession, current_user: CurrentUser, data) -> Note
         await _replace_properties(db, note, data.properties)
     _refresh_day(note)
     await _resolve_dangling_links(db, note)
+    await touch_notes(db, [note], created=True)
     await db.commit()
     await db.refresh(note)
     return await note_read(db, note)
@@ -478,6 +484,7 @@ async def update_note(db: AsyncSession, current_user: CurrentUser, note_uuid: st
         _refresh_day(note)
     if title_changed:
         await _resolve_dangling_links(db, note)
+    await touch_notes(db, [note])
     await db.commit()
     await db.refresh(note)
     return await note_read(db, note)
@@ -489,6 +496,7 @@ async def trash_note(db: AsyncSession, current_user: CurrentUser, note_uuid: str
     if not note.deleted_at:
         note.deleted_at = now_iso()
         db.add(note)
+        await touch_notes(db, [note])
         await db.commit()
     return {"ok": True}
 
@@ -510,6 +518,7 @@ async def restore_note(db: AsyncSession, current_user: CurrentUser, note_uuid: s
         note.deleted_at = None
         note.updated_at = now_iso()
         db.add(note)
+        await touch_notes(db, [note])
         await db.commit()
         await db.refresh(note)
     return await note_read(db, note)
@@ -527,9 +536,17 @@ async def _hard_delete(db: AsyncSession, note_ids: List[int]) -> None:
     await db.execute(delete(NoteBibleRef).where(NoteBibleRef.note_id.in_(note_ids)))  # type: ignore[attr-defined]
     await db.execute(delete(NoteShare).where(NoteShare.note_id.in_(note_ids)))  # type: ignore[attr-defined]
     await db.execute(delete(NoteProperty).where(NoteProperty.note_id.in_(note_ids)))  # type: ignore[attr-defined]
-    owners = (await db.execute(
-        select(Note.user_id).where(Note.id.in_(note_ids)).distinct()  # type: ignore[union-attr]
-    )).scalars().all()
+    gone = (await db.execute(
+        select(Note.user_id, Note.org_id, Note.note_uuid).where(Note.id.in_(note_ids))  # type: ignore[union-attr]
+        .order_by(Note.id)
+    )).all()
+    owners = sorted({uid for uid, _, _ in gone})
+    # Lápide por nota, ANTES do DELETE: o feed /notes/sync avisa os aparelhos.
+    by_owner: Dict[Tuple[int, int], List[str]] = {}
+    for uid, oid, nuuid in gone:
+        by_owner.setdefault((uid, oid), []).append(nuuid)
+    for (uid, oid), uuids in by_owner.items():
+        await add_tombstones(db, uid, oid, TOMBSTONE_KIND_NOTE, uuids)
     # Lidos ANTES do DELETE: no Postgres note_attachment.note_id é ON DELETE
     # SET NULL, e depois dele a busca por note_id não acharia nada (a imagem
     # ficava no disco e servida ao dono até o GC de 24 h).
@@ -587,7 +604,9 @@ async def purge_expired_trash(
         await db.commit()
     if user_id is not None:
         # Imagens tiradas do texto há mais de um dia e não citadas em nada.
-        if await att_svc.collect_garbage(db, user_id):
+        changed = await att_svc.collect_garbage(db, user_id)
+        # Lápides com mais de 90 dias (grava até onde o feed foi podado).
+        if await purge_old_tombstones(db, user_id=user_id, now=now) or changed:
             await db.commit()
     return len(expired)
 
@@ -828,6 +847,8 @@ async def get_or_create_tcd(db: AsyncSession, current_user: CurrentUser, org_id:
         )
         db.add(note)
         try:
+            # dentro do try: o autoflush da reserva já insere a nota
+            await touch_notes(db, [note], created=True)
             await db.commit()
         except IntegrityError:
             # outra aba criou o mesmo dia ao mesmo tempo
@@ -844,6 +865,7 @@ async def get_or_create_tcd(db: AsyncSession, current_user: CurrentUser, org_id:
         note.deleted_at = None
         note.updated_at = now_iso()
         db.add(note)
+        await touch_notes(db, [note])
         await db.commit()
         await db.refresh(note)
     return await note_read(db, note)
@@ -960,7 +982,7 @@ async def list_collections(db: AsyncSession, current_user: CurrentUser, org_id: 
         CollectionRead(
             collection_uuid=c.collection_uuid, name=c.name,
             parent_uuid=by_id.get(c.parent_id) if c.parent_id else None,
-            position=c.position, note_count=counts.get(c.id, 0),
+            position=c.position, note_count=counts.get(c.id, 0), revision=c.revision or 1,
         )
         for c in cols
     ]
@@ -978,7 +1000,7 @@ async def _collection_read(db: AsyncSession, col: NoteCollection) -> CollectionR
         )
     )).scalar() or 0
     return CollectionRead(collection_uuid=col.collection_uuid, name=col.name, parent_uuid=parent_uuid,
-                          position=col.position, note_count=count)
+                          position=col.position, note_count=count, revision=col.revision or 1)
 
 
 async def create_collection(db: AsyncSession, current_user: CurrentUser, data) -> CollectionRead:
@@ -1002,6 +1024,7 @@ async def create_collection(db: AsyncSession, current_user: CurrentUser, data) -
         parent_id=parent_id, position=position, created_at=now, updated_at=now,
     )
     db.add(col)
+    await touch_collections(db, [col], created=True)
     await db.commit()
     await db.refresh(col)
     return await _collection_read(db, col)
@@ -1036,6 +1059,7 @@ async def update_collection(db: AsyncSession, current_user: CurrentUser, collect
         col.position = int(data.position)
     col.updated_at = now_iso()
     db.add(col)
+    await touch_collections(db, [col])
     await db.commit()
     await db.refresh(col)
     return await _collection_read(db, col)
@@ -1044,10 +1068,25 @@ async def update_collection(db: AsyncSession, current_user: CurrentUser, collect
 async def delete_collection(db: AsyncSession, current_user: CurrentUser, collection_uuid: str) -> dict:
     user_id = await require_user_id(current_user)
     col = await _owned_collection(db, collection_uuid, user_id)
-    await db.execute(
-        update(NoteCollection).where(NoteCollection.parent_id == col.id).values(parent_id=col.parent_id)
-    )
-    await db.execute(update(Note).where(Note.collection_id == col.id).values(collection_id=None))
+    # Objetos (não UPDATE em massa): cada filha e nota movida ganha revisão e
+    # posição no feed, para os aparelhos verem a mudança. ``updated_at`` fica
+    # como estava (a pessoa não editou essas notas).
+    children = (await db.execute(
+        select(NoteCollection).where(NoteCollection.parent_id == col.id).order_by(NoteCollection.id)
+    )).scalars().all()
+    for child in children:
+        child.parent_id = col.parent_id
+        db.add(child)
+    moved = (await db.execute(
+        select(Note).where(Note.collection_id == col.id, Note.user_id == user_id).order_by(Note.id)
+    )).scalars().all()
+    for note in moved:
+        note.collection_id = None
+        db.add(note)
+    await touch_collections(db, children)
+    await touch_notes(db, moved)
+    await add_tombstones(db, col.user_id, col.org_id, TOMBSTONE_KIND_COLLECTION, [col.collection_uuid])
+    await db.flush()
     await db.execute(delete(NoteCollection).where(NoteCollection.id == col.id))
     await db.commit()
     return {"ok": True}
@@ -1119,6 +1158,7 @@ async def rename_tag(db: AsyncSession, current_user: CurrentUser, tag_uuid: str,
         tag.name_lower = new_name.lower()
         db.add(tag)
         result = tag
+    await touch_notes(db, notes)
     await db.commit()
     await db.refresh(result)
     count = (await db.execute(
@@ -1155,6 +1195,7 @@ async def create_share(db: AsyncSession, current_user: CurrentUser, note_uuid: s
     await db.flush()
     await _recompute_visibility(db, note)
     db.add(note)
+    await touch_notes(db, [note])
     await db.commit()
     await db.refresh(share)
     return ShareCreated(share_uuid=share.share_uuid, scope=share.scope, created_at=share.created_at,
@@ -1190,6 +1231,7 @@ async def revoke_share(db: AsyncSession, current_user: CurrentUser, note_uuid: s
         await db.flush()
     await _recompute_visibility(db, note)
     db.add(note)
+    await touch_notes(db, [note])
     await db.commit()
     return {"ok": True}
 
@@ -1270,6 +1312,7 @@ async def publish_note(request: Request, db: AsyncSession, current_user: Current
     note.visibility = NOTE_VISIBILITY_COMMUNITY
     note.updated_at = now_iso()
     db.add(note)
+    await touch_notes(db, [note])
     await db.commit()
     return PublishResult(discussion_uuid=discussion.discussion_uuid, community_uuid=data.community_uuid)
 
@@ -1308,6 +1351,7 @@ async def migrate_legacy_for_user(db: AsyncSession, user_id: int, org_id: Option
         )
     )).scalars().all())
     copied = 0
+    created_notes: List[Note] = []
     for d in discussions:
         if d.id in done:
             continue
@@ -1323,7 +1367,9 @@ async def migrate_legacy_for_user(db: AsyncSession, user_id: int, org_id: Option
         db.add(note)
         await db.flush()
         await _apply_content(db, note)
+        created_notes.append(note)
         copied += 1
+    await touch_notes(db, created_notes, created=True)
     await db.commit()
     return copied
 

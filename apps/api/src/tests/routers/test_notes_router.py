@@ -19,7 +19,7 @@ from sqlmodel import select
 from src.core.events.database import get_db_session
 from src.db.communities.communities import Community
 from src.db.communities.discussions import Discussion
-from src.db.notes import Note, NoteShare
+from src.db.notes import Note, NoteCollection, NoteShare, NoteTombstone
 from src.db.user_organizations import UserOrganization
 from src.db.users import AnonymousUser, APITokenUser, PublicUser, User
 from src.routers.notes import router as notes_router
@@ -750,3 +750,205 @@ class TestDayPage:
         e = env
         r = await e["c"].get("/api/v1/notes/day/2026-13-01", params={"org_id": 1})
         assert r.status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# Sincronização: toda gravação sobe a revisão e o cursor; lápides
+# ---------------------------------------------------------------------------
+
+
+async def _seq(e, model, uuid_field, uuid):
+    """``change_seq`` lido direto do banco (coluna, sem o mapa de identidade)."""
+    return (await e["db"].execute(
+        select(model.change_seq).where(getattr(model, uuid_field) == uuid)
+    )).scalar_one()
+
+
+async def _tombstones(e):
+    return [tuple(r) for r in (await e["db"].execute(
+        select(NoteTombstone.kind, NoteTombstone.uuid, NoteTombstone.change_seq).order_by(NoteTombstone.change_seq)
+    )).all()]
+
+
+async def _rev(e, note_uuid):
+    return (await e["c"].get(f"/api/v1/notes/{note_uuid}")).json()["revision"]
+
+
+async def _add_community(e):
+    e["db"].add(Community(id=10, org_id=1, name="Devocionais", description="d", public=True,
+                          thumbnail_image="", community_uuid="community_dev", moderation_words=[],
+                          creation_date="2024-01-01", update_date="2024-01-01"))
+    await e["db"].commit()
+
+
+class TestSyncBumps:
+    @pytest.mark.asyncio
+    async def test_create_starts_at_revision_1(self, env):
+        e = env
+        n = await _create(e)
+        assert n["revision"] == 1
+        assert n["editor_schema"] == 1
+        assert await _seq(e, Note, "note_uuid", n["note_uuid"]) > 0
+
+    @pytest.mark.asyncio
+    async def test_update_trash_restore_bump(self, env):
+        e = env
+        n = await _create(e)
+        u = n["note_uuid"]
+        seqs = [await _seq(e, Note, "note_uuid", u)]
+        r = await e["c"].put(f"/api/v1/notes/{u}", json={"title": "Nova"})
+        assert r.json()["revision"] == 2
+        seqs.append(await _seq(e, Note, "note_uuid", u))
+        await e["c"].delete(f"/api/v1/notes/{u}")
+        assert await _rev(e, u) == 3
+        seqs.append(await _seq(e, Note, "note_uuid", u))
+        # apagar de novo uma nota já na lixeira não muda nada
+        await e["c"].delete(f"/api/v1/notes/{u}")
+        assert await _rev(e, u) == 3
+        assert await _seq(e, Note, "note_uuid", u) == seqs[-1]
+        r = await e["c"].post(f"/api/v1/notes/{u}/restore")
+        assert r.json()["revision"] == 4
+        seqs.append(await _seq(e, Note, "note_uuid", u))
+        assert seqs == sorted(set(seqs))
+
+    @pytest.mark.asyncio
+    async def test_tcd_create_and_restore_bump(self, env):
+        e = env
+        t = (await e["c"].post("/api/v1/notes/tcd", json={"org_id": 1, "date": "2026-11-18"})).json()
+        assert t["revision"] == 1
+        u = t["note_uuid"]
+        s1 = await _seq(e, Note, "note_uuid", u)
+        assert s1 > 0
+        await e["c"].delete(f"/api/v1/notes/{u}")
+        assert await _rev(e, u) == 2
+        s2 = await _seq(e, Note, "note_uuid", u)
+        t2 = (await e["c"].post("/api/v1/notes/tcd", json={"org_id": 1, "date": "2026-11-18"})).json()
+        assert t2["note_uuid"] == u and t2["deleted_at"] is None and t2["revision"] == 3
+        assert s1 < s2 < await _seq(e, Note, "note_uuid", u)
+        # pegar o TCD que já existe e está ativo não muda nada
+        s3 = await _seq(e, Note, "note_uuid", u)
+        t3 = (await e["c"].post("/api/v1/notes/tcd", json={"org_id": 1, "date": "2026-11-18"})).json()
+        assert t3["revision"] == 3 and await _seq(e, Note, "note_uuid", u) == s3
+
+    @pytest.mark.asyncio
+    async def test_indirect_changes_bump(self, env):
+        e = env
+        n1 = await _create(e, title="Um", text="sobre #fe hoje")
+        n2 = await _create(e, title="Dois", text="#fe sempre")
+        n3 = await _create(e, title="Três", text="sem marcação")
+        before = {n["note_uuid"]: await _seq(e, Note, "note_uuid", n["note_uuid"]) for n in (n1, n2, n3)}
+
+        # renomear a tag reescreve as duas notas que a têm
+        tags = {t["name"]: t for t in (await e["c"].get("/api/v1/notes/tags", params={"org_id": 1})).json()}
+        r = await e["c"].put(f"/api/v1/notes/tags/{tags['fe']['tag_uuid']}", json={"name": "fé"})
+        assert r.status_code == 200, r.text
+        for n in (n1, n2):
+            assert await _rev(e, n["note_uuid"]) == 2
+            assert await _seq(e, Note, "note_uuid", n["note_uuid"]) > before[n["note_uuid"]]
+        assert await _rev(e, n3["note_uuid"]) == 1
+        assert await _seq(e, Note, "note_uuid", n3["note_uuid"]) == before[n3["note_uuid"]]
+
+        # link compartilhado: criar e revogar
+        u3 = n3["note_uuid"]
+        share = (await e["c"].post(f"/api/v1/notes/{u3}/shares", json={"scope": "anyone_with_link"})).json()
+        assert await _rev(e, u3) == 2
+        s = await _seq(e, Note, "note_uuid", u3)
+        assert s > before[u3]
+        await e["c"].delete(f"/api/v1/notes/{u3}/shares/{share['share_uuid']}")
+        assert await _rev(e, u3) == 3
+        assert await _seq(e, Note, "note_uuid", u3) > s
+        s = await _seq(e, Note, "note_uuid", u3)
+
+        # publicar na comunidade
+        await _add_community(e)
+        with patch("src.services.communities.discussions.check_resource_access", new_callable=AsyncMock), \
+             patch("src.services.communities.discussions.validate_discussion_content", new_callable=AsyncMock), \
+             patch("src.services.communities.discussions.enforce_posting_limits", new_callable=AsyncMock), \
+             patch("src.services.communities.discussions.track", new_callable=AsyncMock), \
+             patch("src.services.communities.discussions.dispatch_webhooks", new_callable=AsyncMock):
+            r = await e["c"].post(f"/api/v1/notes/{u3}/publish", json={"community_uuid": "community_dev"})
+        assert r.status_code == 200, r.text
+        assert await _rev(e, u3) == 4
+        assert await _seq(e, Note, "note_uuid", u3) > s
+
+        # apagar uma coleção com nota dentro e uma coleção filha
+        p = (await e["c"].post("/api/v1/notes/collections", json={"org_id": 1, "name": "Pai"})).json()
+        a = (await e["c"].post("/api/v1/notes/collections",
+                               json={"org_id": 1, "name": "A", "parent_uuid": p["collection_uuid"]})).json()
+        b = (await e["c"].post("/api/v1/notes/collections",
+                               json={"org_id": 1, "name": "B", "parent_uuid": a["collection_uuid"]})).json()
+        inside = await _create(e, title="Dentro", collection_uuid=a["collection_uuid"])
+        s_in = await _seq(e, Note, "note_uuid", inside["note_uuid"])
+        s_b = await _seq(e, NoteCollection, "collection_uuid", b["collection_uuid"])
+        assert (await e["c"].delete(f"/api/v1/notes/collections/{a['collection_uuid']}")).status_code == 200
+        got = (await e["c"].get(f"/api/v1/notes/{inside['note_uuid']}")).json()
+        assert got["collection_uuid"] is None and got["revision"] == 2
+        assert await _seq(e, Note, "note_uuid", inside["note_uuid"]) > s_in
+        cols = {c["collection_uuid"]: c for c in
+                (await e["c"].get("/api/v1/notes/collections", params={"org_id": 1})).json()}
+        assert cols[b["collection_uuid"]]["parent_uuid"] == p["collection_uuid"]
+        assert cols[b["collection_uuid"]]["revision"] == 2
+        assert cols[p["collection_uuid"]]["revision"] == 1
+        assert await _seq(e, NoteCollection, "collection_uuid", b["collection_uuid"]) > s_b
+        assert ("collection", a["collection_uuid"]) in [(k, u) for k, u, _ in await _tombstones(e)]
+
+    @pytest.mark.asyncio
+    async def test_collection_create_update_bump(self, env):
+        e = env
+        c = (await e["c"].post("/api/v1/notes/collections", json={"org_id": 1, "name": "Estudos"})).json()
+        assert c["revision"] == 1
+        s1 = await _seq(e, NoteCollection, "collection_uuid", c["collection_uuid"])
+        assert s1 > 0
+        r = await e["c"].put(f"/api/v1/notes/collections/{c['collection_uuid']}", json={"name": "Estudo"})
+        assert r.json()["revision"] == 2
+        assert await _seq(e, NoteCollection, "collection_uuid", c["collection_uuid"]) > s1
+        listed = (await e["c"].get("/api/v1/notes/collections", params={"org_id": 1})).json()
+        assert listed[0]["revision"] == 2
+
+    @pytest.mark.asyncio
+    async def test_permanent_delete_and_purge_leave_tombstones(self, env):
+        e = env
+        db = e["db"]
+        n = await _create(e, title="Some")
+        await e["c"].delete(f"/api/v1/notes/{n['note_uuid']}")
+        assert (await e["c"].delete(f"/api/v1/notes/{n['note_uuid']}/permanent")).status_code == 200
+        assert [(k, u) for k, u, _ in await _tombstones(e)] == [("note", n["note_uuid"])]
+
+        old = await _create(e, title="Antiga")
+        await e["c"].delete(f"/api/v1/notes/{old['note_uuid']}")
+        row = (await db.execute(select(Note).where(Note.note_uuid == old["note_uuid"]))).scalars().first()
+        row.deleted_at = (datetime.now(timezone.utc) - timedelta(days=31)).isoformat()
+        db.add(row)
+        await db.commit()
+        assert await purge_expired_trash(db, user_id=e["author"].id) == 1
+        assert [(k, u) for k, u, _ in await _tombstones(e)] == [
+            ("note", n["note_uuid"]), ("note", old["note_uuid"]),
+        ]
+
+    @pytest.mark.asyncio
+    async def test_seq_strictly_increasing_per_user_across_tables(self, env):
+        e = env
+        seqs = []
+        a = await _create(e, title="A")
+        seqs.append(await _seq(e, Note, "note_uuid", a["note_uuid"]))
+        col = (await e["c"].post("/api/v1/notes/collections", json={"org_id": 1, "name": "C"})).json()
+        seqs.append(await _seq(e, NoteCollection, "collection_uuid", col["collection_uuid"]))
+        await e["c"].put(f"/api/v1/notes/{a['note_uuid']}", json={"content_json": _doc("novo")})
+        seqs.append(await _seq(e, Note, "note_uuid", a["note_uuid"]))
+        b = await _create(e, title="B")
+        seqs.append(await _seq(e, Note, "note_uuid", b["note_uuid"]))
+        await e["c"].delete(f"/api/v1/notes/{b['note_uuid']}")
+        seqs.append(await _seq(e, Note, "note_uuid", b["note_uuid"]))
+        await e["c"].delete(f"/api/v1/notes/{b['note_uuid']}/permanent")
+        seqs.append((await _tombstones(e))[-1][2])
+        assert seqs == sorted(set(seqs)) and len(seqs) == 6
+
+    @pytest.mark.asyncio
+    async def test_other_user_counter_independent(self, env):
+        e = env
+        for i in range(3):
+            await _create(e, title=f"Autora {i}")
+        e["as"].user = e["other"]
+        r = await e["c"].post("/api/v1/notes", json={"org_id": 1, "title": "Minha", "content_json": _doc("x")})
+        assert r.status_code == 200, r.text
+        assert await _seq(e, Note, "note_uuid", r.json()["note_uuid"]) == 1
