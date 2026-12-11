@@ -16,6 +16,7 @@ from src.db.communities.discussion_comment_votes import (
     DiscussionCommentVoteRead,
 )
 from src.security.rbac import check_resource_access, AccessAction, authorization_verify_if_user_is_anon
+from src.services.communities.bloqueios import ensure_can_interact
 from src.services.communities.visibility import (
     ensure_discussion_open_for_interaction,
     ensure_discussion_visible,
@@ -77,6 +78,11 @@ async def upvote_comment(
         DiscussionCommentVote.user_id == current_user.id,
     )
     existing_vote = (await db_session.execute(existing_vote_statement)).scalars().first()
+    if not existing_vote:
+        # Bloqueado não reage no conteúdo de quem o bloqueou (N53, A3).
+        await ensure_can_interact(
+            db_session, current_user.id, [discussion.author_id, comment.author_id], discussion.org_id
+        )
 
     if existing_vote:
         raise HTTPException(

@@ -10,6 +10,8 @@
  *   some até a Equipe revisar (0 desliga).
  * - **Termos**: post ou comentário com um deles vai para revisão (fica oculto
  *   até a Equipe aprovar) em vez de ser recusado.
+ * - **Moderadores** (N53): o grupo de usuários que cuida da fila, além dos
+ *   admins. Não é o grupo de autores do blog. Vazio = só admins moderam.
  */
 
 import React, { useEffect, useState } from 'react'
@@ -20,6 +22,7 @@ import toast from 'react-hot-toast'
 import { ShieldCheck } from 'lucide-react'
 import { useLHSession } from '@components/Contexts/LHSessionContext'
 import { obterConfigModeracao, salvarConfigModeracao, type ConfigModeracao } from '@services/communities/moderacao'
+import { getUserGroups } from '@services/usergroups/usergroups'
 import { CHAVE_CONTATO } from '@components/Discipulei/Moderacao/ContatoModeracao'
 
 const CAMPO =
@@ -28,6 +31,11 @@ const ROTULO = 'block text-sm font-semibold text-gray-800'
 const AJUDA = 'mt-1 text-xs text-gray-500'
 
 const LIMITE_MAX = 50
+
+interface Grupo {
+  usergroup_uuid: string
+  name: string
+}
 
 export default function ModeracaoConfigOrg({ orgId }: { orgId: number }) {
   const { t } = useTranslation()
@@ -42,6 +50,18 @@ export default function ModeracaoConfigOrg({ orgId }: { orgId: number }) {
     enabled: !!orgId && !!token,
   })
 
+  // Mesma chave do painel Comunidades: a lista de grupos é compartilhada.
+  const grupos = useQuery<any, Error, Grupo[]>({
+    queryKey: ['discipulei', 'admin', 'usergroups', orgId],
+    queryFn: () => getUserGroups(orgId, token as string),
+    select: (res: any) => {
+      const lista = res?.data ?? res
+      return Array.isArray(lista) ? lista : []
+    },
+    enabled: !!orgId && !!token,
+  })
+
+  const [moderadores, setModeradores] = useState('')
   const [email, setEmail] = useState('')
   const [limite, setLimite] = useState('3')
   const [termos, setTermos] = useState('')
@@ -53,6 +73,7 @@ export default function ModeracaoConfigOrg({ orgId }: { orgId: number }) {
     setEmail(c.contact_email ?? '')
     setLimite(String(c.auto_hide_threshold ?? 3))
     setTermos((c.filter_terms ?? []).join('\n'))
+    setModeradores(c.moderators_usergroup?.usergroup_uuid ?? '')
   }, [config.data])
 
   const salvar = async (e: React.FormEvent) => {
@@ -73,6 +94,7 @@ export default function ModeracaoConfigOrg({ orgId }: { orgId: number }) {
             .split('\n')
             .map((x) => x.trim())
             .filter(Boolean),
+          moderators_usergroup_uuid: moderadores,
         },
         token
       )
@@ -108,6 +130,26 @@ export default function ModeracaoConfigOrg({ orgId }: { orgId: number }) {
         <p className="mt-4 text-sm text-gray-600">{t('moderacao.config.erro_carregar')}</p>
       ) : (
         <form onSubmit={salvar} className="mt-5 grid gap-5 md:grid-cols-2">
+          <div className="md:col-span-2">
+            <label htmlFor="mod-grupo" className={ROTULO}>
+              {t('moderacao.config.moderadores')}
+            </label>
+            <select
+              id="mod-grupo"
+              value={moderadores}
+              onChange={(e) => setModeradores(e.target.value)}
+              className={CAMPO}
+            >
+              <option value="">{t('moderacao.config.moderadores_nenhum')}</option>
+              {(grupos.data ?? []).map((g) => (
+                <option key={g.usergroup_uuid} value={g.usergroup_uuid}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+            <p className={AJUDA}>{t('moderacao.config.moderadores_ajuda')}</p>
+          </div>
+
           <div>
             <label htmlFor="mod-email" className={ROTULO}>
               {t('moderacao.config.email')}

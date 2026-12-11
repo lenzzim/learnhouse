@@ -11,6 +11,8 @@ Regras, todas checadas no servidor:
   para o outro, ninguém segue ninguém e um não consegue mencionar o outro.
   Para o bloqueado, isso é indistinguível de a pessoa ter desligado o perfil.
 - Bloquear desfaz o "seguir" nos dois sentidos.
+- O **bloqueado não comenta nem reage** no que é de quem o bloqueou (ajuste
+  A3 da N53); continua lendo os posts do espaço, que é coletivo.
 
 Este módulo só depende dos modelos, para poder ser usado por ``social``,
 ``discussions``, ``comments`` e ``membros`` sem import circular.
@@ -19,7 +21,7 @@ Este módulo só depende dos modelos, para poder ser usado por ``social``,
 from __future__ import annotations
 
 from datetime import datetime
-from typing import List, Set, Union
+from typing import Iterable, List, Optional, Set, Union
 
 from fastapi import HTTPException
 from sqlalchemy import or_
@@ -63,6 +65,35 @@ async def relation_ids(db: AsyncSession, viewer_id: int, org_id: int) -> Set[int
         out.add(blocked if blocker == viewer_id else blocker)
     out.discard(viewer_id)
     return out
+
+
+INTERACTION_UNAVAILABLE = {
+    "code": "INTERACTION_UNAVAILABLE",
+    "message": "You can't interact with this content.",
+}
+
+
+async def ensure_can_interact(
+    db: AsyncSession, viewer_id: Optional[int], owner_ids: Iterable[Optional[int]], org_id: int
+) -> None:
+    """Ajuste A3 da N53: quem foi bloqueado não comenta nem reage no que é de
+    quem o bloqueou (post ou comentário). Continua lendo: o espaço é
+    coletivo. Desfazer uma reação antiga continua livre (quem chama só checa
+    ao acrescentar)."""
+    if not viewer_id:
+        return
+    owners = {o for o in owner_ids if o and o != viewer_id}
+    if not owners:
+        return
+    row = (await db.execute(
+        select(UserBlock.id).where(
+            UserBlock.blocker_id.in_(owners),  # type: ignore[attr-defined]
+            UserBlock.blocked_id == viewer_id,
+            UserBlock.org_id == org_id,
+        )
+    )).first()
+    if row is not None:
+        raise HTTPException(status_code=403, detail=INTERACTION_UNAVAILABLE)
 
 
 async def has_blocked(db: AsyncSession, blocker_id: int, blocked_id: int, org_id: int) -> bool:

@@ -7396,7 +7396,9 @@
       "mencao_post": "{{nome}} te mencionó en una publicación",
       "mencao_comentario": "{{nome}} te mencionó en un comentario",
       "nova": "nueva",
-      "nao_lidas": "sin leer: {{count}}"
+      "nao_lidas": "sin leer: {{count}}",
+      "aviso_moderacao_titulo": "Aviso de moderación",
+      "aviso_moderacao": "Un contenido tuyo fue revisado y no sigue las reglas de la comunidad. Si vuelve a pasar, podrías ser quitado."
     },
     "perfil": {
       "titulo": "Tu perfil",
@@ -7779,10 +7781,16 @@
       "motivos": {
         "spam": "Spam",
         "offensive": "Ofensivo o discurso de odio",
-        "harassment": "Acoso o amenaza",
+        "harassment": "Acoso o persecución",
         "sexual": "Contenido sexual o inapropiado",
         "personal_data": "Exposición de datos personales",
-        "other": "Otro"
+        "other": "Otro",
+        "scam": "Estafa o pedido de dinero",
+        "disrespect": "Ataque o falta de respeto a personas o tradiciones",
+        "threat": "Amenaza o violencia",
+        "child_safety": "Abuso o explotación de menores",
+        "self_harm": "Riesgo de que alguien se haga daño",
+        "proselytism": "Promoción de otra iglesia o proselitismo"
       },
       "detalhes": "Detalles (opcional)",
       "detalhes_placeholder": "Si quieres, cuéntanos qué pasó.",
@@ -7792,11 +7800,14 @@
       "fechar": "Cerrar",
       "escolha_motivo": "Elige un motivo.",
       "recebida_titulo": "Denuncia enviada",
-      "recebida": "Recibimos tu denuncia; el equipo la revisa en un plazo de 24 horas.",
+      "recebida": "Recibimos tu denuncia. El equipo la revisa en un plazo de 72 horas; los casos graves, en 24 horas.",
       "recebida_bloquear": "Si ya no quieres ver lo que publica esta persona, también puedes bloquearla.",
       "erro": "No se pudo enviar la denuncia. Inténtalo de nuevo.",
       "proprio": "No puedes denunciar tu propio contenido.",
-      "devagar": "Demasiadas acciones en poco tiempo. Espera unos minutos e inténtalo de nuevo."
+      "devagar": "Demasiadas acciones en poco tiempo. Espera unos minutos e inténtalo de nuevo.",
+      "cvv_titulo": "Si alguien corre peligro ahora",
+      "cvv_texto": "En Brasil, llama al CVV al 188: la llamada es gratuita y la atención funciona las 24 horas. En peligro inmediato, llama al 192 (SAMU).",
+      "cvv_ligar": "Llamar al CVV (188)"
     },
     "bloqueio": {
       "titulo": "¿Bloquear a {{nome}}?",
@@ -7834,7 +7845,7 @@
     "fila": {
       "titulo": "Moderación",
       "descricao": "Denuncias y contenido retenido por el filtro. Quien denunció nunca aparece aquí. Ocultar no borra nada.",
-      "sem_permissao": "Solo los administradores y el Equipo ven esta página.",
+      "sem_permissao": "Solo los administradores y moderadores ven esta página.",
       "abas": {
         "open": "Abiertos",
         "hidden": "Ocultados",
@@ -7874,11 +7885,28 @@
       "erro_carregar": "No se pudo cargar la cola.",
       "paginas": "Páginas",
       "anterior": "Anterior",
-      "proxima": "Siguiente"
+      "proxima": "Siguiente",
+      "grave": "Grave",
+      "prazo": "Revisar antes de {{quando}}",
+      "prazo_vencido": "Plazo vencido {{quando}}",
+      "evidencia": "Evidencia guardada",
+      "pessoa": {
+        "titulo": "Sobre {{nome}}",
+        "ajuda": "El aviso llega como notificación, sin decir quién moderó ni quién denunció. La expulsión saca a la persona de la comunidad; un administrador puede invitarla de nuevo.",
+        "avisar": "Enviar aviso",
+        "remover": "Quitar de la comunidad",
+        "confirmar_remocao": "¿Quitar a {{nome}} de la comunidad? Pierde el acceso de inmediato.",
+        "remover_sim": "Sí, quitar",
+        "cancelar": "Cancelar",
+        "feito_warn": "Aviso enviado.",
+        "feito_remove": "Persona quitada de la comunidad.",
+        "sem_permissao": "No es posible actuar sobre esta persona desde aquí.",
+        "nao_membro": "Esta persona ya no forma parte de la comunidad."
+      }
     },
     "config": {
       "titulo": "Moderación y denuncias",
-      "descricao": "Lo exigen las tiendas de apps para el contenido publicado por miembros. Los administradores y el grupo de autores (Equipo) atienden la cola.",
+      "descricao": "Exigido por las tiendas de apps para el contenido publicado por miembros. Los administradores y el grupo de moderadores atienden la cola.",
       "abrir_fila": "Abrir cola de moderación",
       "email": "Correo para denuncias",
       "email_ajuda": "Aparece como “Denunciar un problema” en el menú del perfil y en el pie de página.",
@@ -7891,7 +7919,11 @@
       "salvar": "Guardar",
       "salvo": "Moderación guardada.",
       "erro": "No se pudo guardar.",
-      "erro_carregar": "No se pudo cargar la configuración de moderación."
-    }
+      "erro_carregar": "No se pudo cargar la configuración de moderación.",
+      "moderadores": "Grupo de moderadores",
+      "moderadores_nenhum": "Ninguno (solo moderan los administradores)",
+      "moderadores_ajuda": "Quien está en este grupo ve la cola, oculta contenido, avisa y quita personas. Los autores del blog no moderan por eso. Para agregar o quitar a alguien, edita el grupo en Usuarios › Grupos."
+    },
+    "interacao_indisponivel": "No es posible comentar ni reaccionar a este contenido."
   }
 }

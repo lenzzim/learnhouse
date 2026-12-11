@@ -135,6 +135,8 @@ export function CommentSection({
       setIsFocused(false)
     } catch (err: any) {
       const message =
+        // Bloqueado não comenta no post de quem o bloqueou (N53, A3).
+        (err?.detail?.code === 'INTERACTION_UNAVAILABLE' && t('moderacao.interacao_indisponivel')) ||
         (err?.detail && typeof err.detail === 'object' && err.detail.message) ||
         (typeof err?.detail === 'string' && err.detail) ||
         err?.message ||

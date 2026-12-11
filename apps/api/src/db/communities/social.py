@@ -30,6 +30,8 @@ FAITH_REACTIONS = ("amem", "orando", "obrigado", "tocou")
 PROFILE_BIO_MAX = 280
 
 NOTIFICATION_MENTION = "mention"
+# Aviso da moderação (N53, A6): sem post, sem quem moderou, sem quem denunciou.
+NOTIFICATION_MODERATION_WARNING = "moderation_warning"
 
 
 class CommunityProfile(SQLModel, table=True):

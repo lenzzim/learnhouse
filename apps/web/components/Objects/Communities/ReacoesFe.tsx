@@ -97,7 +97,13 @@ export function BotoesReacaoFe({
       else await alternarReacaoPost(discussionUuid, tipo, token)
     } catch (err: any) {
       queryClient.setQueryData(chave(discussionUuid), anterior)
-      toast.error(err?.status === 429 ? t('social.reacoes.devagar') : t('social.reacoes.erro'))
+      toast.error(
+        err?.status === 429
+          ? t('social.reacoes.devagar')
+          : err?.detail?.code === 'INTERACTION_UNAVAILABLE'
+            ? t('moderacao.interacao_indisponivel')
+            : t('social.reacoes.erro')
+      )
     }
   }
 

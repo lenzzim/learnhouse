@@ -48,6 +48,8 @@ export type TipoNotificacao =
   | 'event_live'
   | 'event_cancelled'
   | 'event_changed'
+  /** Aviso da moderação (N53, A6): sem post e sem dizer quem moderou. */
+  | 'moderation_warning'
 
 export interface Notificacao {
   notification_uuid: string

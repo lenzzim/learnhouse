@@ -23,6 +23,7 @@ from src.db.communities.moderacao import (
     ModerationContactRead,
     ModerationSettingsRead,
     ModerationSettingsUpdate,
+    PersonActionCreate,
     ReportCreate,
     ReportReceived,
 )
@@ -98,7 +99,7 @@ async def api_queue_count(
 
 @router.post(
     "/moderacao/casos/{case_uuid}", response_model=ModerationCaseRead,
-    summary="Ocultar, descartar ou reexibir (admins e Equipe)",
+    summary="Ocultar, descartar ou reexibir (admins e moderadores)",
 )
 async def api_case_action(
     request: Request,
@@ -109,6 +110,21 @@ async def api_case_action(
     db_session: AsyncSession = Depends(get_db_session),
 ):
     return await moderacao.act_on_case(request, db_session, current_user, org_id, case_uuid, data.action)
+
+
+@router.post(
+    "/moderacao/casos/{case_uuid}/pessoa", response_model=ModerationCaseRead,
+    summary="Avisar a pessoa ou removê-la da comunidade (admins e moderadores)",
+)
+async def api_person_action(
+    request: Request,
+    case_uuid: str,
+    data: PersonActionCreate,
+    org_id: int = Query(...),
+    current_user: PublicUser = Depends(get_current_user),
+    db_session: AsyncSession = Depends(get_db_session),
+):
+    return await moderacao.act_on_person(request, db_session, current_user, org_id, case_uuid, data.action)
 
 
 @router.get("/moderacao/config", response_model=ModerationSettingsRead, summary="Configuração da moderação (admin)")

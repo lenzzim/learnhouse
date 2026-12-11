@@ -25,7 +25,7 @@ from src.services.communities.moderation import validate_comment_content, enforc
 from src.services.webhooks.dispatch import dispatch_webhooks
 from src.services.communities.social import notify_mentions
 from src.services.communities.publicacao import ensure_can_comment
-from src.services.communities.bloqueios import blocked_ids
+from src.services.communities.bloqueios import blocked_ids, ensure_can_interact
 from src.services.communities import moderacao
 
 
@@ -55,6 +55,8 @@ async def create_comment(
 
     # Caderno privado: sem comentários/votos/reações (404 p/ outros, 403 p/ autor)
     ensure_discussion_open_for_interaction(discussion, current_user)
+    # Bloqueado não comenta no post de quem o bloqueou (N53, A3).
+    await ensure_can_interact(db_session, getattr(current_user, "id", None), [discussion.author_id], discussion.org_id)
 
     # Get the community and check read access
     community_statement = select(Community).where(

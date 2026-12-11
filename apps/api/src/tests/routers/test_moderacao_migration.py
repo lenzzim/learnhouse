@@ -38,6 +38,7 @@ def test_upgrade_downgrade_roundtrip():
     with engine.begin() as conn:
         conn.execute(sa.text("CREATE TABLE organization (id INTEGER PRIMARY KEY)"))
         conn.execute(sa.text("CREATE TABLE user (id INTEGER PRIMARY KEY)"))
+        conn.execute(sa.text("CREATE TABLE usergroup (id INTEGER PRIMARY KEY)"))
         conn.execute(sa.text("CREATE TABLE discussion (id INTEGER PRIMARY KEY, title VARCHAR)"))
         conn.execute(sa.text("CREATE TABLE discussioncomment (id INTEGER PRIMARY KEY, content TEXT)"))
         conn.execute(sa.text("CREATE TABLE community_profile (id INTEGER PRIMARY KEY, bio VARCHAR)"))
@@ -61,6 +62,13 @@ def test_upgrade_downgrade_roundtrip():
             "FROM community_org_settings"
         )).one()
         assert row[0] == "" and row[1] == 3 and row[2] in ("[]", [])
+        # Grupo de moderadores (vazio = só admins) e evidência dos casos graves.
+        assert "moderators_usergroup_id" in _cols(conn, "community_org_settings")
+        assert conn.execute(sa.text("SELECT moderators_usergroup_id FROM community_org_settings")).scalar() is None
+        assert "evidence" in _cols(conn, "moderation_case")
+        # Apagar a conta do autor não apaga o caso (nem a evidência).
+        fk_autor = [fk for fk in insp.get_foreign_keys("moderation_case") if fk["constrained_columns"] == ["target_user_id"]]
+        assert fk_autor and fk_autor[0]["options"].get("ondelete") == "SET NULL"
         assert conn.execute(sa.text("SELECT moderation_state FROM discussion")).scalar() is None
         uniques = {u["name"] for u in insp.get_unique_constraints("community_report")}
         assert "uq_community_report_reporter_target" in uniques
@@ -84,6 +92,7 @@ def test_upgrade_downgrade_roundtrip():
         for table in ("discussion", "discussioncomment", "community_profile"):
             assert "moderation_state" not in _cols(conn, table)
         assert "moderation_contact_email" not in _cols(conn, "community_org_settings")
+        assert "moderators_usergroup_id" not in _cols(conn, "community_org_settings")
         # Os posts continuam lá.
         assert conn.execute(sa.text("SELECT COUNT(*) FROM discussion")).scalar() == 1
 

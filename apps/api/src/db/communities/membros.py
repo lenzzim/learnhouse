@@ -83,6 +83,13 @@ class CommunityOrgSettings(SQLModel, table=True):
     whatsapp_women_url: str = Field(
         default="", sa_column=Column(String(300), nullable=False, default="", server_default="")
     )
+    # Quem modera (N53): o grupo de moderadores escolhido pelo admin. Não é o
+    # grupo de autores: só quem foi marcado aqui (além dos admins) vê a fila.
+    # Vazio = só admins moderam.
+    moderators_usergroup_id: Optional[int] = Field(
+        default=None,
+        sa_column=Column(Integer, ForeignKey("usergroup.id", ondelete="SET NULL"), nullable=True),
+    )
     # Moderação (denunciar e bloquear). O e-mail de contato é o "contato
     # publicado" que as lojas exigem; nunca fica no código (repositório
     # público): vem só do painel. Limite 0 desliga a ocultação automática.

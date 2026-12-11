@@ -155,8 +155,10 @@ async def get_config(db: AsyncSession, current_user: CurrentUser, org_id: int) -
     row = await get_org_settings_row(db, org_id)
     author = await is_author(db, viewer_id, org_id, row)
     manage = author or await can_manage_events(db, viewer_id, org_id)
-    # Fila de moderação: admins, mantenedores e o grupo Equipe (autores).
-    moderate = author or await _is_admin(db, viewer_id, org_id)
+    # Fila de moderação: admins, mantenedores e o grupo de moderadores (N53).
+    from src.services.communities.moderacao import is_moderator
+
+    moderate = await is_moderator(db, viewer_id, org_id)
     return CommunityConfigRead(
         is_author=author, can_manage_events=manage, can_moderate=moderate, whatsapp=whatsapp_configured(row)
     )

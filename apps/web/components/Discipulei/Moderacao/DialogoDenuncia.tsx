@@ -4,11 +4,14 @@
  * Denunciar post, comentário ou perfil (exigência das lojas para conteúdo de
  * usuário). Uma denúncia por pessoa por item: repetir não duplica. A pessoa
  * denunciada nunca fica sabendo quem denunciou; a confirmação diz o prazo.
+ *
+ * No motivo "risco de alguém se machucar", quem denuncia vê na hora o CVV 188
+ * (ligação gratuita, 24 h), ao escolher e depois de enviar (N53, A2).
  */
 
 import React, { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle } from '@phosphor-icons/react'
+import { CheckCircle, Phone } from '@phosphor-icons/react'
 import { FolhaInferior } from '@components/Discipulei/Navegacao/FolhaInferior'
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, FOCO } from '@components/Discipulei/Navegacao/estilos'
 import { useDadosNav } from '@components/Discipulei/Navegacao/useDadosNav'
@@ -31,6 +34,24 @@ interface Props {
   alvo: AlvoDenuncia | null
   /** Oferece "Bloquear" na confirmação (quando o alvo tem autor). */
   aoQuererBloquear?: () => void
+}
+
+/** Ajuda imediata para quem está em crise (CVV 188, gratuito, 24 h). */
+function AjudaCVV() {
+  const { t } = useTranslation()
+  return (
+    <div
+      role="note"
+      className="rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3 py-3 text-sm leading-relaxed text-[var(--text)]"
+    >
+      <p className="font-semibold">{t('moderacao.denuncia.cvv_titulo')}</p>
+      <p className="mt-1 text-[var(--text-2)]">{t('moderacao.denuncia.cvv_texto')}</p>
+      <a href="tel:188" className={`${BOTAO_PRIMARIO} mt-3 inline-flex min-h-11 items-center gap-2 px-4 text-sm`}>
+        <Phone size={18} weight="fill" aria-hidden="true" />
+        {t('moderacao.denuncia.cvv_ligar')}
+      </a>
+    </div>
+  )
 }
 
 export function DialogoDenuncia({ aberta, aoMudar, alvo, aoQuererBloquear }: Props) {
@@ -84,6 +105,7 @@ export function DialogoDenuncia({ aberta, aoMudar, alvo, aoQuererBloquear }: Pro
             <CheckCircle size={22} weight="fill" aria-hidden="true" className="mt-0.5 shrink-0" />
             <span>{t('moderacao.denuncia.recebida')}</span>
           </p>
+          {motivo === 'self_harm' && <AjudaCVV />}
           {aoQuererBloquear && (
             <p className="text-sm leading-snug text-[var(--text-2)]">{t('moderacao.denuncia.recebida_bloquear')}</p>
           )}
@@ -145,6 +167,8 @@ export function DialogoDenuncia({ aberta, aoMudar, alvo, aoQuererBloquear }: Pro
               })}
             </div>
           </fieldset>
+
+          {motivo === 'self_harm' && <AjudaCVV />}
 
           <div>
             <label htmlFor={`${idGrupo}-detalhes`} className="block text-sm font-medium text-[var(--text)]">

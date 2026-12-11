@@ -1,10 +1,14 @@
 'use client'
 
 /**
- * Fila de moderação (admins e grupo Equipe). Denúncias abertas agrupadas por
- * item, com contagem e motivos; conteúdo retido pelo filtro de termos.
- * "Ocultar conteúdo" é reversível e nada é apagado. Quem denunciou nunca
- * aparece aqui: o servidor nem manda.
+ * Fila de moderação (admins e o grupo de moderadores escolhido no painel).
+ * Denúncias abertas agrupadas por item, com contagem e motivos; conteúdo
+ * retido pelo filtro de termos. "Ocultar conteúdo" é reversível e nada é
+ * apagado. Quem denunciou nunca aparece aqui: o servidor nem manda.
+ *
+ * N53: casos graves vêm primeiro (o servidor ordena) com o prazo da meta de
+ * análise (24 h graves, 72 h demais); "Sobre a pessoa" dá aviso ou remove da
+ * comunidade (A6, mínimo); casos graves mostram que a evidência foi guardada.
  */
 
 import React, { useState } from 'react'
@@ -12,7 +16,7 @@ import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
-import { ArrowSquareOut, Funnel, ShieldCheck } from '@phosphor-icons/react'
+import { Archive, ArrowSquareOut, Clock, Funnel, ShieldCheck, UserMinus, Warning, WarningOctagon } from '@phosphor-icons/react'
 import { useDadosNav } from '@components/Discipulei/Navegacao/useDadosNav'
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, FOCO, SERIF, caminhoDiscussao } from '@components/Discipulei/Navegacao/estilos'
 import { getUriWithOrg } from '@services/config/config'
@@ -20,8 +24,10 @@ import { nomeDaPessoa } from '@services/communities/social'
 import {
   MOTIVOS_DENUNCIA,
   agirNoCaso,
+  agirSobrePessoa,
   listarFila,
   type AcaoModeracao,
+  type AcaoPessoa,
   type CasoModeracao,
   type ListaCasos,
   type SituacaoCaso,
@@ -49,13 +55,17 @@ function CartaoCaso({
   orgslug,
   ocupado,
   aoAgir,
+  aoAgirPessoa,
 }: {
   caso: CasoModeracao
   orgslug: string
   ocupado: boolean
   aoAgir: (acao: AcaoModeracao) => void
+  aoAgirPessoa: (acao: AcaoPessoa) => void
 }) {
   const { t } = useTranslation()
+  const [confirmarRemocao, setConfirmarRemocao] = useState(false)
+  const prazo = caso.status === 'open' && caso.due_at ? parseApiDate(caso.due_at) : null
   const link = linkDoCaso(caso, orgslug)
   const motivos = MOTIVOS_DENUNCIA.filter((m) => (caso.reasons?.[m] ?? 0) > 0)
   const soFiltro = caso.flagged_by_filter && caso.pending_reports === 0
@@ -90,6 +100,29 @@ function CartaoCaso({
         <span className="rounded-full bg-[var(--text)] px-2 py-0.5 font-semibold text-[var(--page)]">
           {t(`moderacao.fila.tipo.${caso.target_type}`)}
         </span>
+        {caso.severe && (
+          <span className="inline-flex items-center gap-1 rounded-full border-2 border-[var(--text)] px-2 py-0.5 font-bold text-[var(--text)]">
+            <WarningOctagon size={12} weight="fill" aria-hidden="true" />
+            {t('moderacao.fila.grave')}
+          </span>
+        )}
+        {prazo && (
+          <span
+            className={`inline-flex items-center gap-1 ${caso.overdue ? 'font-semibold text-[var(--text)]' : 'text-[var(--text-2)]'}`}
+            title={prazo.format('LLL')}
+          >
+            <Clock size={12} weight={caso.overdue ? 'fill' : 'regular'} aria-hidden="true" />
+            {caso.overdue
+              ? t('moderacao.fila.prazo_vencido', { quando: prazo.fromNow() })
+              : t('moderacao.fila.prazo', { quando: prazo.format('LLL') })}
+          </span>
+        )}
+        {caso.evidence_retained && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--line-strong)] px-2 py-0.5 text-[var(--text-2)]">
+            <Archive size={12} aria-hidden="true" />
+            {t('moderacao.fila.evidencia')}
+          </span>
+        )}
         {caso.pending_reports > 0 && (
           <span className="font-medium text-[var(--text)]">
             {t('moderacao.fila.denuncias', { count: caso.pending_reports })}
@@ -164,6 +197,61 @@ function CartaoCaso({
         </p>
       )}
 
+      {caso.author && (
+        <details className="mt-3 text-sm">
+          <summary className={`inline-flex min-h-11 cursor-pointer items-center text-[var(--text)] underline underline-offset-4 ${FOCO}`}>
+            {t('moderacao.fila.pessoa.titulo', { nome: nomeDaPessoa(caso.author) })}
+          </summary>
+          <p className="mt-1 text-xs leading-snug text-[var(--text-3)]">{t('moderacao.fila.pessoa.ajuda')}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={ocupado}
+              onClick={() => aoAgirPessoa('warn')}
+              className={`${BOTAO_SECUNDARIO} inline-flex min-h-11 items-center gap-1.5 px-4 text-sm disabled:opacity-60`}
+            >
+              <Warning size={16} aria-hidden="true" />
+              {t('moderacao.fila.pessoa.avisar')}
+            </button>
+            {confirmarRemocao ? (
+              <>
+                <p role="alert" className="basis-full text-sm leading-snug text-[var(--text)]">
+                  {t('moderacao.fila.pessoa.confirmar_remocao', { nome: nomeDaPessoa(caso.author) })}
+                </p>
+                <button
+                  type="button"
+                  disabled={ocupado}
+                  onClick={() => {
+                    setConfirmarRemocao(false)
+                    aoAgirPessoa('remove')
+                  }}
+                  className={`${BOTAO_PRIMARIO} min-h-11 px-4 text-sm disabled:opacity-60`}
+                >
+                  {t('moderacao.fila.pessoa.remover_sim')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmarRemocao(false)}
+                  className={`${BOTAO_SECUNDARIO} min-h-11 px-4 text-sm`}
+                >
+                  {t('moderacao.fila.pessoa.cancelar')}
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                disabled={ocupado}
+                onClick={() => setConfirmarRemocao(true)}
+                className={`${BOTAO_SECUNDARIO} inline-flex min-h-11 items-center gap-1.5 px-4 text-sm disabled:opacity-60`}
+              >
+                <UserMinus size={16} aria-hidden="true" />
+                {t('moderacao.fila.pessoa.remover')}
+              </button>
+            )}
+          </div>
+        </details>
+      )}
+
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {acoes}
         {link && (
@@ -206,6 +294,22 @@ export default function FilaModeracao({ orgslug }: { orgslug: string }) {
       queryClient.invalidateQueries({ queryKey: CHAVE_PENDENTES(orgId) })
     } catch {
       toast.error(t('moderacao.fila.erro'))
+    } finally {
+      setOcupado(null)
+    }
+  }
+
+  const agirPessoa = async (caso: CasoModeracao, acao: AcaoPessoa) => {
+    if (!orgId) return
+    setOcupado(caso.case_uuid)
+    try {
+      await agirSobrePessoa(orgId, caso.case_uuid, acao, token)
+      toast.success(t(`moderacao.fila.pessoa.feito_${acao}`))
+      queryClient.invalidateQueries({ queryKey: CHAVE_FILA })
+    } catch (err: any) {
+      if (err?.status === 403 || err?.status === 422) toast.error(t('moderacao.fila.pessoa.sem_permissao'))
+      else if (err?.status === 404) toast.error(t('moderacao.fila.pessoa.nao_membro'))
+      else toast.error(t('moderacao.fila.erro'))
     } finally {
       setOcupado(null)
     }
@@ -279,6 +383,7 @@ export default function FilaModeracao({ orgslug }: { orgslug: string }) {
                     orgslug={orgslug}
                     ocupado={ocupado === c.case_uuid}
                     aoAgir={(acao) => agir(c, acao)}
+                    aoAgirPessoa={(acao) => agirPessoa(c, acao)}
                   />
                 ))}
               </ul>

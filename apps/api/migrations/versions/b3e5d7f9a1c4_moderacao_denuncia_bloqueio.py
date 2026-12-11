@@ -12,7 +12,12 @@ usuário: Apple 1.2 e política de UGC do Google Play)
   ``community_profile`` (NULL = visível; ocultar nunca apaga);
 - ``community_org_settings``: ``moderation_contact_email`` (vazio por
   padrão: o e-mail vem só do painel), ``report_auto_hide_threshold``
-  (padrão 3; 0 desliga) e ``moderation_filter_terms`` (lista JSON).
+  (padrão 3; 0 desliga), ``moderation_filter_terms`` (lista JSON) e
+  ``moderators_usergroup_id`` (grupo de moderadores; vazio = só admins
+  moderam, N53);
+- ``moderation_case.evidence``: cópia do conteúdo nos casos graves (A7 da
+  N53). O autor do item (``target_user_id``) é ``SET NULL``: apagar a conta
+  não apaga o caso.
 
 Idempotente (o que o ``create_all`` já criou é pulado). O downgrade remove
 tudo o que esta migração cria; posts, comentários e perfis continuam lá
@@ -50,6 +55,8 @@ _SETTINGS_COLUMNS = (
 
 _NEW_TABLES = ('moderation_action', 'community_report', 'user_block', 'moderation_case')
 
+_FK_MODERATORS = 'fk_community_org_settings_moderators_usergroup'
+
 
 def _columns(inspector, table):
     return {c['name'] for c in inspector.get_columns(table)}
@@ -72,7 +79,7 @@ def upgrade() -> None:
             sa.Column('org_id', sa.Integer(), sa.ForeignKey('organization.id', ondelete='CASCADE'), nullable=False),
             sa.Column('target_type', sa.String(12), nullable=False),
             sa.Column('target_id', sa.Integer(), nullable=False),
-            sa.Column('target_user_id', sa.Integer(), sa.ForeignKey('user.id', ondelete='CASCADE'), nullable=True),
+            sa.Column('target_user_id', sa.Integer(), sa.ForeignKey('user.id', ondelete='SET NULL'), nullable=True),
             sa.Column('status', sa.String(12), nullable=False, server_default='open'),
             sa.Column('flagged_by_filter', sa.Boolean(), nullable=False, server_default=sa.false()),
             sa.Column('filter_term', sa.String(100), nullable=False, server_default=''),
@@ -80,11 +87,14 @@ def upgrade() -> None:
             sa.Column('decision', sa.String(12), nullable=True),
             sa.Column('decided_by', sa.Integer(), sa.ForeignKey('user.id', ondelete='SET NULL'), nullable=True),
             sa.Column('decided_at', sa.String(40), nullable=True),
+            sa.Column('evidence', sa.JSON(), nullable=True),
             sa.Column('creation_date', sa.String(), nullable=False, server_default=''),
             sa.Column('update_date', sa.String(), nullable=False, server_default=''),
             sa.UniqueConstraint('target_type', 'target_id', name='uq_moderation_case_target'),
         )
     inspector = sa.inspect(bind)
+    if 'evidence' not in _columns(inspector, 'moderation_case'):
+        op.add_column('moderation_case', sa.Column('evidence', sa.JSON(), nullable=True))
     idx = _indexes(inspector, 'moderation_case')
     if 'ix_moderation_case_org_status' not in idx:
         op.create_index('ix_moderation_case_org_status', 'moderation_case', ['org_id', 'status'])
@@ -150,6 +160,16 @@ def upgrade() -> None:
         for name, factory in _SETTINGS_COLUMNS:
             if name not in cols:
                 op.add_column('community_org_settings', factory())
+        if 'moderators_usergroup_id' not in cols:
+            op.add_column(
+                'community_org_settings', sa.Column('moderators_usergroup_id', sa.Integer(), nullable=True)
+            )
+            # SQLite (testes) não altera constraint fora do modo batch.
+            if bind.dialect.name != 'sqlite':
+                op.create_foreign_key(
+                    _FK_MODERATORS, 'community_org_settings', 'usergroup',
+                    ['moderators_usergroup_id'], ['id'], ondelete='SET NULL',
+                )
 
 
 def downgrade() -> None:
@@ -159,6 +179,10 @@ def downgrade() -> None:
 
     if 'community_org_settings' in tables:
         cols = _columns(inspector, 'community_org_settings')
+        if _FK_MODERATORS in {fk.get('name') for fk in inspector.get_foreign_keys('community_org_settings')}:
+            op.drop_constraint(_FK_MODERATORS, 'community_org_settings', type_='foreignkey')
+        if 'moderators_usergroup_id' in cols:
+            op.drop_column('community_org_settings', 'moderators_usergroup_id')
         for name, _factory in reversed(_SETTINGS_COLUMNS):
             if name in cols:
                 op.drop_column('community_org_settings', name)

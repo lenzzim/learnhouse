@@ -8,8 +8,36 @@ import { RequestBodyWithAuthHeader, errorHandling } from '@services/utils/ts/req
 
 export type TipoAlvo = 'discussion' | 'comment' | 'profile'
 
-export type MotivoDenuncia = 'spam' | 'offensive' | 'harassment' | 'sexual' | 'personal_data' | 'other'
-export const MOTIVOS_DENUNCIA: MotivoDenuncia[] = ['spam', 'offensive', 'harassment', 'sexual', 'personal_data', 'other']
+export type MotivoDenuncia =
+  | 'spam'
+  | 'scam'
+  | 'offensive'
+  | 'disrespect'
+  | 'harassment'
+  | 'threat'
+  | 'sexual'
+  | 'child_safety'
+  | 'self_harm'
+  | 'personal_data'
+  | 'proselytism'
+  | 'other'
+/** Mesma ordem do servidor. Os de comunidade cristã vêm do ajuste A1 da N53. */
+export const MOTIVOS_DENUNCIA: MotivoDenuncia[] = [
+  'spam',
+  'scam',
+  'offensive',
+  'disrespect',
+  'harassment',
+  'threat',
+  'sexual',
+  'child_safety',
+  'self_harm',
+  'personal_data',
+  'proselytism',
+  'other',
+]
+/** Casos graves (A2): topo da fila, meta de 24 h. */
+export const MOTIVOS_GRAVES: MotivoDenuncia[] = ['child_safety', 'self_harm', 'threat']
 export const DETALHES_MAX = 500
 
 /** Estado de moderação de um item: null = no ar. */
@@ -17,6 +45,8 @@ export type EstadoModeracao = 'review' | 'auto_hidden' | 'hidden' | null
 
 export type SituacaoCaso = 'open' | 'hidden' | 'dismissed'
 export type AcaoModeracao = 'hide' | 'dismiss' | 'restore'
+/** Sobre a pessoa (A6, mínimo): aviso ou remoção da comunidade. */
+export type AcaoPessoa = 'warn' | 'remove'
 
 export interface PessoaRef {
   user_uuid: string
@@ -53,6 +83,12 @@ export interface CasoModeracao {
   decision: AcaoModeracao | null
   decided_by: PessoaRef | null
   decided_at: string | null
+  /** A2: grave, prazo da meta de análise (24 h graves, 72 h demais) e atraso. */
+  severe: boolean
+  due_at: string | null
+  overdue: boolean
+  /** A7: conteúdo retido como evidência. */
+  evidence_retained: boolean
   creation_date: string
   update_date: string
 }
@@ -67,6 +103,16 @@ export interface ConfigModeracao {
   contact_email: string
   auto_hide_threshold: number
   filter_terms: string[]
+  /** Grupo de moderadores (null = só admins moderam). */
+  moderators_usergroup: { usergroup_uuid: string; name: string } | null
+}
+
+export interface ConfigModeracaoSalvar {
+  contact_email?: string
+  auto_hide_threshold?: number
+  filter_terms?: string[]
+  /** "" tira o grupo. */
+  moderators_usergroup_uuid?: string
 }
 
 const base = () => `${getAPIUrl()}social`
@@ -110,7 +156,7 @@ export function listarBloqueados(orgId: number, token?: string) {
   return chamar<PessoaBloqueada[]>(`${base()}/bloqueios?org_id=${orgId}`, 'GET', null, token)
 }
 
-// Fila (admins e Equipe) ------------------------------------------------------
+// Fila (admins e moderadores) -------------------------------------------------
 
 export function listarFila(orgId: number, status: SituacaoCaso, page: number, token?: string) {
   return chamar<ListaCasos>(
@@ -134,13 +180,22 @@ export function agirNoCaso(orgId: number, caseUuid: string, acao: AcaoModeracao,
   )
 }
 
+export function agirSobrePessoa(orgId: number, caseUuid: string, acao: AcaoPessoa, token?: string) {
+  return chamar<CasoModeracao>(
+    `${base()}/moderacao/casos/${encodeURIComponent(caseUuid)}/pessoa?org_id=${orgId}`,
+    'POST',
+    { action: acao },
+    token
+  )
+}
+
 // Configuração (admin) e contato publicado -----------------------------------
 
 export function obterConfigModeracao(orgId: number, token?: string) {
   return chamar<ConfigModeracao>(`${base()}/moderacao/config?org_id=${orgId}`, 'GET', null, token)
 }
 
-export function salvarConfigModeracao(orgId: number, dados: Partial<ConfigModeracao>, token?: string) {
+export function salvarConfigModeracao(orgId: number, dados: ConfigModeracaoSalvar, token?: string) {
   return chamar<ConfigModeracao>(`${base()}/moderacao/config?org_id=${orgId}`, 'PUT', dados, token)
 }
 

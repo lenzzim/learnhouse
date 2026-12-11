@@ -7391,7 +7391,9 @@
       "mencao_post": "{{nome}} mentioned you in a post",
       "mencao_comentario": "{{nome}} mentioned you in a comment",
       "nova": "new",
-      "nao_lidas": "unread: {{count}}"
+      "nao_lidas": "unread: {{count}}",
+      "aviso_moderacao_titulo": "Moderation warning",
+      "aviso_moderacao": "Content you posted was reviewed and does not follow the community rules. If it happens again, you may be removed."
     },
     "perfil": {
       "titulo": "Your profile",
@@ -7774,10 +7776,16 @@
       "motivos": {
         "spam": "Spam",
         "offensive": "Offensive or hate speech",
-        "harassment": "Harassment or threat",
+        "harassment": "Harassment or bullying",
         "sexual": "Sexual or inappropriate content",
         "personal_data": "Sharing personal information",
-        "other": "Other"
+        "other": "Other",
+        "scam": "Scam or request for money",
+        "disrespect": "Attack on or disrespect toward people or traditions",
+        "threat": "Threat or violence",
+        "child_safety": "Child abuse or exploitation",
+        "self_harm": "Someone at risk of self-harm",
+        "proselytism": "Promoting another church or proselytizing"
       },
       "detalhes": "Details (optional)",
       "detalhes_placeholder": "If you like, tell us what happened.",
@@ -7787,11 +7795,14 @@
       "fechar": "Close",
       "escolha_motivo": "Choose a reason.",
       "recebida_titulo": "Report sent",
-      "recebida": "We received your report; the team reviews it within 24 hours.",
+      "recebida": "We received your report. The team reviews it within 72 hours; serious cases within 24 hours.",
       "recebida_bloquear": "If you no longer want to see what this person posts, you can also block them.",
       "erro": "Could not send the report. Please try again.",
       "proprio": "You cannot report your own content.",
-      "devagar": "Too many actions in a short time. Wait a few minutes and try again."
+      "devagar": "Too many actions in a short time. Wait a few minutes and try again.",
+      "cvv_titulo": "If someone is at risk right now",
+      "cvv_texto": "In Brazil, call CVV at 188: the call is free and answered 24 hours a day. In immediate danger, call 192 (SAMU).",
+      "cvv_ligar": "Call CVV (188)"
     },
     "bloqueio": {
       "titulo": "Block {{nome}}?",
@@ -7829,7 +7840,7 @@
     "fila": {
       "titulo": "Moderation",
       "descricao": "Reports and content held by the filter. Reporters never appear here. Hiding deletes nothing.",
-      "sem_permissao": "Only admins and the Team can see this page.",
+      "sem_permissao": "Only admins and moderators can see this page.",
       "abas": {
         "open": "Open",
         "hidden": "Hidden",
@@ -7869,11 +7880,28 @@
       "erro_carregar": "Could not load the queue.",
       "paginas": "Pages",
       "anterior": "Previous",
-      "proxima": "Next"
+      "proxima": "Next",
+      "grave": "Serious",
+      "prazo": "Review by {{quando}}",
+      "prazo_vencido": "Overdue {{quando}}",
+      "evidencia": "Evidence retained",
+      "pessoa": {
+        "titulo": "About {{nome}}",
+        "ajuda": "The warning arrives as a notification, without saying who moderated or who reported. Removal takes the person out of the community; an admin can invite them again.",
+        "avisar": "Send warning",
+        "remover": "Remove from community",
+        "confirmar_remocao": "Remove {{nome}} from the community? They lose access immediately.",
+        "remover_sim": "Yes, remove",
+        "cancelar": "Cancel",
+        "feito_warn": "Warning sent.",
+        "feito_remove": "Person removed from the community.",
+        "sem_permissao": "You can't act on this person here.",
+        "nao_membro": "This person is no longer part of the community."
+      }
     },
     "config": {
       "titulo": "Moderation and reports",
-      "descricao": "Required by the app stores for member-posted content. Admins and the authors group (Team) handle the queue.",
+      "descricao": "Required by app stores for content posted by members. Admins and the moderators group handle the queue.",
       "abrir_fila": "Open moderation queue",
       "email": "Email for reports",
       "email_ajuda": "Shown as “Report a problem” in the profile menu and the footer.",
@@ -7886,7 +7914,11 @@
       "salvar": "Save",
       "salvo": "Moderation saved.",
       "erro": "Could not save.",
-      "erro_carregar": "Could not load the moderation settings."
-    }
+      "erro_carregar": "Could not load the moderation settings.",
+      "moderadores": "Moderators group",
+      "moderadores_nenhum": "None (only admins moderate)",
+      "moderadores_ajuda": "People in this group see the queue, hide content, warn and remove people. Blog authors do not moderate because of that. To add or remove someone, edit the group in Users › Groups."
+    },
+    "interacao_indisponivel": "You can't comment on or react to this content."
   }
 }

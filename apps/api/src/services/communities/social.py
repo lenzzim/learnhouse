@@ -45,6 +45,7 @@ from src.db.communities.discussions import (
 from src.db.communities.social import (
     FAITH_REACTIONS,
     NOTIFICATION_MENTION,
+    NOTIFICATION_MODERATION_WARNING,
     PROFILE_BIO_MAX,
     CommunityNotification,
     CommunityProfile,
@@ -71,7 +72,7 @@ from src.security.rbac import (
     readable_communities_clause,
 )
 from src.services.communities.moderation import get_community_settings
-from src.services.communities.bloqueios import blocked_ids, has_blocked, relation_ids
+from src.services.communities.bloqueios import blocked_ids, ensure_can_interact, has_blocked, relation_ids
 from src.services.communities.visibility import (
     ensure_discussion_open_for_interaction,
     ensure_discussion_visible,
@@ -765,6 +766,8 @@ async def _notifications_query(request, db, current_user, org_id):
         or_(
             from_discussions,
             CommunityNotification.event_id.is_not(None),  # type: ignore[union-attr]
+            # Aviso da moderação (N53, A6): não aponta para post nenhum.
+            CommunityNotification.kind == NOTIFICATION_MODERATION_WARNING,
         ),
     )
     return viewer_id, base
@@ -813,6 +816,15 @@ async def list_notifications(request, db, current_user, org_id: int, limit: int 
                 event_uuid=ev.event_uuid,
                 event_title=ev.title,
                 event_starts_at=ev.starts_at,
+            ))
+            continue
+        if n.kind == NOTIFICATION_MODERATION_WARNING:
+            # Nunca diz quem moderou nem quem denunciou.
+            out.append(NotificationRead(
+                notification_uuid=n.notification_uuid,
+                kind=n.kind,
+                creation_date=n.creation_date,
+                read=n.read_at is not None,
             ))
             continue
         pair = discussions.get(n.discussion_id)
@@ -978,6 +990,8 @@ async def toggle_discussion_faith_reaction(request, db, current_user, discussion
         await db.delete(row)
         await db.commit()
         return {"kind": kind, "reacted": False}
+    # Bloqueado não reage no post de quem o bloqueou (N53, A3).
+    await ensure_can_interact(db, viewer_id, [d.author_id], d.org_id)
     db.add(DiscussionReaction(
         discussion_id=d.id, user_id=viewer_id, emoji=kind,
         reaction_uuid=f"reaction_{uuid4()}", creation_date=_now(),
@@ -1013,6 +1027,8 @@ async def toggle_comment_faith_reaction(request, db, current_user, comment_uuid:
         await db.delete(row)
         await db.commit()
         return {"kind": kind, "reacted": False}
+    # Bloqueado não reage no conteúdo de quem o bloqueou (N53, A3).
+    await ensure_can_interact(db, viewer_id, [d.author_id, comment.author_id], d.org_id)
     db.add(DiscussionCommentReaction(comment_id=comment.id, user_id=viewer_id, kind=kind, creation_date=_now()))
     await db.commit()
     return {"kind": kind, "reacted": True}

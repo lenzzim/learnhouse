@@ -17,14 +17,27 @@ denúncias) ou ``hidden`` (a Equipe ocultou). ``NULL`` = visível. Ocultar
 nunca apaga: reexibir só limpa o campo.
 """
 
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
-from sqlalchemy import Boolean, Column, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Column, ForeignKey, Index, Integer, String, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 
-# Motivos da denúncia (a interface traduz pelo id).
-REPORT_REASONS = ("spam", "offensive", "harassment", "sexual", "personal_data", "other")
+# Motivos da denúncia (a interface traduz pelo id). Os de comunidade cristã
+# (golpe, proselitismo, desrespeito, ameaça, risco de se machucar e abuso de
+# menores) vêm do ajuste A1 da N53.
+REPORT_REASONS = (
+    "spam", "scam", "offensive", "disrespect", "harassment", "threat",
+    "sexual", "child_safety", "self_harm", "personal_data", "proselytism", "other",
+)
+# Casos graves (A2): vão para o topo da fila, com meta de 24 h, e o conteúdo
+# fica retido como evidência (A7).
+SEVERE_REASONS = ("child_safety", "self_harm", "threat")
+REVIEW_HOURS_SEVERE = 24
+REVIEW_HOURS_DEFAULT = 72
+# Proteção contra denúncia combinada (A4): conta mais nova que isso não conta
+# para a ocultação automática (a denúncia entra na fila do mesmo jeito).
+NEW_ACCOUNT_HOURS = 24
 REPORT_DETAILS_MAX = 500
 
 TARGET_DISCUSSION = "discussion"
@@ -57,6 +70,13 @@ ACTION_RESTORE = "restore"
 ACTION_AUTO_HIDE = "auto_hide"
 ACTION_FILTER = "filter"
 MODERATOR_ACTIONS = (ACTION_HIDE, ACTION_DISMISS, ACTION_RESTORE)
+# Sobre a pessoa (A6, mínimo): aviso e remoção da comunidade. Suspensão com
+# prazo fica para depois.
+PERSON_WARN = "warn"
+PERSON_REMOVE = "remove"
+PERSON_ACTIONS = (PERSON_WARN, PERSON_REMOVE)
+ACTION_WARN = "warn"
+ACTION_REMOVE_MEMBER = "remove_member"
 
 DEFAULT_AUTO_HIDE_THRESHOLD = 3
 AUTO_HIDE_THRESHOLD_MAX = 50
@@ -81,10 +101,11 @@ class ModerationCase(SQLModel, table=True):
     # id do post, do comentário ou do usuário (perfil). Sem FK: aponta para
     # tabelas diferentes conforme o tipo; o service apaga o caso junto.
     target_id: int = Field(sa_column=Column(Integer, nullable=False))
-    # Autor do conteúdo (ou a própria pessoa, no perfil).
+    # Autor do conteúdo (ou a própria pessoa, no perfil). SET NULL: o caso
+    # (e a evidência dos graves) não some se a conta for apagada.
     target_user_id: Optional[int] = Field(
         default=None,
-        sa_column=Column(Integer, ForeignKey("user.id", ondelete="CASCADE"), nullable=True),
+        sa_column=Column(Integer, ForeignKey("user.id", ondelete="SET NULL"), nullable=True),
     )
     status: str = Field(
         default=CASE_OPEN, sa_column=Column(String(12), nullable=False, default=CASE_OPEN, server_default=CASE_OPEN)
@@ -104,6 +125,10 @@ class ModerationCase(SQLModel, table=True):
         sa_column=Column(Integer, ForeignKey("user.id", ondelete="SET NULL"), nullable=True),
     )
     decided_at: Optional[str] = Field(default=None, sa_column=Column(String(40), nullable=True))
+    # Evidência dos casos graves (A7): cópia do conteúdo e das denúncias (sem
+    # quem denunciou), feita na primeira denúncia grave. Não sai da base quando
+    # o autor edita ou apaga o item. Prazo de guarda: decisão do dono.
+    evidence: Optional[Dict[str, Any]] = Field(default=None, sa_column=Column(JSON, nullable=True))
     creation_date: str = ""
     update_date: str = ""
 
@@ -233,6 +258,13 @@ class ModerationCaseRead(SQLModel):
     decision: Optional[str] = None
     decided_by: Optional[PersonRef] = None
     decided_at: Optional[str] = None
+    # A2: grave (menores, risco de se machucar, ameaça), prazo da meta de
+    # análise (24 h graves, 72 h demais) e se já passou.
+    severe: bool = False
+    due_at: Optional[str] = None
+    overdue: bool = False
+    # A7: conteúdo retido como evidência.
+    evidence_retained: bool = False
     creation_date: str = ""
     update_date: str = ""
 
@@ -247,16 +279,30 @@ class ModerationActionCreate(SQLModel):
     action: str
 
 
+class PersonActionCreate(SQLModel):
+    """``warn`` (aviso) ou ``remove`` (remoção da comunidade)."""
+    action: str
+
+
+class ModeratorsGroupRef(SQLModel):
+    usergroup_uuid: str
+    name: str
+
+
 class ModerationSettingsRead(SQLModel):
     contact_email: str = ""
     auto_hide_threshold: int = DEFAULT_AUTO_HIDE_THRESHOLD
     filter_terms: List[str] = []
+    # Grupo de moderadores (None = só admins moderam).
+    moderators_usergroup: Optional[ModeratorsGroupRef] = None
 
 
 class ModerationSettingsUpdate(SQLModel):
     contact_email: Optional[str] = None
     auto_hide_threshold: Optional[int] = None
     filter_terms: Optional[List[str]] = None
+    # "" tira o grupo (só admins moderam); None mantém.
+    moderators_usergroup_uuid: Optional[str] = None
 
 
 class ModerationContactRead(SQLModel):
