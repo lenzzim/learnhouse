@@ -67,3 +67,41 @@ async def test_platform_password_reset_is_sent_in_the_community_language(
             MagicMock(), db, AnonymousUser(), admin_user.email
         )
     assert send.call_args.kwargs["lang"] == "pt"
+
+
+async def test_account_deleted_email_is_sent_in_the_community_language(
+    db, org, admin_user, mock_request, monkeypatch
+):
+    from datetime import datetime
+    from unittest.mock import AsyncMock
+
+    from src.db.users import User
+    from src.services.users.users import delete_user_by_id
+
+    _tenancy(monkeypatch, "single")
+    await _set_lang(db, org.id, "pt")
+    db.add(
+        User(
+            id=10,
+            username="deleteme",
+            first_name="Delete",
+            last_name="Me",
+            email="deleteme@test.com",
+            password="hashed",
+            user_uuid="user_deleteme",
+            creation_date=str(datetime.now()),
+            update_date=str(datetime.now()),
+        )
+    )
+    await db.commit()
+    with patch(
+        "src.services.users.users.authorization_verify_if_user_is_anon",
+        new_callable=AsyncMock,
+    ), patch(
+        "src.services.users.users.authorization_verify_based_on_roles_and_authorship",
+        new_callable=AsyncMock,
+    ), patch(
+        "src.services.users.emails.send_account_deleted_email", return_value=True
+    ) as send:
+        await delete_user_by_id(mock_request, db, admin_user, 10)
+    assert send.call_args.kwargs["lang"] == "pt"

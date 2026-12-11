@@ -985,7 +985,11 @@ async def delete_user_by_id(
     if deleted_email:
         try:
             from src.services.users.emails import send_account_deleted_email
-            send_account_deleted_email(deleted_email, deleted_username or "")
+            send_account_deleted_email(
+                deleted_email,
+                deleted_username or "",
+                lang=await get_email_language(db_session),
+            )
         except Exception:
             logging.exception("send_account_deleted_email failed")
 
