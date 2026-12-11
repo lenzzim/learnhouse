@@ -57,6 +57,26 @@ class TestGetCorsOriginRegex:
             assert re.fullmatch(regex, "http://127.0.0.1:8000")
             assert re.fullmatch(regex, "https://app.example.com")
 
+    def test_default_frontend_domain_with_port_does_not_let_localhost_in(self):
+        # LEARNHOUSE_FRONTEND_DOMAIN unset falls back to "localhost:3000" (no
+        # scheme): its port must not turn it into an "operator host".
+        with patch(
+            "src.core.middleware.cors.get_learnhouse_config",
+            return_value=_config("single", frontend_domain="localhost:3000", domain="comunidade.example.com"),
+        ):
+            regex = get_cors_origin_regex()
+        assert not re.fullmatch(regex, "http://localhost:3000")
+        assert re.fullmatch(regex, "https://comunidade.example.com")
+
+    def test_host_with_port_and_no_scheme_keeps_its_host(self):
+        with patch(
+            "src.core.middleware.cors.get_learnhouse_config",
+            return_value=_config("single", frontend_domain="app.example.com:8443", domain=""),
+        ):
+            regex = get_cors_origin_regex()
+        assert re.fullmatch(regex, "https://app.example.com:8443")
+        assert re.fullmatch(regex, "https://app.example.com")
+
     def test_app_origins_are_never_in_the_credentialed_regex(self):
         with patch(
             "src.core.middleware.cors.get_learnhouse_config",

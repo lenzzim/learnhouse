@@ -26,7 +26,11 @@ def _host_from(value: str) -> str:
     value = (value or "").strip().rstrip("/")
     if not value:
         return ""
-    host = urlparse(value).hostname if "://" in value else value
+    # Without a scheme ("localhost:3000", "app.example.com:8443") parse it as a
+    # network location so the port is dropped: otherwise "localhost:3000"
+    # passes the loopback exclusion below and lets localhost into the
+    # credentialed regex (the config's default frontend_domain is exactly that).
+    host = urlparse(value if "://" in value else f"//{value}").hostname
     return (host or "").removeprefix("www.").lower()
 
 
