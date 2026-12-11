@@ -295,6 +295,53 @@ def revoke_user_sessions_before(user_id: int, cutoff: Optional[datetime] = None)
         return False
 
 
+# Session families: every sign-in mints its own family id (``fam``), carried
+# by the access and refresh tokens of that sign-in and kept across rotations,
+# plus the kind of client that holds it (``cli``). Revoking a family ends that
+# one device's session without touching the user's other devices.
+FAMILY_CLAIM = "fam"
+CLIENT_CLAIM = "cli"
+CLIENT_WEB = "web"
+CLIENT_APP = "app"
+
+
+def new_session_family() -> str:
+    import secrets as _secrets
+    return _secrets.token_urlsafe(16)
+
+
+def revoke_session_family(fam: str) -> bool:
+    """Reject every token of session family ``fam`` from now on. The key lives
+    as long as the longest refresh token, so it expires with the family."""
+    r = _get_revocation_redis_client()
+    if r is None or not fam:
+        return False
+    try:
+        r.setex(
+            f"jwt_family_revoked:{fam}",
+            int(JWT_REFRESH_TOKEN_EXPIRES.total_seconds()),
+            1,
+        )
+        return True
+    except Exception:
+        return False
+
+
+def is_session_family_revoked(fam: Optional[str]) -> bool:
+    """True when ``fam`` was revoked. Tokens without a family (minted before
+    families existed) and an unreachable Redis both answer False — the same
+    fail-open stance as the per-user cutoff."""
+    if not fam:
+        return False
+    r = _get_revocation_redis_client()
+    if r is None:
+        return False
+    try:
+        return r.get(f"jwt_family_revoked:{fam}") is not None
+    except Exception:
+        return False
+
+
 def _is_token_revoked_for_user(user_id: int, token_iat: Optional[datetime]) -> bool:
     if token_iat is None:
         # Without ``iat`` we cannot compare — treat as potentially revoked only
@@ -669,6 +716,11 @@ async def get_current_user(
         # it. This closes the "stolen token survives logout for its TTL" gap
         # without requiring a full DB-backed session store.
         if user.id is not None and _is_token_revoked_for_user(user.id, issued_at):
+            raise credentials_exception
+
+        # SECURITY: the device this token belongs to was signed out (logout on
+        # that device, or a replayed refresh token in its family).
+        if is_session_family_revoked(payload.get(FAMILY_CLAIM)):
             raise credentials_exception
 
         public_user = PublicUser(**user.model_dump())

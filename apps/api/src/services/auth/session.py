@@ -20,8 +20,22 @@ from typing import Optional
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.db.users import User
-from src.security.auth import create_access_token, create_refresh_token, decode_jwt
-from src.security.session_context import AMR_CLAIM, SORG_CLAIM, session_claims
+from src.security.auth import (
+    CLIENT_APP,
+    CLIENT_CLAIM,
+    CLIENT_WEB,
+    FAMILY_CLAIM,
+    create_access_token,
+    create_refresh_token,
+    decode_jwt,
+    new_session_family,
+)
+from src.security.session_context import (
+    AMR_CLAIM,
+    SORG_CLAIM,
+    carry_session_claims,
+    session_claims,
+)
 from src.services.auth.mfa import is_mfa_active
 
 MFA_PENDING_PURPOSE = "mfa_pending"
@@ -39,6 +53,8 @@ class SessionIssueResult:
     mfa_token: Optional[str] = None
     access_token: Optional[str] = None
     refresh_token: Optional[str] = None
+    # Session family of the minted pair (``fam`` claim); None for a challenge.
+    family: Optional[str] = None
 
 
 def create_mfa_pending_token(
@@ -80,8 +96,28 @@ def decode_mfa_pending_provenance(token: str) -> tuple[Optional[str], Optional[i
     return payload.get(AMR_CLAIM), org_id
 
 
+def _mint_family_pair(email: str, claims: dict, client: str) -> SessionIssueResult:
+    family = new_session_family()
+    data = {
+        "sub": email,
+        "purpose": "session",
+        **claims,
+        FAMILY_CLAIM: family,
+        CLIENT_CLAIM: client,
+    }
+    return SessionIssueResult(
+        mfa_required=False,
+        access_token=create_access_token(data=dict(data)),
+        refresh_token=create_refresh_token(data=dict(data)),
+        family=family,
+    )
+
+
 def mint_session_tokens(
-    email: str, amr: Optional[str] = None, org_id: Optional[int] = None
+    email: str,
+    amr: Optional[str] = None,
+    org_id: Optional[int] = None,
+    client: str = CLIENT_WEB,
 ) -> SessionIssueResult:
     """Mint a real session unconditionally. Only for callers that have already
     satisfied (or deliberately bypassed) the second factor.
@@ -90,12 +126,15 @@ def mint_session_tokens(
     the session was established for; both are stamped into the token so the
     per-org auth-method / session-sharing policy can evaluate the session later.
     """
-    claims = session_claims(amr, org_id)
-    return SessionIssueResult(
-        mfa_required=False,
-        access_token=create_access_token(data={"sub": email, "purpose": "session", **claims}),
-        refresh_token=create_refresh_token(data={"sub": email, "purpose": "session", **claims}),
-    )
+    return _mint_family_pair(email, session_claims(amr, org_id), client)
+
+
+def mint_app_session(email: str, current_payload: dict) -> SessionIssueResult:
+    """Open a new app session (its own family, ``cli: "app"``) for a user who
+    is already signed in. The app session inherits how that session was
+    authenticated and which org it was established for, so the per-org
+    auth-method policy keeps applying to it."""
+    return _mint_family_pair(email, carry_session_claims(current_payload), CLIENT_APP)
 
 
 async def issue_session_or_challenge(
