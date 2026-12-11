@@ -24,6 +24,7 @@ from src.security.auth import (
     get_authenticated_user,
     revoke_session_family,
 )
+from src.security.session_context import AMR_CLAIM, AUTH_METHOD_API_TOKEN
 from src.services.auth.session import mint_app_session
 
 router = APIRouter()
@@ -58,6 +59,14 @@ async def open_app_session(
         )
     token = extract_jwt_from_request(request)
     payload = (decode_jwt(token) if token else None) or {}
+    if payload.get(AMR_CLAIM) == AUTH_METHOD_API_TOKEN:
+        # A short-lived session an org API token minted for a user (admin
+        # impersonation) must not be upgraded into a long-lived, self-renewing
+        # app session — that would defeat its deliberately short lifetime.
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only a signed-in person can open an app session",
+        )
     result = mint_app_session(current_user.email, payload)
     return {
         "access_token": result.access_token,

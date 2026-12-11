@@ -246,3 +246,17 @@ async def test_password_change_ends_app_sessions(client, admin_user, db):
     assert (await me(client, pair["access_token"])).status_code == 401
     r = await client.post("/api/v1/auth/app/refresh", json={"refresh_token": pair["refresh_token"]})
     assert r.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_app_session_refuses_api_token_impersonation_jwt(client, admin_user):
+    """The 1-hour JWT an org API token mints for a user (admin impersonation,
+    amr=api_token) must not become a 30-day, self-renewing app session."""
+    from src.security.session_context import AMR_CLAIM, AUTH_METHOD_API_TOKEN
+
+    impersonation = create_access_token(
+        {"sub": admin_user.email, "purpose": "session", AMR_CLAIM: AUTH_METHOD_API_TOKEN},
+        expires_delta=timedelta(hours=1),
+    )
+    r = await client.post("/api/v1/auth/app/sessions", headers=bearer(impersonation))
+    assert r.status_code == 403
