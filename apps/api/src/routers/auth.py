@@ -5,7 +5,7 @@ from fastapi import Depends, APIRouter, HTTPException, Response, status, Request
 from pydantic import BaseModel, EmailStr
 from sqlalchemy import func
 from sqlmodel import select
-from src.db.users import AnonymousUser, User, UserRead
+from src.db.users import AnonymousUser, PublicUser, User, UserRead
 from sqlmodel.ext.asyncio.session import AsyncSession
 from src.core.events.database import get_db_session
 from config.config import get_learnhouse_config
@@ -19,6 +19,14 @@ from src.security.auth import (
     decode_refresh_token,
     extract_jwt_from_request,
     revoke_user_sessions_before,
+    revoke_session_family,
+    is_session_family_revoked,
+    new_session_family,
+    get_authenticated_user,
+    FAMILY_CLAIM,
+    CLIENT_CLAIM,
+    CLIENT_WEB,
+    CLIENT_APP,
     _is_token_revoked_for_user,
     _mark_refresh_jti_used,
     _store_refresh_grace,
@@ -251,8 +259,9 @@ def _log_refresh_outcome(
     code instead of querying. Outcomes are a closed set —
     ``ok``, ``grace_reused``, ``rate_limited``, ``cookie_missing``,
     ``undecodable``, ``no_subject``, ``user_not_found``, ``password_changed``,
-    ``revoked_before``, ``replay_detected`` — so they can be counted and alerted
-    on. A rising ``replay_detected`` or ``revoked_before`` rate is the signal
+    ``revoked_before``, ``family_revoked``, ``wrong_client``, ``token_missing``
+    (app body without a token), ``replay_detected`` — so they can be counted
+    and alerted on. A rising ``replay_detected`` or ``revoked_before`` rate is the signal
     that sessions are being destroyed rather than expiring.
 
     Never raises: telemetry must not be able to break authentication.
@@ -275,35 +284,19 @@ def _log_refresh_outcome(
         pass
 
 
-@router.get(
-    "/refresh",
-    summary="Refresh access token",
-    description=(
-        "Validate the refresh token (read from the `refresh_token` httpOnly cookie) "
-        "and issue a new access token. Subject to IP-based rate limiting."
-    ),
-    responses={
-        200: {"description": "New access token issued and set as cookie; body contains the token and its expiry."},
-        401: {"description": "Refresh token is missing or invalid"},
-        429: {"description": "Too many refresh attempts from this IP"},
-    },
-)
-async def refresh(
+async def _rotate_refresh(
     request: Request,
-    response: Response,
-    db_session: AsyncSession = Depends(get_db_session),
-):
-    """
-    Validates the refresh token and issues a new access token + rotated refresh
-    token. The refresh token is read from cookies.
+    db_session: AsyncSession,
+    refresh_token: Optional[str],
+    client: str,
+) -> dict:
+    """Validate a refresh token and rotate it, for the browser (cookie) and the
+    app (request body) alike. Returns ``{access_token, refresh_token, expiry}``
+    and raises 401/429 on every refusal; each exit logs its outcome.
 
-    Applies the same ``password_changed_at`` and logout-revocation checks as
-    ``get_current_user`` — a refresh must not outlive either. Rotates the
-    refresh cookie on every call; the old token's ``jti`` is marked consumed
-    in Redis, and replay is treated as theft (all sessions revoked).
-
-    Every exit path emits an ``auth.refresh`` log line tagged with its outcome —
-    see :func:`_log_refresh_outcome`.
+    Applies the same ``password_changed_at``, logout and session-family checks
+    as ``get_current_user``. With ``client == CLIENT_APP`` only app refresh
+    tokens are accepted.
     """
     # Rate limit refresh endpoint to prevent brute force attacks
     is_allowed, retry_after = check_refresh_rate_limit(request)
@@ -324,9 +317,8 @@ async def refresh(
         headers={"WWW-Authenticate": "Bearer"},
     )
 
-    refresh_token = request.cookies.get(JWT_REFRESH_COOKIE_NAME)
     if not refresh_token:
-        _log_refresh_outcome("cookie_missing")
+        _log_refresh_outcome("cookie_missing" if client == CLIENT_WEB else "token_missing")
         raise credentials_exception
 
     payload = decode_refresh_token(refresh_token)
@@ -373,6 +365,22 @@ async def refresh(
         )
         raise credentials_exception
 
+    family = payload.get(FAMILY_CLAIM)
+    if is_session_family_revoked(family):
+        # This device was signed out (its logout, or a replay in its family).
+        _log_refresh_outcome(
+            "family_revoked", user_id=user.id, token_age_seconds=_token_age_seconds(payload)
+        )
+        raise credentials_exception
+
+    if client == CLIENT_APP and payload.get(CLIENT_CLAIM) != CLIENT_APP:
+        # A browser refresh token must not become an app session. Checked
+        # before the jti is consumed so the browser session is unaffected.
+        _log_refresh_outcome(
+            "wrong_client", user_id=user.id, token_age_seconds=_token_age_seconds(payload)
+        )
+        raise credentials_exception
+
     # One-time-use rotation with replay detection and a benign-replay grace
     # window. Atomically mark this refresh token's jti as consumed. The FIRST
     # presentation succeeds and caches the rotated pair for a few seconds.
@@ -382,7 +390,8 @@ async def refresh(
     #     jar, a network retry) arriving within the grace window — we re-serve
     #     the exact pair the first call issued, so nobody gets logged out; or
     #   - a replay AFTER the window (a stolen token being reused) — treated as
-    #     theft: every session for the user is revoked.
+    #     theft: that session family is revoked (every session of the user for
+    #     a legacy token that carries no family).
     jti = payload.get("jti")
     reused_pair = None
     if jti:
@@ -398,17 +407,20 @@ async def refresh(
                 await _asyncio.sleep(0.1)
             if reused_pair is None:
                 # No live grace entry → replay outside the window → theft.
-                # This is the single most destructive outcome (it revokes every
-                # session on every device), so it is logged at WARNING with the
-                # token's age — a benign desync shows up as a young token, real
-                # theft as an old one.
+                # This is the most destructive outcome (it ends that device's
+                # session, or every session for a legacy token), so it is logged
+                # at WARNING with the token's age — a benign desync shows up as
+                # a young token, real theft as an old one.
                 _log_refresh_outcome(
                     "replay_detected",
                     user_id=user.id,
                     token_age_seconds=_token_age_seconds(payload),
                     level=logging.WARNING,
                 )
-                revoke_user_sessions_before(user.id)
+                if family:
+                    revoke_session_family(family)
+                else:
+                    revoke_user_sessions_before(user.id)
                 raise credentials_exception
 
     if reused_pair is not None:
@@ -420,6 +432,10 @@ async def refresh(
         # claim-less one that bypasses the org auth-method / sharing policy.
         # A session that records no method also picks up its grace deadline here.
         carried = carry_session_claims(payload)
+        # Keep the session family across rotation; a legacy token (minted
+        # before families existed) joins a fresh family here.
+        carried[FAMILY_CLAIM] = family or new_session_family()
+        carried[CLIENT_CLAIM] = payload.get(CLIENT_CLAIM) or CLIENT_WEB
         new_access_token = create_access_token(
             data={"sub": email, **carried},
             expires_delta=JWT_ACCESS_TOKEN_EXPIRES,
@@ -430,11 +446,58 @@ async def refresh(
                 user.id, jti, new_access_token, new_refresh_token
             )
 
+    _log_refresh_outcome(
+        "grace_reused" if reused_pair is not None else "ok",
+        user_id=user.id,
+        token_age_seconds=_token_age_seconds(payload),
+    )
+    return {
+        "access_token": new_access_token,
+        "refresh_token": new_refresh_token,
+        "expiry": get_token_expiry_ms(),
+    }
+
+
+@router.get(
+    "/refresh",
+    summary="Refresh access token",
+    description=(
+        "Validate the refresh token (read from the `refresh_token` httpOnly cookie) "
+        "and issue a new access token. Subject to IP-based rate limiting."
+    ),
+    responses={
+        200: {"description": "New access token issued and set as cookie; body contains the token and its expiry."},
+        401: {"description": "Refresh token is missing or invalid"},
+        429: {"description": "Too many refresh attempts from this IP"},
+    },
+)
+async def refresh(
+    request: Request,
+    response: Response,
+    db_session: AsyncSession = Depends(get_db_session),
+):
+    """
+    Validates the refresh token and issues a new access token + rotated refresh
+    token. The refresh token is read from cookies.
+
+    Applies the same ``password_changed_at`` and logout-revocation checks as
+    ``get_current_user`` — a refresh must not outlive either. Rotates the
+    refresh cookie on every call; the old token's ``jti`` is marked consumed
+    in Redis, and replay is treated as theft (that session family is revoked;
+    a legacy token without a family revokes every session of the user).
+
+    Every exit path emits an ``auth.refresh`` log line tagged with its outcome —
+    see :func:`_log_refresh_outcome`.
+    """
+    pair = await _rotate_refresh(
+        request, db_session, request.cookies.get(JWT_REFRESH_COOKIE_NAME), CLIENT_WEB
+    )
+
     cookie_domain = get_cookie_domain_for_request(request)
     is_secure = is_request_secure(request)
     response.set_cookie(
         key=JWT_COOKIE_NAME,
-        value=new_access_token,
+        value=pair["access_token"],
         httponly=True,
         secure=is_secure,
         samesite="lax",
@@ -443,28 +506,19 @@ async def refresh(
     )
     response.set_cookie(
         key=JWT_REFRESH_COOKIE_NAME,
-        value=new_refresh_token,
+        value=pair["refresh_token"],
         httponly=True,
         secure=is_secure,
         samesite="lax",
         domain=cookie_domain,
         max_age=int(JWT_REFRESH_TOKEN_EXPIRES.total_seconds()),
     )
-    _log_refresh_outcome(
-        "grace_reused" if reused_pair is not None else "ok",
-        user_id=user.id,
-        token_age_seconds=_token_age_seconds(payload),
-    )
 
     # Return the rotated refresh token in the body so a Next.js route handler
     # acting as a proxy can mirror the rotation onto its own cookies. Without
     # this, browsers behind a proxy keep the OLD refresh token (now consumed
     # in Redis), and the next refresh call triggers replay detection → 401.
-    return {
-        "access_token": new_access_token,
-        "refresh_token": new_refresh_token,
-        "expiry": get_token_expiry_ms(),
-    }
+    return pair
 
 
 @router.post(
@@ -1041,10 +1095,11 @@ async def logout(
     db_session: AsyncSession = Depends(get_db_session),
 ):
     """
-    Clear the auth cookies and revoke every JWT (access and refresh) that was
-    issued for this user up to this moment. The revocation is enforced by
-    ``get_current_user`` via a Redis blocklist, so stolen tokens cannot
-    outlive logout simply by being replayed outside the browser.
+    Clear the auth cookies and revoke this device's session family (access and
+    refresh). The revocation is enforced by ``get_current_user`` via a Redis
+    blocklist, so stolen tokens cannot outlive logout simply by being replayed
+    outside the browser. Other devices stay signed in; ``/logout-all`` ends
+    them all.
     """
     # Identify the session from either credential. A caller that presents only
     # the refresh cookie is still logging out a real session, and refusing it
@@ -1065,9 +1120,13 @@ async def logout(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # Best-effort resolve the user to revoke every session they have across
-    # devices (not just the one tied to this cookie).
-    if payload and payload.get("sub"):
+    # A session with a family ends only that device. A legacy token (minted
+    # before families existed) cannot name its device, so it falls back to
+    # ending every session the user has, as logout always did.
+    family = payload.get(FAMILY_CLAIM) if payload else None
+    if family:
+        revoke_session_family(family)
+    elif payload and payload.get("sub"):
         try:
             user_record = await security_get_user(
                 request, db_session, email=payload["sub"]
@@ -1081,6 +1140,34 @@ async def logout(
 
     unset_auth_cookies(response, request)
     return {"msg": "Successfully logout"}
+
+
+@router.post(
+    "/logout-all",
+    summary="Log out of every device",
+    description=(
+        "End every session of the current user (browsers and apps) and clear "
+        "this browser's auth cookies."
+    ),
+    responses={
+        200: {"description": "Every session ended; auth cookies cleared."},
+        401: {"description": "No authenticated session was found"},
+        403: {"description": "API tokens cannot end user sessions"},
+    },
+)
+async def logout_all(
+    request: Request,
+    response: Response,
+    current_user=Depends(get_authenticated_user),
+):
+    if not isinstance(current_user, PublicUser):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only a signed-in person can end their sessions",
+        )
+    revoke_user_sessions_before(current_user.id)
+    unset_auth_cookies(response, request)
+    return {"msg": "Logged out of all devices"}
 
 
 class VerifyEmailRequest(BaseModel):
