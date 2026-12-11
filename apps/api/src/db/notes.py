@@ -14,6 +14,7 @@ from typing import List, Optional
 from pydantic import BaseModel
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Column,
     ForeignKey,
     Index,
@@ -56,6 +57,25 @@ PROPERTIES_MAX = 30
 ATTACHMENT_SCOPE_NOTE = "note"
 ATTACHMENT_SCOPE_DISCUSSION = "discussion"
 
+# Sincronização do Caderno offline (design §6.3): cada nota/coleção tem uma
+# revisão (sobe a cada gravação) e um ``change_seq`` (posição no feed), tirado
+# de um contador por pessoa (``note_sync_counter``). Exclusão definitiva vira
+# lápide, guardada por TOMBSTONE_DAYS.
+TOMBSTONE_DAYS = 90
+SYNC_LIMIT_DEFAULT = 200
+SYNC_LIMIT_MAX = 500
+EDITOR_SCHEMA_DEFAULT = 1
+TOMBSTONE_KIND_NOTE = "note"
+TOMBSTONE_KIND_COLLECTION = "collection"
+
+
+def _revision_column() -> Column:
+    return Column(Integer, nullable=False, default=1, server_default="1")
+
+
+def _seq_column() -> Column:
+    return Column(BigInteger, nullable=False, default=0, server_default="0")
+
 
 def _json_list_column() -> Column:
     return Column(JSON().with_variant(JSONB(), "postgresql"), nullable=False, default=list, server_default="[]")
@@ -63,7 +83,10 @@ def _json_list_column() -> Column:
 
 class NoteCollection(SQLModel, table=True):
     __tablename__ = "note_collection"
-    __table_args__ = (Index("ix_note_collection_user_org", "user_id", "org_id"),)
+    __table_args__ = (
+        Index("ix_note_collection_user_org", "user_id", "org_id"),
+        Index("ix_note_collection_user_seq", "user_id", "change_seq"),
+    )
 
     id: Optional[int] = Field(default=None, primary_key=True)
     collection_uuid: str = Field(sa_column=Column(String(64), nullable=False, unique=True, index=True))
@@ -75,6 +98,8 @@ class NoteCollection(SQLModel, table=True):
         sa_column=Column(Integer, ForeignKey("note_collection.id", ondelete="SET NULL"), nullable=True),
     )
     position: int = Field(default=0, sa_column=Column(Integer, nullable=False, default=0, server_default="0"))
+    revision: int = Field(default=1, sa_column=_revision_column())
+    change_seq: int = Field(default=0, sa_column=_seq_column())
     created_at: str = Field(default="", sa_column=Column(String(40), nullable=False, default=""))
     updated_at: str = Field(default="", sa_column=Column(String(40), nullable=False, default=""))
 
@@ -86,6 +111,7 @@ class Note(SQLModel, table=True):
         Index("ix_note_user_org_deleted", "user_id", "org_id", "deleted_at"),
         Index("ix_note_user_org_updated", "user_id", "org_id", "updated_at"),
         Index("ix_note_user_org_day", "user_id", "org_id", "day"),
+        Index("ix_note_user_seq", "user_id", "change_seq"),
     )
 
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -119,9 +145,48 @@ class Note(SQLModel, table=True):
     )
     legacy_discussion_id: Optional[int] = Field(default=None, sa_column=Column(Integer, nullable=True))
     properties: list = Field(default_factory=list, sa_column=_json_list_column())
+    revision: int = Field(default=1, sa_column=_revision_column())
+    change_seq: int = Field(default=0, sa_column=_seq_column())
+    # Versão do conjunto de blocos do editor que gravou o conteúdo.
+    editor_schema: int = Field(
+        default=EDITOR_SCHEMA_DEFAULT,
+        sa_column=Column(Integer, nullable=False, default=EDITOR_SCHEMA_DEFAULT, server_default="1"),
+    )
     created_at: str = Field(default="", sa_column=Column(String(40), nullable=False, default=""))
     updated_at: str = Field(default="", sa_column=Column(String(40), nullable=False, default=""))
     deleted_at: Optional[str] = Field(default=None, sa_column=Column(String(40), nullable=True))
+
+
+class NoteTombstone(SQLModel, table=True):
+    """Nota ou coleção apagada de vez: o feed avisa os aparelhos (90 dias)."""
+
+    __tablename__ = "note_tombstone"
+    __table_args__ = (Index("ix_note_tombstone_user_seq", "user_id", "change_seq"),)
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    uuid: str = Field(sa_column=Column(String(64), nullable=False))
+    kind: str = Field(sa_column=Column(String(12), nullable=False))
+    user_id: int = Field(sa_column=Column(Integer, ForeignKey("user.id", ondelete="CASCADE"), nullable=False))
+    org_id: int = Field(sa_column=Column(Integer, ForeignKey("organization.id", ondelete="CASCADE"), nullable=False))
+    change_seq: int = Field(default=0, sa_column=_seq_column())
+    deleted_at: str = Field(default="", sa_column=Column(String(40), nullable=False, default=""))
+
+
+class NoteSyncCounter(SQLModel, table=True):
+    """Último ``change_seq`` da pessoa e até onde as lápides já foram apagadas.
+
+    A linha é travada (UPDATE) do momento em que a transação reserva números
+    até o commit: assim a ordem dos números é a ordem dos commits da pessoa, e
+    o feed nunca pula uma mudança.
+    """
+
+    __tablename__ = "note_sync_counter"
+
+    user_id: int = Field(
+        sa_column=Column(Integer, ForeignKey("user.id", ondelete="CASCADE"), primary_key=True, autoincrement=False)
+    )
+    last_seq: int = Field(default=0, sa_column=Column(BigInteger, nullable=False, default=0, server_default="0"))
+    purged_through: int = Field(default=0, sa_column=Column(BigInteger, nullable=False, default=0, server_default="0"))
 
 
 class NoteTag(SQLModel, table=True):
