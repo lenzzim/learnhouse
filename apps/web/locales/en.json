@@ -7159,6 +7159,12 @@
     "erro_apagar": "Could not delete. Try again.",
     "erro_lixeira": "Could not move to trash. Try again.",
     "erro_mover": "Could not move the note. Try again.",
+    "conflito": {
+      "sufixo": "computer copy, {{quando}}",
+      "copia_criada": "This note changed on another device. The version from here was kept as a copy.",
+      "abrir_copia": "Open copy",
+      "atualizada": "This note was updated on another device."
+    },
     "erro_exportar": "Could not export. Try again.",
     "erro_abrir_ligacao": "Could not open that note. Try again.",
     "erro_carregar_nota": "Could not open the note.",

@@ -95,6 +95,7 @@ function tcdNaoSalvo(orgId: number, data: string): Nota {
     created_at: '',
     updated_at: '',
     deleted_at: null,
+    revision: 0,
   }
 }
 
@@ -105,7 +106,14 @@ export function PaginaNota({ id }: { id: string }) {
   const { estado, tentar } = useCarregar(pronto ? () => obterNota(uuidDaNota(id), c.token) : null, id)
   if (estado.tipo === 'carregando') return <Carregando />
   if (estado.tipo === 'erro') return <Erro status={estado.status} aoTentar={tentar} />
-  return <EditorNota key={estado.nota.note_uuid} notaInicial={estado.nota} />
+  // Revisão na key: depois de um conflito, a nota recarregada remonta o editor.
+  return (
+    <EditorNota
+      key={`${estado.nota.note_uuid}:${estado.nota.revision}`}
+      notaInicial={estado.nota}
+      aoRecarregar={tentar}
+    />
+  )
 }
 
 /** /caderno/tcd/<YYYY-MM-DD>: abre o TCD do dia; se não existir, abre em branco e só cria ao editar. */
@@ -131,9 +139,10 @@ export function PaginaTcd({ data }: { data: string }) {
   if (estado.tipo === 'erro') return <Erro status={estado.status} aoTentar={tentar} />
   return (
     <EditorNota
-      key={estado.nota.note_uuid || `tcd-${data}`}
+      key={estado.nota.note_uuid ? `${estado.nota.note_uuid}:${estado.nota.revision}` : `tcd-${data}`}
       notaInicial={estado.nota}
       aoCriar={estado.nota.note_uuid ? undefined : () => abrirTcd(c.orgId as number, data, c.token)}
+      aoRecarregar={tentar}
     />
   )
 }

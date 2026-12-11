@@ -17,6 +17,14 @@ export interface NoTiptap {
 
 export const DOC_VAZIO: NoTiptap = { type: 'doc', content: [{ type: 'paragraph' }] }
 
+/**
+ * Versão do formato do conteúdo que este editor grava (vai como
+ * `editor_schema` ao servidor). Sobe quando o editor ganha um tipo de bloco
+ * ou marca que versões antigas não sabem mostrar: o servidor recusa (409)
+ * conteúdo gravado por um editor mais antigo que o da última gravação.
+ */
+export const ESQUEMA_EDITOR = 1
+
 /* ------------------------------------------------------------- datas */
 
 const pad = (n: number) => String(n).padStart(2, '0')

@@ -7164,6 +7164,12 @@
     "erro_apagar": "No se pudo borrar. Inténtalo de nuevo.",
     "erro_lixeira": "No se pudo mover a la papelera. Inténtalo de nuevo.",
     "erro_mover": "No se pudo mover la nota. Inténtalo de nuevo.",
+    "conflito": {
+      "sufixo": "copia del ordenador, {{quando}}",
+      "copia_criada": "Esta nota cambió en otro dispositivo. La versión de aquí se guardó como copia.",
+      "abrir_copia": "Abrir copia",
+      "atualizada": "Esta nota se actualizó en otro dispositivo."
+    },
     "erro_exportar": "No se pudo exportar. Inténtalo de nuevo.",
     "erro_abrir_ligacao": "No se pudo abrir esa nota. Inténtalo de nuevo.",
     "erro_carregar_nota": "No se pudo abrir la nota.",

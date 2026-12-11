@@ -6,7 +6,7 @@
 import { getAPIUrl } from '@services/config/config'
 import { RequestBodyWithAuthHeader, errorHandling } from '@services/utils/ts/requests'
 import type { Propriedade } from '@/lib/caderno/propriedades'
-import { dataLocal } from '@/lib/caderno/conteudo'
+import { ESQUEMA_EDITOR, dataLocal } from '@/lib/caderno/conteudo'
 import { EVENTO_NOTA_PUBLICADA, EVENTO_TCD_SALVO } from '@/lib/discipulei/convitesEstudo'
 
 /** Avisa o app (convites de estudo, N40) sem acoplar o Caderno à comunidade. */
@@ -66,6 +66,9 @@ export interface Nota {
   created_at: string
   updated_at: string
   deleted_at: string | null
+  /** sobe a cada gravação; vai como base_revision no próximo salvamento */
+  revision: number
+  editor_schema?: number
 }
 
 export interface ListaNotas {
@@ -156,10 +159,17 @@ export function criarNota(
     properties?: Propriedade[]
     /** dia local de quem cria (AAAA-MM-DD); o servidor usa para o dia da criação */
     local_date?: string
+    /** uuid gerado aqui (novoUuidNota): repetir o envio não duplica a nota */
+    note_uuid?: string
   },
   token?: string
 ) {
-  return chamar<Nota>(base(), 'POST', { ...dados, local_date: dados.local_date ?? dataLocal() }, token)
+  return chamar<Nota>(
+    base(),
+    'POST',
+    { ...dados, local_date: dados.local_date ?? dataLocal(), editor_schema: ESQUEMA_EDITOR },
+    token
+  )
 }
 
 export function obterNota(noteUuid: string, token?: string) {
@@ -174,16 +184,28 @@ export function salvarNota(
     collection_uuid?: string
     bible_refs?: RefBiblica[]
     properties?: Propriedade[]
+    /** revisão que esta tela editou; se mudou no servidor, 409 (conflitoDeRevisao) */
+    base_revision?: number
   },
   token?: string
 ) {
-  return chamar<Nota>(`${base()}/${encodeURIComponent(noteUuid)}`, 'PUT', dados, token).then((nota) => {
+  const corpo = dados.content_json !== undefined ? { ...dados, editor_schema: ESQUEMA_EDITOR } : dados
+  return chamar<Nota>(`${base()}/${encodeURIComponent(noteUuid)}`, 'PUT', corpo, token).then((nota) => {
     // TCD salvo com texto novo (N40). O convite espera a pessoa parar de escrever.
     if (nota?.kind === 'tcd' && dados.content_json !== undefined) {
       avisar(EVENTO_TCD_SALVO, { note_uuid: nota.note_uuid })
     }
     return nota
   })
+}
+
+/** Versão atual da nota quando o salvamento foi recusado por revisão velha. */
+export function conflitoDeRevisao(e: unknown): Nota | null {
+  const err = e as { status?: number; detail?: { code?: string; current?: Nota } } | null
+  if (err?.status === 409 && err.detail?.code === 'revision_conflict' && err.detail.current) {
+    return err.detail.current
+  }
+  return null
 }
 
 export function moverParaLixeira(noteUuid: string, token?: string) {
