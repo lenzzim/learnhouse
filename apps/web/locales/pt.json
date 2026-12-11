@@ -272,7 +272,10 @@
     "android_instrucoes": "No menu ⋮ do navegador, toque em Instalar app ou Adicionar à tela inicial.",
     "desktop_instrucoes": "No menu ⋮ do navegador, escolha Instalar Discipulei (ou o ícone de instalar na barra de endereço).",
     "firefox_desktop_instrucoes": "O Firefox no computador não instala apps. Abra a comunidade no Chrome ou no Edge para instalar.",
-    "safari_mac_instrucoes": "No Safari, abra Arquivo e escolha Adicionar ao Dock."
+    "safari_mac_instrucoes": "No Safari, abra Arquivo e escolha Adicionar ao Dock.",
+    "loja_titulo": "Baixe o app do Discipulei",
+    "loja_descricao": "Use a comunidade no app oficial, direto da tela inicial.",
+    "loja_descricao_desktop": "Instale o app no seu celular pela loja de aplicativos."
   },
   "auth": {
     "login": "Entrar",

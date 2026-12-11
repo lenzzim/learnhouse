@@ -272,7 +272,10 @@
     "android_instrucoes": "In the browser menu ⋮, tap Install app or Add to Home screen.",
     "desktop_instrucoes": "In the browser menu ⋮, choose Install Discipulei (or the install icon in the address bar).",
     "firefox_desktop_instrucoes": "Firefox on desktop can't install apps. Open the community in Chrome or Edge to install.",
-    "safari_mac_instrucoes": "In Safari, open File and choose Add to Dock."
+    "safari_mac_instrucoes": "In Safari, open File and choose Add to Dock.",
+    "loja_titulo": "Get the Discipulei app",
+    "loja_descricao": "Use the community in the official app, right from your home screen.",
+    "loja_descricao_desktop": "Install the app on your phone from the app store."
   },
   "auth": {
     "login": "Login",

@@ -31,6 +31,16 @@
  * - Divide o canto inferior com o convite de estudo (useCantoInferior): se um
  *   está na tela, o outro espera ele sair.
  *
+ * App nativo e lojas (11/12/2026, regra em lib/discipulei/conviteInstalar.ts):
+ * - Dentro do app (APK/IPA do Capacitor: `DiscipuleiApp/` no user agent ou
+ *   Capacitor nativo) não há convite, manifesto nem service worker. Antes, o
+ *   WebView do Android caía na instrução manual "No menu ⋮ do navegador…".
+ * - No navegador, quando existe o link da loja da plataforma
+ *   (NEXT_PUBLIC_DISCIPULEI_PLAY_URL / NEXT_PUBLIC_DISCIPULEI_APP_STORE_URL, no
+ *   Coolify, lidos em tempo de execução), o convite aponta para a loja; sem
+ *   link, continua o atalho acima. O convite da loja tem dispensa própria e
+ *   aparece também para quem já usa o atalho instalado (standalone).
+ *
  * Montado uma vez em app/orgs/[orgslug]/(withmenu)/layout.tsx, dentro do
  * SessionGate e do PodcastPlayerProvider (usePodcastPlayer exige o provider).
  */
@@ -42,6 +52,8 @@ import { useTranslation } from 'react-i18next'
 import { Share } from 'lucide-react'
 import { useLHSession } from '@components/Contexts/LHSessionContext'
 import { usePodcastPlayer } from '@components/Contexts/PodcastPlayerContext'
+import { getConfig } from '@services/config/config'
+import { emAppNativo, escolherConvite, type Loja, type PlataformaLoja } from '@/lib/discipulei/conviteInstalar'
 import { useCantoInferior } from './useCantoInferior'
 
 /** Evento não padronizado do Chromium; não existe nos tipos do DOM. */
@@ -56,6 +68,9 @@ const MANIFESTO_HREF = '/app.webmanifest'
 const SERVICE_WORKER = '/sw.js'
 /** Por conta: `discipulei_instalar_dispensado_em:<id do usuário>`. */
 const CHAVE_DISPENSA = 'discipulei_instalar_dispensado_em:'
+/** Dispensa do convite da loja, separada: quem dispensou ou instalou o atalho ainda deve saber do app. */
+const CHAVE_DISPENSA_LOJA = 'discipulei_app_loja_dispensado_em:'
+const NOME_LOJA: Record<Loja, string> = { play: 'Google Play', app_store: 'App Store' }
 const TRINTA_DIAS_MS = 30 * 24 * 60 * 60 * 1000
 const PARA_SEMPRE = Number.MAX_SAFE_INTEGER
 /** Quanto esperar o `beforeinstallprompt` antes de mostrar as instruções manuais. */
@@ -78,9 +93,9 @@ const SEGMENTOS_BLOQUEADOS = new Set([
 /** Rotas com barra de ações fixa no rodapé (só no mobile, < md). */
 const SEGMENTOS_COM_BARRA_INFERIOR = new Set(['account'])
 
-function dispensadoRecentemente(conta: string): boolean {
+function dispensadoRecentemente(conta: string, prefixo: string = CHAVE_DISPENSA): boolean {
   try {
-    const valor = window.localStorage.getItem(CHAVE_DISPENSA + conta)
+    const valor = window.localStorage.getItem(prefixo + conta)
     if (!valor) return false
     const quando = Number(valor)
     return Number.isFinite(quando) && (quando === PARA_SEMPRE || Date.now() - quando < TRINTA_DIAS_MS)
@@ -89,9 +104,9 @@ function dispensadoRecentemente(conta: string): boolean {
   }
 }
 
-function registrarDispensa(conta: string, quando: number = Date.now()) {
+function registrarDispensa(conta: string, quando: number = Date.now(), prefixo: string = CHAVE_DISPENSA) {
   try {
-    window.localStorage.setItem(CHAVE_DISPENSA + conta, String(quando))
+    window.localStorage.setItem(prefixo + conta, String(quando))
   } catch {
     // Modo privado ou armazenamento bloqueado: o aviso some só nesta visita.
   }
@@ -109,6 +124,22 @@ function plataformaInstalacao(): Plataforma {
   const safari = /Safari\//.test(ua) && !/Chrome\/|Chromium\/|Edg\/|OPR\//.test(ua)
   if (safari && /Macintosh/.test(ua)) return 'safari-mac'
   return 'desktop'
+}
+
+/** Plataforma para escolher a loja (Play no Android, App Store no iOS, as duas no computador). */
+function plataformaLoja(p: Plataforma): PlataformaLoja {
+  if (p === 'ios') return 'ios'
+  if (p === 'android' || p === 'firefox-android') return 'android'
+  return 'desktop'
+}
+
+/** Rodando dentro do app nativo (Capacitor), não num navegador. */
+function estaNoApp(): boolean {
+  const capacitor = (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor
+  return emAppNativo({
+    userAgent: window.navigator.userAgent || '',
+    capacitorNativo: capacitor?.isNativePlatform?.() === true,
+  })
 }
 
 function emModoStandalone(): boolean {
@@ -137,11 +168,15 @@ export default function ConviteInstalar() {
   // Instrução manual (sem `beforeinstallprompt`): qual plataforma, ou null.
   const [manual, setManual] = useState<Plataforma | null>(null)
   const [dispensado, setDispensado] = useState(true)
+  // Plataforma de quem está no navegador (null: servidor, app nativo ou iframe).
+  const [plataforma, setPlataforma] = useState<Plataforma | null>(null)
+  const [dispensadoLoja, setDispensadoLoja] = useState(true)
+  const [standalone, setStandalone] = useState(false)
   const [telaPequena, setTelaPequena] = useState(false)
 
-  // 1) <link rel="manifest"> só enquanto houver sessão.
+  // 1) <link rel="manifest"> só enquanto houver sessão, e nunca dentro do app.
   useEffect(() => {
-    if (!autenticado) return
+    if (!autenticado || estaNoApp()) return
     let link = document.getElementById(MANIFESTO_ID) as HTMLLinkElement | null
     if (!link) {
       link = document.createElement('link')
@@ -163,17 +198,29 @@ export default function ConviteInstalar() {
   // 2) Escuta o pedido de instalação (Chromium); sem ele, instruções manuais.
   useEffect(() => {
     if (!conta) return
-    // Dentro de iframe (embeds) ou já instalado: nada a oferecer.
-    if (window.self !== window.top || emModoStandalone()) return
+    // Dentro de iframe (embeds) ou do app nativo: nada a oferecer.
+    if (window.self !== window.top || estaNoApp()) return
+
+    const plataformaAtual = plataformaInstalacao()
+    setPlataforma(plataformaAtual)
+    setDispensadoLoja(dispensadoRecentemente(conta, CHAVE_DISPENSA_LOJA))
+    // Atalho já instalado: só o convite da loja pode aparecer.
+    if (emModoStandalone()) {
+      setStandalone(true)
+      return () => {
+        setPlataforma(null)
+        setStandalone(false)
+      }
+    }
 
     setDispensado(dispensadoRecentemente(conta))
-    const plataforma = plataformaInstalacao()
     // iOS, Safari no Mac e Firefox nunca disparam o evento: instrução já.
     // Chrome/Edge: espera um pouco pelo evento; se não vier, instrução manual.
-    const semEvento = plataforma === 'ios' || plataforma === 'safari-mac' || plataforma.startsWith('firefox')
+    const semEvento =
+      plataformaAtual === 'ios' || plataformaAtual === 'safari-mac' || plataformaAtual.startsWith('firefox')
     let espera: number | null = null
-    if (semEvento) setManual(plataforma)
-    else espera = window.setTimeout(() => setManual(plataforma), ESPERA_EVENTO_MS)
+    if (semEvento) setManual(plataformaAtual)
+    else espera = window.setTimeout(() => setManual(plataformaAtual), ESPERA_EVENTO_MS)
 
     const aoPedirInstalacao = (e: Event) => {
       e.preventDefault() // sem a mini-barra automática do Chrome
@@ -196,6 +243,7 @@ export default function ConviteInstalar() {
       window.removeEventListener('appinstalled', aoInstalar)
       setEventoInstalar(null)
       setManual(null)
+      setPlataforma(null)
     }
   }, [conta])
 
@@ -209,10 +257,30 @@ export default function ConviteInstalar() {
     return () => mq.removeEventListener('change', atualizar)
   }, [])
 
+  // Convite da loja: só no navegador (plataforma conhecida) e com link https da
+  // loja daquela plataforma. Os links são lidos a cada render porque o
+  // runtime-config.js pode chegar depois da hidratação.
+  const convite = plataforma
+    ? escolherConvite({
+        nativo: false,
+        plataforma: plataformaLoja(plataforma),
+        linkPlay: getConfig('NEXT_PUBLIC_DISCIPULEI_PLAY_URL'),
+        linkAppStore: getConfig('NEXT_PUBLIC_DISCIPULEI_APP_STORE_URL'),
+      })
+    : null
+  const lojas = convite?.tipo === 'loja' ? convite.lojas : null
+  const modoLoja = !!lojas
+
+  // "Agora não" (ou tocar numa loja) vale para o convite que está na tela.
   const dispensar = useCallback(() => {
+    if (modoLoja) {
+      if (conta) registrarDispensa(conta, Date.now(), CHAVE_DISPENSA_LOJA)
+      setDispensadoLoja(true)
+      return
+    }
     if (conta) registrarDispensa(conta)
     setDispensado(true)
-  }, [conta])
+  }, [conta, modoLoja])
 
   const instalar = useCallback(async () => {
     const evento = eventoInstalar
@@ -233,8 +301,10 @@ export default function ConviteInstalar() {
   const temBarraInferior = telaPequena && segmentos.some((s) => SEGMENTOS_COM_BARRA_INFERIOR.has(s))
   const podcastAberto = podcast.isVisible && !!podcast.currentEpisode
 
-  const podeMostrar = !!eventoInstalar || !!manual
-  const quer = autenticado && !dispensado && !rotaBloqueada && !podcastAberto && podeMostrar
+  const podeMostrar = modoLoja
+    ? !dispensadoLoja
+    : !dispensado && !standalone && (!!eventoInstalar || !!manual)
+  const quer = autenticado && !rotaBloqueada && !podcastAberto && podeMostrar
   // Divide o canto com o convite de estudo: nunca aparecem juntos.
   const minhaVez = useCantoInferior('instalar', quer)
   if (!quer || !minhaVez) return null
@@ -259,7 +329,7 @@ export default function ConviteInstalar() {
       }}
     >
       <div
-        className="flex items-center gap-3 rounded-2xl p-3"
+        className="flex flex-wrap items-center gap-3 rounded-2xl p-3"
         style={{
           background: 'var(--panel)',
           border: '1px solid var(--line)',
@@ -275,10 +345,16 @@ export default function ConviteInstalar() {
         />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold leading-tight" style={{ color: 'var(--text)' }}>
-            {t('instalar.titulo')}
+            {modoLoja ? t('instalar.loja_titulo') : t('instalar.titulo')}
           </p>
           <p className="mt-0.5 text-xs leading-snug" style={{ color: 'var(--text-2)' }}>
-            {eventoInstalar ? (
+            {modoLoja ? (
+              plataforma && plataformaLoja(plataforma) === 'desktop' ? (
+                t('instalar.loja_descricao_desktop')
+              ) : (
+                t('instalar.loja_descricao')
+              )
+            ) : eventoInstalar ? (
               t('instalar.descricao')
             ) : manual === 'ios' ? (
               <>
@@ -296,7 +372,9 @@ export default function ConviteInstalar() {
             )}
           </p>
         </div>
-        <div className="flex flex-shrink-0 items-center gap-2">
+        <div
+          className={`flex flex-shrink-0 items-center gap-2 ${lojas && lojas.length > 1 ? 'w-full justify-end' : ''}`}
+        >
           <button
             type="button"
             onClick={dispensar}
@@ -305,7 +383,20 @@ export default function ConviteInstalar() {
           >
             {t('instalar.agora_nao')}
           </button>
-          {eventoInstalar && (
+          {lojas?.map(({ loja, url }) => (
+            <a
+              key={loja}
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={dispensar}
+              className="inline-flex min-h-11 items-center rounded-full px-3 text-xs font-semibold transition-opacity hover:opacity-90 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text)]"
+              style={{ background: 'var(--cta-bg)', color: 'var(--cta-fg)' }}
+            >
+              {NOME_LOJA[loja]}
+            </a>
+          ))}
+          {!modoLoja && eventoInstalar && (
             <button
               type="button"
               onClick={instalar}
