@@ -66,6 +66,7 @@ from src.db.user_organizations import UserOrganization
 from src.db.users import AnonymousUser, APITokenUser, PublicUser, User
 from src.security.rbac import authorization_verify_if_user_is_anon
 from src.services.notes import attachments as att_svc
+from src.services.notes.days import creation_day, note_day
 from src.services.notes.properties import index_rows, normalize_properties, properties_to_frontmatter
 from src.services.notes.parsing import (
     extract_links,
@@ -244,6 +245,7 @@ async def summaries(db: AsyncSession, notes: Sequence[Note]) -> List[NoteSummary
             excerpt=_excerpt(n.content_text),
             tags=tags.get(n.id, []),
             properties=_props_out(n.properties),
+            day=n.day or None,
             created_at=n.created_at,
             updated_at=n.updated_at,
             deleted_at=n.deleted_at,
@@ -292,6 +294,7 @@ async def note_read(db: AsyncSession, note: Note) -> NoteRead:
         ],
         published_discussion_uuid=published_discussion_uuid,
         published_community_uuid=published_community_uuid,
+        day=note.day or None,
         created_at=note.created_at,
         updated_at=note.updated_at,
         deleted_at=note.deleted_at,
@@ -369,6 +372,11 @@ async def _replace_properties(db: AsyncSession, note: Note, items) -> None:
         db.add(NoteProperty(note_id=note.id, key_lower=key_lower, value=value, value_lower=value_lower))
 
 
+def _refresh_day(note: Note) -> None:
+    """Recalcula o dia da nota (propriedade data, ou dia local da criação)."""
+    note.day = note_day(note.kind, note.tcd_date, note.properties, note.created_day or creation_day(None, note.created_at))
+
+
 async def _apply_content(db: AsyncSession, note: Note) -> None:
     note.content_text = tiptap_to_text(note.content_json)
     await _replace_links(db, note, extract_links(note.content_text))
@@ -423,7 +431,7 @@ async def create_note(db: AsyncSession, current_user: CurrentUser, data) -> Note
     note = Note(
         note_uuid=_new_uuid("note"), user_id=user_id, org_id=data.org_id, title=title,
         content_json=content, kind=data.kind, collection_id=collection_id,
-        created_at=now, updated_at=now,
+        created_at=now, updated_at=now, created_day=creation_day(data.local_date, now),
     )
     db.add(note)
     await db.flush()
@@ -432,6 +440,7 @@ async def create_note(db: AsyncSession, current_user: CurrentUser, data) -> Note
         await _replace_refs(db, note, data.bible_refs)
     if data.properties is not None:
         await _replace_properties(db, note, data.properties)
+    _refresh_day(note)
     await _resolve_dangling_links(db, note)
     await db.commit()
     await db.refresh(note)
@@ -465,6 +474,7 @@ async def update_note(db: AsyncSession, current_user: CurrentUser, note_uuid: st
         await _replace_refs(db, note, data.bible_refs)
     if data.properties is not None:
         await _replace_properties(db, note, data.properties)
+        _refresh_day(note)
     if title_changed:
         await _resolve_dangling_links(db, note)
     await db.commit()
@@ -813,7 +823,7 @@ async def get_or_create_tcd(db: AsyncSession, current_user: CurrentUser, org_id:
         note = Note(
             note_uuid=_new_uuid("note"), user_id=user_id, org_id=org_id, title=_tcd_title(d),
             content_json="", content_text="", kind=NOTE_KIND_TCD, tcd_date=iso,
-            created_at=now, updated_at=now,
+            created_at=now, updated_at=now, created_day=iso, day=iso,
         )
         db.add(note)
         try:
@@ -1281,6 +1291,8 @@ async def migrate_legacy_for_user(db: AsyncSession, user_id: int, org_id: Option
             kind=NOTE_KIND_NOTE, legacy_discussion_id=d.id,
             created_at=created, updated_at=d.update_date or created,
         )
+        note.created_day = creation_day(None, created)
+        note.day = note.created_day
         db.add(note)
         await db.flush()
         await _apply_content(db, note)

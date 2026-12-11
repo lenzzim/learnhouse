@@ -85,6 +85,7 @@ class Note(SQLModel, table=True):
         UniqueConstraint("user_id", "org_id", "tcd_date", name="uq_note_user_org_tcd_date"),
         Index("ix_note_user_org_deleted", "user_id", "org_id", "deleted_at"),
         Index("ix_note_user_org_updated", "user_id", "org_id", "updated_at"),
+        Index("ix_note_user_org_day", "user_id", "org_id", "day"),
     )
 
     id: Optional[int] = Field(default=None, primary_key=True)
@@ -99,6 +100,9 @@ class Note(SQLModel, table=True):
         sa_column=Column(String(10), nullable=False, default=NOTE_KIND_NOTE, server_default=NOTE_KIND_NOTE),
     )
     tcd_date: Optional[str] = Field(default=None, sa_column=Column(String(10), nullable=True))
+    # Dia local da criação e dia a que a nota pertence (página do dia, design §6.9).
+    created_day: str = Field(default="", sa_column=Column(String(10), nullable=False, default="", server_default=""))
+    day: str = Field(default="", sa_column=Column(String(10), nullable=False, default="", server_default=""))
     collection_id: Optional[int] = Field(
         default=None,
         sa_column=Column(Integer, ForeignKey("note_collection.id", ondelete="SET NULL"), nullable=True),
@@ -328,6 +332,7 @@ class NoteSummary(BaseModel):
     excerpt: str = ""
     tags: List[str] = []
     properties: List[PropertyItem] = []
+    day: Optional[str] = None
     created_at: str
     updated_at: str
     deleted_at: Optional[str] = None
@@ -348,6 +353,7 @@ class NoteRead(BaseModel):
     bible_refs: List[BibleRefOut] = []
     published_discussion_uuid: Optional[str] = None
     published_community_uuid: Optional[str] = None
+    day: Optional[str] = None
     created_at: str
     updated_at: str
     deleted_at: Optional[str] = None
@@ -362,6 +368,7 @@ class NoteListResponse(BaseModel):
 
 class NoteCreate(BaseModel):
     org_id: int
+    local_date: Optional[str] = None
     title: str = ""
     content_json: str = ""
     kind: str = NOTE_KIND_NOTE

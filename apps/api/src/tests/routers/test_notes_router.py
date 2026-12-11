@@ -611,3 +611,43 @@ class TestExportPublishMigrate:
         # originais intactos
         d1 = (await db.execute(select(Discussion).where(Discussion.discussion_uuid == "d1"))).scalars().first()
         assert d1.visibility == "private"
+
+
+# ---------------------------------------------------------------------------
+# Dia da nota (página do dia)
+# ---------------------------------------------------------------------------
+
+
+def _hoje_sp():
+    from zoneinfo import ZoneInfo
+    return datetime.now(ZoneInfo("America/Sao_Paulo")).date().isoformat()
+
+
+class TestNoteDay:
+    @pytest.mark.asyncio
+    async def test_create_sets_day_from_local_date(self, env):
+        hoje = _hoje_sp()
+        n = await _create(env, local_date=hoje)
+        assert n["day"] == hoje
+
+    @pytest.mark.asyncio
+    async def test_create_with_data_property(self, env):
+        n = await _create(env, properties=[{"key": "data", "value": "2026-12-07"}])
+        assert n["day"] == "2026-12-07"
+
+    @pytest.mark.asyncio
+    async def test_removing_data_property_returns_to_creation_day(self, env):
+        e = env
+        hoje = _hoje_sp()
+        n = await _create(e, local_date=hoje, properties=[{"key": "data", "value": "2026-12-07"}])
+        assert n["day"] == "2026-12-07"
+        r = await e["c"].put(f"/api/v1/notes/{n['note_uuid']}", json={"properties": []})
+        assert r.status_code == 200, r.text
+        assert r.json()["day"] == hoje
+
+    @pytest.mark.asyncio
+    async def test_tcd_day(self, env):
+        e = env
+        r = await e["c"].post("/api/v1/notes/tcd", json={"org_id": 1, "date": "2026-12-10"})
+        assert r.status_code == 200, r.text
+        assert r.json()["day"] == "2026-12-10"
