@@ -86,7 +86,7 @@ async def api_resolve(org_id: int = Query(...), title: str = Query(..., max_leng
 @router.post("/tcd", response_model=NoteRead, summary="Get or create the TCD of a day")
 async def api_tcd(body: TcdRequest, current_user=Depends(get_current_user),
                   db: AsyncSession = Depends(get_db_session)):
-    return await svc.get_or_create_tcd(db, current_user, body.org_id, body.date)
+    return await svc.get_or_create_tcd(db, current_user, body.org_id, body.date, note_uuid=body.note_uuid)
 
 
 @router.get("/tcd-calendar", response_model=TcdCalendar, summary="TCD days of a month and streak")
@@ -240,9 +240,10 @@ async def api_update_note(note_uuid: str, body: NoteUpdate, current_user=Depends
 
 
 @router.delete("/{note_uuid}", summary="Move my note to the trash")
-async def api_trash_note(note_uuid: str, current_user=Depends(get_current_user),
+async def api_trash_note(note_uuid: str, base_revision: Optional[int] = Query(None),
+                         current_user=Depends(get_current_user),
                          db: AsyncSession = Depends(get_db_session)):
-    return await svc.trash_note(db, current_user, note_uuid)
+    return await svc.trash_note(db, current_user, note_uuid, base_revision=base_revision)
 
 
 @router.post("/{note_uuid}/restore", response_model=NoteRead, summary="Restore from the trash (30 days)")
@@ -252,9 +253,10 @@ async def api_restore_note(note_uuid: str, current_user=Depends(get_current_user
 
 
 @router.delete("/{note_uuid}/permanent", summary="Delete a trashed note forever")
-async def api_delete_permanent(note_uuid: str, current_user=Depends(get_current_user),
+async def api_delete_permanent(note_uuid: str, base_revision: Optional[int] = Query(None),
+                               current_user=Depends(get_current_user),
                                db: AsyncSession = Depends(get_db_session)):
-    return await svc.delete_note_permanently(db, current_user, note_uuid)
+    return await svc.delete_note_permanently(db, current_user, note_uuid, base_revision=base_revision)
 
 
 @router.get("/{note_uuid}/backlinks", response_model=List[NoteSummary], summary="Notes linking here")

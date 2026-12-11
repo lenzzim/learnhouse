@@ -10,6 +10,7 @@ imediata) ou, no escopo "members", por membros logados da org.
 import json
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, patch
+from uuid import uuid4
 
 import pytest
 from fastapi import FastAPI
@@ -952,3 +953,144 @@ class TestSyncBumps:
         r = await e["c"].post("/api/v1/notes", json={"org_id": 1, "title": "Minha", "content_json": _doc("x")})
         assert r.status_code == 200, r.text
         assert await _seq(e, Note, "note_uuid", r.json()["note_uuid"]) == 1
+
+
+# ---------------------------------------------------------------------------
+# Sincronização: criação idempotente, gravação condicional, esquema do editor
+# ---------------------------------------------------------------------------
+
+
+def _post_note(e, **body):
+    return e["c"].post("/api/v1/notes", json={"org_id": 1, "title": "T", "content_json": _doc("x"), **body})
+
+
+class TestIdempotencyConditions:
+    @pytest.mark.asyncio
+    async def test_create_with_client_uuid_and_replay(self, env):
+        e = env
+        u = f"note_{uuid4()}"
+        r1 = await _post_note(e, note_uuid=u, title="Primeiro")
+        r2 = await _post_note(e, note_uuid=u, title="Outro")
+        assert r1.status_code == 200 and r2.status_code == 200, (r1.text, r2.text)
+        assert r1.json()["note_uuid"] == u and r2.json()["note_uuid"] == u
+        assert r2.json()["title"] == "Primeiro"
+        rows = (await e["db"].execute(select(Note.id).where(Note.note_uuid == u))).all()
+        assert len(rows) == 1
+
+    @pytest.mark.asyncio
+    async def test_replay_of_trashed_note_returns_it_unchanged(self, env):
+        e = env
+        u = f"note_{uuid4()}"
+        await _post_note(e, note_uuid=u, title="Velha")
+        await e["c"].delete(f"/api/v1/notes/{u}")
+        r = await _post_note(e, note_uuid=u, title="Nova")
+        assert r.status_code == 200 and r.json()["deleted_at"] and r.json()["title"] == "Velha"
+
+    @pytest.mark.asyncio
+    async def test_client_uuid_of_other_user_is_409_without_leak(self, env):
+        e = env
+        u = f"note_{uuid4()}"
+        await _create(e, title="Segredo da autora", note_uuid=u)
+        e["as"].user = e["other"]
+        res = await _post_note(e, note_uuid=u, title="Minha")
+        assert res.status_code == 409
+        assert res.json()["detail"] == "conflict"
+        assert "Segredo da autora" not in res.text
+
+    @pytest.mark.asyncio
+    async def test_invalid_client_uuid_is_422(self, env):
+        e = env
+        for bad in ("note_123", "abc", f"notecol_{uuid4()}", f"note_{str(uuid4()).upper()}"):
+            r = await _post_note(e, note_uuid=bad)
+            assert r.status_code == 422, bad
+
+    @pytest.mark.asyncio
+    async def test_collection_create_idempotent(self, env):
+        e = env
+        u = f"notecol_{uuid4()}"
+        r1 = await e["c"].post("/api/v1/notes/collections", json={"org_id": 1, "name": "A", "collection_uuid": u})
+        r2 = await e["c"].post("/api/v1/notes/collections", json={"org_id": 1, "name": "B", "collection_uuid": u})
+        assert r1.status_code == 200 and r2.status_code == 200, (r1.text, r2.text)
+        assert r1.json()["collection_uuid"] == u and r2.json()["name"] == "A"
+        bad = await e["c"].post("/api/v1/notes/collections",
+                                json={"org_id": 1, "name": "X", "collection_uuid": f"note_{uuid4()}"})
+        assert bad.status_code == 422
+        e["as"].user = e["other"]
+        r3 = await e["c"].post("/api/v1/notes/collections", json={"org_id": 1, "name": "C", "collection_uuid": u})
+        assert r3.status_code == 409 and r3.json()["detail"] == "conflict"
+
+    @pytest.mark.asyncio
+    async def test_tcd_with_client_uuid(self, env):
+        e = env
+        u1, u2 = f"note_{uuid4()}", f"note_{uuid4()}"
+        r1 = await e["c"].post("/api/v1/notes/tcd", json={"org_id": 1, "date": "2026-12-08", "note_uuid": u1})
+        assert r1.status_code == 200, r1.text
+        assert r1.json()["note_uuid"] == u1
+        r2 = await e["c"].post("/api/v1/notes/tcd", json={"org_id": 1, "date": "2026-12-08", "note_uuid": u2})
+        assert r2.json()["note_uuid"] == u1
+        bad = await e["c"].post("/api/v1/notes/tcd", json={"org_id": 1, "date": "2026-12-07", "note_uuid": "x"})
+        assert bad.status_code == 422
+
+    @pytest.mark.asyncio
+    async def test_put_with_stale_base_revision_is_409_with_current(self, env):
+        e = env
+        n = await _create(e, title="A")
+        u = n["note_uuid"]
+        r = await e["c"].put(f"/api/v1/notes/{u}", json={"base_revision": 1, "title": "B"})
+        assert r.status_code == 200 and r.json()["revision"] == 2
+        r = await e["c"].put(f"/api/v1/notes/{u}", json={"base_revision": 1, "title": "C"})
+        assert r.status_code == 409
+        d = r.json()["detail"]
+        assert d["code"] == "revision_conflict" and d["message"] == "revision_conflict"
+        assert d["current"]["revision"] == 2 and d["current"]["title"] == "B"
+        title = (await e["db"].execute(select(Note.title).where(Note.note_uuid == u))).scalar_one()
+        assert title == "B"
+
+    @pytest.mark.asyncio
+    async def test_put_without_base_revision_keeps_last_write_wins(self, env):
+        e = env
+        u = (await _create(e))["note_uuid"]
+        assert (await e["c"].put(f"/api/v1/notes/{u}", json={"title": "X"})).status_code == 200
+        r = await e["c"].put(f"/api/v1/notes/{u}", json={"title": "Y"})
+        assert r.status_code == 200 and r.json()["title"] == "Y"
+
+    @pytest.mark.asyncio
+    async def test_trash_and_permanent_with_stale_base_are_409(self, env):
+        e = env
+        u = (await _create(e))["note_uuid"]
+        await e["c"].put(f"/api/v1/notes/{u}", json={"title": "Nova"})
+        r = await e["c"].delete(f"/api/v1/notes/{u}", params={"base_revision": 1})
+        assert r.status_code == 409 and r.json()["detail"]["code"] == "revision_conflict"
+        assert (await e["c"].get(f"/api/v1/notes/{u}")).json()["deleted_at"] is None
+        assert (await e["c"].delete(f"/api/v1/notes/{u}", params={"base_revision": 2})).status_code == 200
+        r = await e["c"].delete(f"/api/v1/notes/{u}/permanent", params={"base_revision": 2})
+        assert r.status_code == 409
+        assert (await e["c"].get(f"/api/v1/notes/{u}")).status_code == 200
+        assert (await e["c"].delete(f"/api/v1/notes/{u}/permanent", params={"base_revision": 3})).status_code == 200
+
+    @pytest.mark.asyncio
+    async def test_conflict_check_after_ownership(self, env):
+        e = env
+        u = (await _create(e))["note_uuid"]
+        e["as"].user = e["other"]
+        r = await e["c"].put(f"/api/v1/notes/{u}", json={"base_revision": 99, "title": "Z"})
+        assert r.status_code == 404
+        assert (await e["c"].delete(f"/api/v1/notes/{u}", params={"base_revision": 99})).status_code == 404
+
+    @pytest.mark.asyncio
+    async def test_editor_schema_rules(self, env):
+        e = env
+        r = await _post_note(e, editor_schema=2)
+        assert r.status_code == 200 and r.json()["editor_schema"] == 2
+        u = r.json()["note_uuid"]
+        old = await e["c"].put(f"/api/v1/notes/{u}", json={"content_json": _doc("a"), "editor_schema": 1})
+        assert old.status_code == 409
+        assert old.json()["detail"] == {"code": "editor_schema_too_old", "message": "editor_schema_too_old"}
+        keep = await e["c"].put(f"/api/v1/notes/{u}", json={"content_json": _doc("b")})
+        assert keep.status_code == 200 and keep.json()["editor_schema"] == 2
+        up = await e["c"].put(f"/api/v1/notes/{u}", json={"content_json": _doc("c"), "editor_schema": 3})
+        assert up.json()["editor_schema"] == 3
+        assert (await _post_note(e, editor_schema=0)).status_code == 422
+        assert (await e["c"].put(f"/api/v1/notes/{u}", json={"title": "t", "editor_schema": 0})).status_code == 422
+        default = await _post_note(e)
+        assert default.json()["editor_schema"] == 1

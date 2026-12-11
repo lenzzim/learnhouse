@@ -442,6 +442,10 @@ class NoteCreate(BaseModel):
     collection_uuid: Optional[str] = None
     bible_refs: Optional[List[BibleRefIn]] = None
     properties: Optional[List[PropertyItem]] = None
+    # Sincronização offline: uuid gerado no aparelho (criação idempotente) e
+    # versão do formato do editor que gravou o conteúdo.
+    note_uuid: Optional[str] = None
+    editor_schema: Optional[int] = None
 
 
 class NoteUpdate(BaseModel):
@@ -450,11 +454,15 @@ class NoteUpdate(BaseModel):
     collection_uuid: Optional[str] = None
     bible_refs: Optional[List[BibleRefIn]] = None
     properties: Optional[List[PropertyItem]] = None
+    # Revisão que o aparelho editou: se a do servidor mudou, 409.
+    base_revision: Optional[int] = None
+    editor_schema: Optional[int] = None
 
 
 class TcdRequest(BaseModel):
     org_id: int
     date: str
+    note_uuid: Optional[str] = None
 
 
 class TcdCalendar(BaseModel):
@@ -483,6 +491,7 @@ class CollectionCreate(BaseModel):
     org_id: int
     name: str
     parent_uuid: Optional[str] = None
+    collection_uuid: Optional[str] = None
 
 
 class CollectionUpdate(BaseModel):

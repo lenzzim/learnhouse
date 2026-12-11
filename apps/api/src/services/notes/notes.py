@@ -62,6 +62,7 @@ from src.db.notes import (
     TagRead,
     TcdCalendar,
     DayNotes,
+    EDITOR_SCHEMA_DEFAULT,
     TOMBSTONE_KIND_COLLECTION,
     TOMBSTONE_KIND_NOTE,
 )
@@ -71,7 +72,13 @@ from src.security.rbac import authorization_verify_if_user_is_anon
 from src.services.notes import attachments as att_svc
 from src.services.notes.days import creation_day, note_day
 from src.services.notes.properties import index_rows, normalize_properties, properties_to_frontmatter
-from src.services.notes.sync import add_tombstones, purge_old_tombstones, touch_collections, touch_notes
+from src.services.notes.sync import (
+    add_tombstones,
+    purge_old_tombstones,
+    touch_collections,
+    touch_notes,
+    validate_client_uuid,
+)
 from src.services.notes.parsing import (
     extract_links,
     extract_tags,
@@ -421,6 +428,38 @@ async def _recompute_visibility(db: AsyncSession, note: Note) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Sincronização: uuid do cliente, revisão base, esquema do editor
+# ---------------------------------------------------------------------------
+
+
+async def conflict_error(db: AsyncSession, note: Note) -> HTTPException:
+    """409 com a versão atual da nota, para o aparelho decidir o conflito."""
+    current = (await note_read(db, note)).model_dump()
+    return HTTPException(status_code=409, detail={
+        "code": "revision_conflict", "message": "revision_conflict", "current": current,
+    })
+
+
+async def _ensure_revision(db: AsyncSession, note: Note, base_revision: Optional[int]) -> None:
+    if base_revision is not None and base_revision != (note.revision or 1):
+        raise await conflict_error(db, note)
+
+
+def _validate_editor_schema(value: Optional[int]) -> Optional[int]:
+    if value is not None and int(value) < 1:
+        raise HTTPException(status_code=422, detail="Invalid editor_schema")
+    return value
+
+
+async def _client_row(db: AsyncSession, model, uuid_col, uuid: str, user_id: int):
+    """Registro com o uuid gerado no aparelho. De outra pessoa: 409 sem detalhes."""
+    row = (await db.execute(select(model).where(uuid_col == uuid))).scalars().first()
+    if row is not None and row.user_id != user_id:
+        raise HTTPException(status_code=409, detail="conflict")
+    return row
+
+
+# ---------------------------------------------------------------------------
 # CRUD
 # ---------------------------------------------------------------------------
 
@@ -428,6 +467,13 @@ async def _recompute_visibility(db: AsyncSession, note: Note) -> None:
 async def create_note(db: AsyncSession, current_user: CurrentUser, data) -> NoteRead:
     user_id = await require_user_id(current_user)
     await require_member(db, user_id, data.org_id)
+    client_uuid = validate_client_uuid(data.note_uuid, "note") if data.note_uuid is not None else None
+    schema = _validate_editor_schema(data.editor_schema)
+    if client_uuid:
+        # repetição do mesmo envio (rede caiu antes da resposta): devolve o que existe
+        existing = await _client_row(db, Note, Note.note_uuid, client_uuid, user_id)
+        if existing is not None:
+            return await note_read(db, existing)
     if data.kind not in NOTE_KINDS or data.kind == NOTE_KIND_TCD:
         raise HTTPException(status_code=422, detail="Invalid kind (use /notes/tcd for TCD)")
     title = _validate_title(data.title)
@@ -435,21 +481,32 @@ async def create_note(db: AsyncSession, current_user: CurrentUser, data) -> Note
     collection_id = await _collection_id(db, data.collection_uuid, user_id, data.org_id)
     now = now_iso()
     note = Note(
-        note_uuid=_new_uuid("note"), user_id=user_id, org_id=data.org_id, title=title,
+        note_uuid=client_uuid or _new_uuid("note"), user_id=user_id, org_id=data.org_id, title=title,
         content_json=content, kind=data.kind, collection_id=collection_id,
         created_at=now, updated_at=now, created_day=creation_day(data.local_date, now),
+        editor_schema=schema or EDITOR_SCHEMA_DEFAULT,
     )
     db.add(note)
-    await db.flush()
-    await _apply_content(db, note)
-    if data.bible_refs is not None:
-        await _replace_refs(db, note, data.bible_refs)
-    if data.properties is not None:
-        await _replace_properties(db, note, data.properties)
-    _refresh_day(note)
-    await _resolve_dangling_links(db, note)
-    await touch_notes(db, [note], created=True)
-    await db.commit()
+    try:
+        await db.flush()
+        await _apply_content(db, note)
+        if data.bible_refs is not None:
+            await _replace_refs(db, note, data.bible_refs)
+        if data.properties is not None:
+            await _replace_properties(db, note, data.properties)
+        _refresh_day(note)
+        await _resolve_dangling_links(db, note)
+        await touch_notes(db, [note], created=True)
+        await db.commit()
+    except IntegrityError:
+        # dois envios do mesmo uuid ao mesmo tempo: o outro venceu
+        if client_uuid is None:
+            raise
+        await db.rollback()
+        existing = await _client_row(db, Note, Note.note_uuid, client_uuid, user_id)
+        if existing is None:
+            raise
+        return await note_read(db, existing)
     await db.refresh(note)
     return await note_read(db, note)
 
@@ -463,6 +520,16 @@ async def get_note(db: AsyncSession, current_user: CurrentUser, note_uuid: str) 
 async def update_note(db: AsyncSession, current_user: CurrentUser, note_uuid: str, data) -> NoteRead:
     user_id = await require_user_id(current_user)
     note = await get_owned_note(db, note_uuid, user_id)
+    schema = _validate_editor_schema(data.editor_schema)
+    await _ensure_revision(db, note, data.base_revision)
+    stored_schema = note.editor_schema or EDITOR_SCHEMA_DEFAULT
+    if schema is not None and data.content_json is not None and schema < stored_schema:
+        # aparelho com editor antigo perderia o que o formato novo guarda
+        raise HTTPException(status_code=409, detail={
+            "code": "editor_schema_too_old", "message": "editor_schema_too_old",
+        })
+    if schema is not None and schema > stored_schema:
+        note.editor_schema = schema
     fields = data.model_fields_set
     title_changed = False
     if data.title is not None:
@@ -490,9 +557,12 @@ async def update_note(db: AsyncSession, current_user: CurrentUser, note_uuid: st
     return await note_read(db, note)
 
 
-async def trash_note(db: AsyncSession, current_user: CurrentUser, note_uuid: str) -> dict:
+async def trash_note(
+    db: AsyncSession, current_user: CurrentUser, note_uuid: str, base_revision: Optional[int] = None,
+) -> dict:
     user_id = await require_user_id(current_user)
     note = await get_owned_note(db, note_uuid, user_id)
+    await _ensure_revision(db, note, base_revision)
     if not note.deleted_at:
         note.deleted_at = now_iso()
         db.add(note)
@@ -563,9 +633,12 @@ async def _hard_delete(db: AsyncSession, note_ids: List[int]) -> None:
         await att_svc.collect_garbage(db, owner, only_attachment_ids=att_ids)
 
 
-async def delete_note_permanently(db: AsyncSession, current_user: CurrentUser, note_uuid: str) -> dict:
+async def delete_note_permanently(
+    db: AsyncSession, current_user: CurrentUser, note_uuid: str, base_revision: Optional[int] = None,
+) -> dict:
     user_id = await require_user_id(current_user)
     note = await get_owned_note(db, note_uuid, user_id)
+    await _ensure_revision(db, note, base_revision)
     if not note.deleted_at:
         raise HTTPException(status_code=409, detail="Move the note to the trash first")
     user, org = note.user_id, note.org_id
@@ -830,18 +903,26 @@ async def _find_tcd(db: AsyncSession, user_id: int, org_id: int, iso: str) -> Op
     )).scalars().first()
 
 
-async def get_or_create_tcd(db: AsyncSession, current_user: CurrentUser, org_id: int, date_str: str) -> NoteRead:
+async def get_or_create_tcd(
+    db: AsyncSession, current_user: CurrentUser, org_id: int, date_str: str, note_uuid: Optional[str] = None,
+) -> NoteRead:
     user_id = await require_user_id(current_user)
     await require_member(db, user_id, org_id)
+    client_uuid = validate_client_uuid(note_uuid, "note") if note_uuid is not None else None
     d = _parse_date(date_str)
     if d > datetime.now(timezone.utc).date() + timedelta(days=1):
         raise HTTPException(status_code=422, detail="TCD date cannot be in the future")
     iso = d.isoformat()
     note = await _find_tcd(db, user_id, org_id, iso)
+    if note is None and client_uuid:
+        # o dia não tem TCD, mas o uuid já foi usado: repetição do envio
+        existing = await _client_row(db, Note, Note.note_uuid, client_uuid, user_id)
+        if existing is not None:
+            return await note_read(db, existing)
     if note is None:
         now = now_iso()
         note = Note(
-            note_uuid=_new_uuid("note"), user_id=user_id, org_id=org_id, title=_tcd_title(d),
+            note_uuid=client_uuid or _new_uuid("note"), user_id=user_id, org_id=org_id, title=_tcd_title(d),
             content_json="", content_text="", kind=NOTE_KIND_TCD, tcd_date=iso,
             created_at=now, updated_at=now, created_day=iso, day=iso,
         )
@@ -851,9 +932,11 @@ async def get_or_create_tcd(db: AsyncSession, current_user: CurrentUser, org_id:
             await touch_notes(db, [note], created=True)
             await db.commit()
         except IntegrityError:
-            # outra aba criou o mesmo dia ao mesmo tempo
+            # outra aba criou o mesmo dia (ou o mesmo uuid) ao mesmo tempo
             await db.rollback()
             note = await _find_tcd(db, user_id, org_id, iso)
+            if note is None and client_uuid:
+                note = await _client_row(db, Note, Note.note_uuid, client_uuid, user_id)
             if note is None:
                 raise
         else:
@@ -1006,6 +1089,12 @@ async def _collection_read(db: AsyncSession, col: NoteCollection) -> CollectionR
 async def create_collection(db: AsyncSession, current_user: CurrentUser, data) -> CollectionRead:
     user_id = await require_user_id(current_user)
     await require_member(db, user_id, data.org_id)
+    client_uuid = (validate_client_uuid(data.collection_uuid, "notecol")
+                   if data.collection_uuid is not None else None)
+    if client_uuid:
+        existing = await _client_row(db, NoteCollection, NoteCollection.collection_uuid, client_uuid, user_id)
+        if existing is not None:
+            return await _collection_read(db, existing)
     name = _validate_collection_name(data.name)
     parent_id = None
     if data.parent_uuid:
@@ -1020,12 +1109,21 @@ async def create_collection(db: AsyncSession, current_user: CurrentUser, data) -
         )
     )).scalar() or 0
     col = NoteCollection(
-        collection_uuid=_new_uuid("notecol"), user_id=user_id, org_id=data.org_id, name=name,
+        collection_uuid=client_uuid or _new_uuid("notecol"), user_id=user_id, org_id=data.org_id, name=name,
         parent_id=parent_id, position=position, created_at=now, updated_at=now,
     )
     db.add(col)
-    await touch_collections(db, [col], created=True)
-    await db.commit()
+    try:
+        await touch_collections(db, [col], created=True)
+        await db.commit()
+    except IntegrityError:
+        if client_uuid is None:
+            raise
+        await db.rollback()
+        existing = await _client_row(db, NoteCollection, NoteCollection.collection_uuid, client_uuid, user_id)
+        if existing is None:
+            raise
+        return await _collection_read(db, existing)
     await db.refresh(col)
     return await _collection_read(db, col)
 
