@@ -387,7 +387,8 @@ export function EditorNota({
               <span>{tr('caderno.conflito.copia_criada')}</span>
               <button
                 type="button"
-                className={`${BOTAO_SECUNDARIO} ${FOCO} shrink-0`}
+                // O aviso (react-hot-toast) tem fundo branco nos dois temas: cores fixas.
+                className={`${FOCO} inline-flex min-h-9 shrink-0 items-center rounded-lg border border-neutral-300 px-3 text-sm font-medium text-neutral-900 hover:bg-neutral-100`}
                 onClick={() => {
                   toast.dismiss(aviso.id)
                   router.push(destino)

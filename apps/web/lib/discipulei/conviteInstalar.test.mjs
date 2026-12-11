@@ -49,10 +49,10 @@ test('Android no navegador com link da Play: convite da loja só com a Play', ()
   )
 })
 
-test('Android no navegador sem link da Play: continua o atalho', () => {
+test('Android no navegador sem link da Play: nenhum convite (o atalho do navegador saiu)', () => {
   assert.deepEqual(
     escolherConvite({ nativo: false, plataforma: 'android', linkPlay: '', linkAppStore: APP_STORE }),
-    { tipo: 'atalho' },
+    { tipo: 'nenhum' },
   )
 })
 
@@ -63,10 +63,10 @@ test('iPhone no navegador com link da App Store: convite da loja só com a App S
   )
 })
 
-test('iPhone no navegador sem link da App Store: continua o atalho', () => {
+test('iPhone no navegador sem link da App Store: nenhum convite', () => {
   assert.deepEqual(
     escolherConvite({ nativo: false, plataforma: 'ios', linkPlay: PLAY, linkAppStore: '' }),
-    { tipo: 'atalho' },
+    { tipo: 'nenhum' },
   )
 })
 
@@ -81,18 +81,18 @@ test('computador com algum link: convite com as lojas que existirem', () => {
   )
 })
 
-test('computador sem link: continua o atalho', () => {
-  assert.deepEqual(escolherConvite({ nativo: false, plataforma: 'desktop' }), { tipo: 'atalho' })
+test('computador sem link: nenhum convite', () => {
+  assert.deepEqual(escolherConvite({ nativo: false, plataforma: 'desktop' }), { tipo: 'nenhum' })
 })
 
 test('link que não é https é ignorado (não vira botão); espaços nas pontas saem', () => {
   assert.deepEqual(
     escolherConvite({ nativo: false, plataforma: 'android', linkPlay: 'javascript:alert(1)' }),
-    { tipo: 'atalho' },
+    { tipo: 'nenhum' },
   )
   assert.deepEqual(
     escolherConvite({ nativo: false, plataforma: 'android', linkPlay: 'http://play.google.com/x' }),
-    { tipo: 'atalho' },
+    { tipo: 'nenhum' },
   )
   assert.deepEqual(
     escolherConvite({ nativo: false, plataforma: 'android', linkPlay: '  ' + PLAY + '  ' }),

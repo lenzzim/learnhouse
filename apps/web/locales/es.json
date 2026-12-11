@@ -7165,7 +7165,7 @@
     "erro_lixeira": "No se pudo mover a la papelera. Inténtalo de nuevo.",
     "erro_mover": "No se pudo mover la nota. Inténtalo de nuevo.",
     "conflito": {
-      "sufixo": "copia del ordenador, {{quando}}",
+      "sufixo": "copia en conflicto, {{quando}}",
       "copia_criada": "Esta nota cambió en otro dispositivo. La versión de aquí se guardó como copia.",
       "abrir_copia": "Abrir copia",
       "atualizada": "Esta nota se actualizó en otro dispositivo."

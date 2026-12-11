@@ -5,8 +5,8 @@ import Providers from '@components/Providers'
 import { Inter, Newsreader, Tajawal } from 'next/font/google'
 
 // Sem manifesto global de propósito (21/11/2026): visitante anônimo não
-// recebe oferta de instalação. Para quem está logado na comunidade, o
-// componente ConviteInstalar injeta /app.webmanifest e mostra o convite.
+// recebe oferta de instalação. Desde 11/12/2026 nem quem está logado: com o
+// app nativo, o atalho do navegador não é divulgado (ConviteInstalar só aponta lojas).
 // `viewportFit: 'cover'` + barra 'black-translucent' fazem a página ocupar a
 // tela toda no iOS; os recuos de área segura estão em discipulei-dark.css.
 // O favicon por organização (app/orgs/[orgslug]/layout.tsx) continua

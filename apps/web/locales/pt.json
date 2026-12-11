@@ -7160,7 +7160,7 @@
     "erro_lixeira": "Não foi possível mover para a lixeira. Tente de novo.",
     "erro_mover": "Não foi possível mover a nota. Tente de novo.",
     "conflito": {
-      "sufixo": "cópia do computador, {{quando}}",
+      "sufixo": "cópia em conflito, {{quando}}",
       "copia_criada": "Esta nota mudou em outro aparelho. A versão daqui foi guardada como cópia.",
       "abrir_copia": "Abrir cópia",
       "atualizada": "Esta nota foi atualizada em outro aparelho."

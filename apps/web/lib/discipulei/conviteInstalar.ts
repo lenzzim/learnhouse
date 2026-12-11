@@ -6,10 +6,9 @@
  *   atalho (PWA) com a instrução "No menu ⋮ do navegador…" dentro do app.
  * - No navegador, o convite aponta para a loja da plataforma quando o link
  *   existe (NEXT_PUBLIC_DISCIPULEI_PLAY_URL / NEXT_PUBLIC_DISCIPULEI_APP_STORE_URL,
- *   lidos em tempo de execução). Sem link, continua o atalho (PWA) até a loja
- *   daquela plataforma existir; o componente decide qual instrução de atalho.
- * - No computador, mostra as lojas que existirem (para instalar no celular);
- *   sem nenhuma, o atalho.
+ *   lidos em tempo de execução). Sem link, nenhum convite: o atalho do
+ *   navegador (PWA) deixou de ser divulgado com o app nativo (dono, 11/12/2026).
+ * - No computador, mostra as lojas que existirem (para instalar no celular).
  */
 
 /** Marca acrescentada ao user agent pelo app (capacitor.config: appendUserAgent). */
@@ -20,7 +19,6 @@ export type Loja = 'play' | 'app_store'
 
 export type Convite =
   | { tipo: 'nenhum' }
-  | { tipo: 'atalho' }
   | { tipo: 'loja'; lojas: { loja: Loja; url: string }[] }
 
 export function emAppNativo(opts: { userAgent: string; capacitorNativo?: boolean }): boolean {
@@ -48,5 +46,5 @@ export function escolherConvite(opts: {
   if (play && opts.plataforma !== 'ios') lojas.push({ loja: 'play', url: play })
   if (appStore && opts.plataforma !== 'android') lojas.push({ loja: 'app_store', url: appStore })
 
-  return lojas.length ? { tipo: 'loja', lojas } : { tipo: 'atalho' }
+  return lojas.length ? { tipo: 'loja', lojas } : { tipo: 'nenhum' }
 }

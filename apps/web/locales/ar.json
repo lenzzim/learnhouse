@@ -7179,7 +7179,7 @@
     "erro_lixeira": "Could not move to trash. Try again.",
     "erro_mover": "Could not move the note. Try again.",
     "conflito": {
-      "sufixo": "computer copy, {{quando}}",
+      "sufixo": "conflict copy, {{quando}}",
       "copia_criada": "This note changed on another device. The version from here was kept as a copy.",
       "abrir_copia": "Open copy",
       "atualizada": "This note was updated on another device."
