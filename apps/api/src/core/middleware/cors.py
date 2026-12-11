@@ -11,6 +11,15 @@ from config.config import get_learnhouse_config
 
 _SINGLE_TENANCY_LOCALHOST_REGEX = r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
 
+# Origins of the native app's local screens (Capacitor): Android serves them
+# from https://localhost, iOS from capacitor://localhost. They talk to the API
+# with a Bearer token only — never with cookies — so they get CORS without
+# credentials, handled by AppOriginCORSMiddleware.
+APP_ORIGINS = frozenset({"https://localhost", "capacitor://localhost"})
+_APP_ALLOW_METHODS = b"GET, POST, PUT, PATCH, DELETE, OPTIONS"
+_APP_ALLOW_HEADERS = b"Authorization, Content-Type, Accept"
+_APP_MAX_AGE = b"600"
+
 
 def _host_from(value: str) -> str:
     """Extract a bare hostname from a config value that may be a host or URL."""
@@ -27,8 +36,10 @@ def _single_tenancy_origin_regex(config) -> str:
     Reflecting any origin back with ``allow_credentials=True`` lets a malicious
     site make authenticated cross-origin requests (S25). In single mode we
     therefore only allow the operator's configured frontend/domain host(s)
-    (with or without a ``www.`` prefix, any scheme/port), plus localhost as a
-    fallback so local/dev flows keep working.
+    (with or without a ``www.`` prefix, any scheme/port). Localhost is added
+    only in development mode: in production a page on the visitor's own
+    machine (any local dev server, or the native app's local screens) must
+    not be able to make credentialed requests with the community cookies.
     """
     hosts = set()
     for cfg_value in (
@@ -46,12 +57,10 @@ def _single_tenancy_origin_regex(config) -> str:
     if not hosts:
         return _SINGLE_TENANCY_LOCALHOST_REGEX
 
-    host_alternation = "|".join(
-        rf"(?:www\.)?{re.escape(h)}" for h in sorted(hosts)
-    )
-    return (
-        rf"^https?://(?:{host_alternation}|localhost|127\.0\.0\.1)(:\d+)?$"
-    )
+    alternatives = [rf"(?:www\.)?{re.escape(h)}" for h in sorted(hosts)]
+    if getattr(config.general_config, "development_mode", False):
+        alternatives += ["localhost", r"127\.0\.0\.1"]
+    return rf"^https?://(?:{'|'.join(alternatives)})(:\d+)?$"
 
 
 def get_cors_origin_regex() -> str:
@@ -83,8 +92,84 @@ def get_cors_origin_regex() -> str:
     return _SINGLE_TENANCY_LOCALHOST_REGEX
 
 
+class AppOriginCORSMiddleware:
+    """CORS for the native app's local origins (:data:`APP_ORIGINS`), Bearer only.
+
+    Registered outside ``CORSMiddleware``. For a request from an app origin it
+    answers the preflight itself, drops the ``Cookie`` header before the API
+    sees the request (the app's local screens authenticate only with a Bearer
+    token, so a cookie there can only be ambient browser state), and makes sure
+    the response allows that origin without ever allowing credentials. Every
+    other origin passes through untouched.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        headers = scope.get("headers") or []
+        origin = None
+        is_preflight_request = False
+        for key, value in headers:
+            if key == b"origin":
+                origin = value.decode("latin-1")
+            elif key == b"access-control-request-method":
+                is_preflight_request = True
+        if origin not in APP_ORIGINS:
+            await self.app(scope, receive, send)
+            return
+
+        origin_bytes = origin.encode("latin-1")
+        if scope.get("method") == "OPTIONS" and is_preflight_request:
+            await send({
+                "type": "http.response.start",
+                "status": 200,
+                "headers": [
+                    (b"access-control-allow-origin", origin_bytes),
+                    (b"access-control-allow-methods", _APP_ALLOW_METHODS),
+                    (b"access-control-allow-headers", _APP_ALLOW_HEADERS),
+                    (b"access-control-max-age", _APP_MAX_AGE),
+                    (b"vary", b"Origin"),
+                    (b"content-length", b"0"),
+                ],
+            })
+            await send({"type": "http.response.body", "body": b""})
+            return
+
+        scope = dict(scope)
+        scope["headers"] = [(k, v) for k, v in headers if k != b"cookie"]
+
+        async def send_without_credentials(message):
+            if message["type"] == "http.response.start":
+                kept = []
+                vary_has_origin = False
+                for key, value in message.get("headers", []):
+                    lower = key.lower()
+                    if lower in (
+                        b"access-control-allow-origin",
+                        b"access-control-allow-credentials",
+                    ):
+                        continue
+                    if lower == b"vary" and b"origin" in value.lower():
+                        vary_has_origin = True
+                    kept.append((key, value))
+                kept.append((b"access-control-allow-origin", origin_bytes))
+                if not vary_has_origin:
+                    kept.append((b"vary", b"Origin"))
+                message = {**message, "headers": kept}
+            await send(message)
+
+        await self.app(scope, receive, send_without_credentials)
+
+
 def configure_cors(app: FastAPI) -> None:
-    """Register CORS middleware on ``app`` with tenancy-aware origin policy."""
+    """Register CORS middleware on ``app`` with tenancy-aware origin policy.
+
+    The app-origin middleware is added last, so it wraps ``CORSMiddleware``.
+    """
     app.add_middleware(
         CORSMiddleware,
         allow_origin_regex=get_cors_origin_regex(),
@@ -92,3 +177,4 @@ def configure_cors(app: FastAPI) -> None:
         allow_credentials=True,
         allow_headers=["*"],
     )
+    app.add_middleware(AppOriginCORSMiddleware)

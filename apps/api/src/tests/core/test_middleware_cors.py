@@ -4,8 +4,10 @@ import re
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from fastapi import FastAPI
+import pytest
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from httpx import ASGITransport, AsyncClient
 
 from src.core.middleware.cors import (
     _SINGLE_TENANCY_LOCALHOST_REGEX,
@@ -19,6 +21,7 @@ def _config(
     allowed_regexp: str = r"^https?://acme\.test$",
     frontend_domain: str = "app.example.com",
     domain: str = "example.com",
+    development_mode: bool = False,
 ):
     return SimpleNamespace(
         hosting_config=SimpleNamespace(
@@ -26,7 +29,8 @@ def _config(
             allowed_regexp=allowed_regexp,
             frontend_domain=frontend_domain,
             domain=domain,
-        )
+        ),
+        general_config=SimpleNamespace(development_mode=development_mode),
     )
 
 
@@ -40,8 +44,27 @@ class TestGetCorsOriginRegex:
             assert re.fullmatch(regex, "https://app.example.com")
             assert re.fullmatch(regex, "https://example.com")
             assert re.fullmatch(regex, "https://www.app.example.com")
-            assert re.fullmatch(regex, "http://localhost:3000")
+            assert not re.fullmatch(regex, "http://localhost:3000")
             assert not re.fullmatch(regex, "https://evil.example.org")
+
+    def test_single_tenancy_accepts_localhost_only_in_development(self):
+        with patch(
+            "src.core.middleware.cors.get_learnhouse_config",
+            return_value=_config("single", development_mode=True),
+        ):
+            regex = get_cors_origin_regex()
+            assert re.fullmatch(regex, "http://localhost:3000")
+            assert re.fullmatch(regex, "http://127.0.0.1:8000")
+            assert re.fullmatch(regex, "https://app.example.com")
+
+    def test_app_origins_are_never_in_the_credentialed_regex(self):
+        with patch(
+            "src.core.middleware.cors.get_learnhouse_config",
+            return_value=_config("single"),
+        ):
+            regex = get_cors_origin_regex()
+        assert not re.fullmatch(regex, "https://localhost")
+        assert not re.fullmatch(regex, "capacitor://localhost")
 
     def test_single_tenancy_falls_back_to_localhost_when_unconfigured(self):
         with patch(
@@ -105,8 +128,9 @@ class TestSingleTenancyRegex:
     def test_accepts_configured_https_domain(self):
         assert self._matches("https://app.example.com")
 
-    def test_accepts_http_localhost_with_port(self):
-        assert self._matches("http://localhost:3000")
+    def test_rejects_localhost_outside_development(self):
+        assert not self._matches("http://localhost:3000")
+        assert not self._matches("http://127.0.0.1:3000")
 
     def test_accepts_configured_host_with_port(self):
         assert self._matches("https://app.example.com:8443")
@@ -159,3 +183,77 @@ class TestConfigureCors:
         assert opts["allow_credentials"] is True
         assert opts["allow_methods"] == ["*"]
         assert opts["allow_headers"] == ["*"]
+
+
+
+class TestAppOrigins:
+    """The native app's local origins get CORS with Bearer only: no
+    credentials, and any cookie they carry is dropped before the API sees it.
+    Development mode is on here to show that even then the app origin never
+    gets credentials (the dev regex would otherwise match https://localhost)."""
+
+    @pytest.fixture
+    async def client(self):
+        app = FastAPI()
+
+        @app.get("/eco")
+        async def eco(request: Request):
+            return {"cookie": request.headers.get("cookie")}
+
+        @app.post("/eco")
+        async def eco_post(request: Request):
+            return {"cookie": request.headers.get("cookie")}
+
+        with patch(
+            "src.core.middleware.cors.get_learnhouse_config",
+            return_value=_config("single", development_mode=True),
+        ):
+            configure_cors(app)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+            yield c
+
+    @pytest.mark.asyncio
+    async def test_preflight_from_android_app_without_credentials(self, client):
+        r = await client.options(
+            "/eco",
+            headers={
+                "Origin": "https://localhost",
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "authorization,content-type",
+            },
+        )
+        assert r.status_code == 200
+        assert r.headers["access-control-allow-origin"] == "https://localhost"
+        assert "access-control-allow-credentials" not in r.headers
+        assert "authorization" in r.headers["access-control-allow-headers"].lower()
+        assert "PUT" in r.headers["access-control-allow-methods"]
+        assert r.headers["access-control-max-age"] == "600"
+        assert "origin" in r.headers["vary"].lower()
+
+    @pytest.mark.asyncio
+    async def test_ios_app_request_has_cookie_removed(self, client):
+        r = await client.get("/eco", headers={"Origin": "capacitor://localhost", "Cookie": "LH_access=abc"})
+        assert r.json() == {"cookie": None}
+        assert r.headers["access-control-allow-origin"] == "capacitor://localhost"
+        assert "access-control-allow-credentials" not in r.headers
+        assert "origin" in r.headers["vary"].lower()
+
+    @pytest.mark.asyncio
+    async def test_android_app_post_has_cookie_removed(self, client):
+        r = await client.post("/eco", headers={"Origin": "https://localhost", "Cookie": "LH_access=abc"})
+        assert r.json() == {"cookie": None}
+        assert r.headers["access-control-allow-origin"] == "https://localhost"
+        assert "access-control-allow-credentials" not in r.headers
+
+    @pytest.mark.asyncio
+    async def test_lookalike_origin_is_not_an_app_origin(self, client):
+        r = await client.get("/eco", headers={"Origin": "https://localhost:8443", "Cookie": "LH_access=abc"})
+        # dev mode: the credentialed regex handles it; the cookie is untouched
+        assert r.json() == {"cookie": "LH_access=abc"}
+
+    @pytest.mark.asyncio
+    async def test_site_origin_still_gets_credentials(self, client):
+        r = await client.get("/eco", headers={"Origin": "https://app.example.com", "Cookie": "LH_access=abc"})
+        assert r.json() == {"cookie": "LH_access=abc"}
+        assert r.headers["access-control-allow-origin"] == "https://app.example.com"
+        assert r.headers["access-control-allow-credentials"] == "true"
