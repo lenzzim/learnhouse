@@ -13,6 +13,7 @@ from src.routers import bible_marks as bible_marks_router_module
 from src.routers import usergroups
 from src.routers import dev, trail, users, auth, orgs, roles, search
 from src.routers import mfa as mfa_router_module
+from src.routers import auth_app as auth_app_router_module
 from src.routers import monitoring
 from src.routers import nudges as nudges_router_module
 from src.routers import stream
@@ -96,6 +97,8 @@ v1_router.include_router(
         Depends(require_plan_for_usergroups("standard", "User Groups")),
     ],
 )
+# App sessions (/auth/app/*): Bearer + refresh in the body, no cookies.
+v1_router.include_router(auth_app_router_module.router, prefix="/auth/app", tags=["auth"])
 v1_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 # Two-factor: enrollment/management plus the /auth/login/mfa challenge.
 v1_router.include_router(mfa_router_module.router, prefix="/auth", tags=["auth"])

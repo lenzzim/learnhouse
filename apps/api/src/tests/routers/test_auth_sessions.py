@@ -3,7 +3,7 @@ refresh keeps the session family, and a replayed refresh token kills only the
 family it belongs to."""
 
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi import Depends, FastAPI
@@ -12,6 +12,7 @@ from httpx import ASGITransport, AsyncClient
 from src.core.events.database import get_db_session
 from src.db.users import APITokenUser
 from src.routers.auth import router as auth_router
+from src.routers.auth_app import router as auth_app_router
 from src.security.auth import (
     JWT_REFRESH_COOKIE_NAME,
     create_access_token,
@@ -28,6 +29,7 @@ from src.tests.security.fake_redis import fake_redis  # noqa: F401
 def app(db, fake_redis, monkeypatch):  # noqa: F811
     monkeypatch.setattr("src.routers.auth.check_refresh_rate_limit", lambda request: (True, None))
     app = FastAPI()
+    app.include_router(auth_app_router, prefix="/api/v1/auth/app")
     app.include_router(auth_router, prefix="/api/v1/auth")
 
     @app.get("/me")
@@ -134,3 +136,113 @@ async def test_cookie_replay_after_grace_revokes_only_that_family(client, admin_
     assert r.status_code == 401
     assert is_session_family_revoked(a.family)
     assert (await me(client, b.access_token)).status_code == 200
+
+
+# --- App sessions (/auth/app/*) ---
+
+
+async def app_pair(client, web_access):
+    r = await client.post("/api/v1/auth/app/sessions", headers=bearer(web_access))
+    assert r.status_code == 200
+    return r.json()
+
+
+@pytest.mark.asyncio
+async def test_app_session_is_a_separate_family(client, admin_user):
+    web = mint_session_tokens(admin_user.email)
+    pair = await app_pair(client, web.access_token)
+    ref = decode_refresh_token(pair["refresh_token"])
+    assert ref["cli"] == "app" and ref["fam"] != web.family
+    assert pair["expiry"]
+    assert (await me(client, pair["access_token"])).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_app_session_sets_no_cookie(client, admin_user):
+    r = await client.post("/api/v1/auth/app/sessions", headers=bearer(mint_session_tokens(admin_user.email).access_token))
+    assert r.status_code == 200 and "set-cookie" not in r.headers
+
+
+@pytest.mark.asyncio
+async def test_app_session_requires_login(client):
+    assert (await client.post("/api/v1/auth/app/sessions")).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_app_session_refuses_api_token(app, client):
+    app.dependency_overrides[get_authenticated_user] = lambda: APITokenUser(org_id=1)
+    assert (await client.post("/api/v1/auth/app/sessions")).status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_app_refresh_rotates_in_the_body(client, admin_user):
+    pair = await app_pair(client, mint_session_tokens(admin_user.email).access_token)
+    r = await client.post("/api/v1/auth/app/refresh", json={"refresh_token": pair["refresh_token"]})
+    assert r.status_code == 200 and "set-cookie" not in r.headers
+    assert decode_refresh_token(r.json()["refresh_token"])["fam"] == decode_refresh_token(pair["refresh_token"])["fam"]
+    assert decode_refresh_token(r.json()["refresh_token"])["cli"] == "app"
+
+
+@pytest.mark.asyncio
+async def test_web_refresh_token_is_refused_by_app_refresh(client, admin_user):
+    web = mint_session_tokens(admin_user.email)
+    r = await client.post("/api/v1/auth/app/refresh", json={"refresh_token": web.refresh_token})
+    assert r.status_code == 401
+    # o token do navegador não foi consumido: ainda renova pelo cookie
+    assert (await refresh_with_cookie(client, web.refresh_token)).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_concurrent_app_refresh_gets_the_same_pair(client, admin_user):
+    pair = await app_pair(client, mint_session_tokens(admin_user.email).access_token)
+    body = {"refresh_token": pair["refresh_token"]}
+    r1 = await client.post("/api/v1/auth/app/refresh", json=body)
+    r2 = await client.post("/api/v1/auth/app/refresh", json=body)
+    assert r1.status_code == r2.status_code == 200
+    assert r1.json()["access_token"] == r2.json()["access_token"]
+    assert r1.json()["refresh_token"] == r2.json()["refresh_token"]
+
+
+@pytest.mark.asyncio
+async def test_stolen_app_refresh_revokes_only_the_app_family(client, admin_user, fake_redis):  # noqa: F811
+    web = mint_session_tokens(admin_user.email)
+    pair = await app_pair(client, web.access_token)
+    body = {"refresh_token": pair["refresh_token"]}
+    assert (await client.post("/api/v1/auth/app/refresh", json=body)).status_code == 200
+    fake_redis.expire_grace()
+    assert (await client.post("/api/v1/auth/app/refresh", json=body)).status_code == 401
+    assert (await me(client, pair["access_token"])).status_code == 401
+    assert (await me(client, web.access_token)).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_app_logout_keeps_the_browser_logged_in(client, admin_user):
+    web = mint_session_tokens(admin_user.email)
+    pair = await app_pair(client, web.access_token)
+    r = await client.post("/api/v1/auth/app/logout", json={"refresh_token": pair["refresh_token"]})
+    assert r.status_code == 200
+    assert (await me(client, pair["access_token"])).status_code == 401
+    assert (await me(client, web.access_token)).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_app_logout_refuses_a_browser_token(client, admin_user):
+    web = mint_session_tokens(admin_user.email)
+    r = await client.post("/api/v1/auth/app/logout", json={"refresh_token": web.refresh_token})
+    assert r.status_code == 401
+    assert (await me(client, web.access_token)).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_password_change_ends_app_sessions(client, admin_user, db):
+    from src.db.users import User
+
+    pair = await app_pair(client, mint_session_tokens(admin_user.email).access_token)
+    time.sleep(1)
+    user = await db.get(User, admin_user.id)
+    user.password_changed_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    db.add(user)
+    await db.commit()
+    assert (await me(client, pair["access_token"])).status_code == 401
+    r = await client.post("/api/v1/auth/app/refresh", json={"refresh_token": pair["refresh_token"]})
+    assert r.status_code == 401
