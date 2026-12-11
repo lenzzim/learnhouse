@@ -980,6 +980,7 @@ async def magic_link_request(
     from src.services.orgs.auth_policy import is_login_method_allowed
     from src.security.session_context import AUTH_METHOD_MAGIC_LOGIN
     from src.services.email.utils import get_base_url_from_request
+    from src.services.email.language import get_email_language
 
     is_allowed, retry_after = check_login_rate_limit(request)
     if not is_allowed:
@@ -1015,6 +1016,7 @@ async def magic_link_request(
             user.email,
             get_base_url_from_request(request),
             token,
+            lang=await get_email_language(db_session, org.id if org else None),
         )
     except Exception:
         import logging

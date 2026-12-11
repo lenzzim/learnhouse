@@ -28,6 +28,7 @@ from src.security.rbac.rbac import (
 from src.db.organization_config import OrganizationConfig
 from src.db.organizations import Organization, OrganizationRead
 from src.services.orgs.orgs import get_org_default_language, resolve_org_sender_name
+from src.services.email.language import get_email_language
 from src.db.users import (
     AnonymousUser,
     InternalUser,
@@ -513,6 +514,7 @@ async def create_user_without_org(
             user=user_read,
             email=user_read.email,
             cta_url=await _get_welcome_cta_url(request, db_session, org_id=None),
+            lang=await get_email_language(db_session),
         )
     else:
         from src.services.users.email_verification import send_verification_email

@@ -19,6 +19,7 @@ from src.db.users import User, UserRead
 from config.config import get_learnhouse_config
 from src.services.orgs.orgs import get_org_default_language, resolve_org_sender_name
 from src.services.users.emails import send_email_verification_email
+from src.services.email.language import get_email_language
 from src.services.email.utils import (
     get_base_url_from_request,
     get_trusted_base_url_from_request,
@@ -103,6 +104,8 @@ async def send_verification_email(
         org_config = (await db_session.execute(org_config_stmt)).scalars().first()
         lang = get_org_default_language(org_config)
         sender_name = resolve_org_sender_name(org_config)
+    else:
+        lang = await get_email_language(db_session)
 
     # Get Redis connection
     r = get_redis_connection()
