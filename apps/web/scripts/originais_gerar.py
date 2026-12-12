@@ -130,3 +130,97 @@ def validar_def(en, trad):
         if _contagem(regex, en) != _contagem(regex, trad):
             problemas.append(f"{nome} mudaram")
     return problemas
+
+
+ABREV_ES = dict(zip(
+    ABREV_PT.keys(),
+    "Gén Éx Lv Nm Dt Jos Jue Rt 1S 2S 1R 2R 1Cr 2Cr Esd Neh Est Job Sal Pr Ec Cnt Is Jer Lm Ez Dn Os Jl Am "
+    "Abd Jon Mi Nah Hab Sof Hag Zac Mal Mt Mr Lc Jn Hch Ro 1Co 2Co Gá Ef Fil Col 1Ts 2Ts 1Ti 2Ti Tit Flm He "
+    "Stg 1P 2P 1Jn 2Jn 3Jn Jud Ap".split(),
+))
+_PT_PARA_ES = {ABREV_PT[livro]: ABREV_ES[livro] for livro in ABREV_PT}
+
+
+def trocar_refs_es(texto):
+    """Troca as abreviações pt das referências pelas es, numa passada só."""
+    return REF_PT.sub(lambda m: f"{_PT_PARA_ES[m.group(1)]} {m.group(2)}:{m.group(3)}", texto)
+
+
+def gerar(pasta_dados, pasta_memoria, lang):
+    pasta_dados = Path(pasta_dados)
+    glosas = ler_memoria(pasta_memoria, "glosas", lang)
+    lexico = ler_memoria(pasta_memoria, "lexico", lang)
+    cont = {"capitulos": 0, "palavras": 0, "traduzidas": 0, "verbetes": 0}
+    for livro, cap, versos in ler_capitulos(pasta_dados):
+        saida = []
+        for verso in versos:
+            linha = []
+            for p in verso:
+                cont["palavras"] += 1
+                if lang == "es" and len(p) >= 7:
+                    linha.append(p[5])
+                    continue
+                trad = glosas.get(chave_glosa(p[2], p[4]) or "", "")
+                if trad:
+                    cont["traduzidas"] += 1
+                    trad += separar_pontuacao(p[4])[1]
+                linha.append(trad)
+            saida.append(linha)
+        if any(g for verso in saida for g in verso):
+            destino = pasta_dados / f"original-{lang}" / livro / f"{cap}.json"
+            destino.parent.mkdir(parents=True, exist_ok=True)
+            destino.write_text(dump(saida), encoding="utf-8")
+            cont["capitulos"] += 1
+    blocos = {}
+    for strong, v in lexico.items():
+        definicao = trocar_refs_es(v["def"]) if lang == "es" else v["def"]
+        blocos.setdefault((strong[0], bloco(strong)), {})[strong] = {"glosa": v["glosa"], "def": definicao}
+    for (letra, b), conteudo in blocos.items():
+        destino = pasta_dados / f"lexico-{lang}" / letra / f"{b}.json"
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_text(dump(dict(sorted(conteudo.items()))), encoding="utf-8")
+        cont["verbetes"] += len(conteudo)
+    return cont
+
+
+def _celula(s):
+    return s.replace("|", "\\|").replace("\n", " ")
+
+
+def amostra(pasta_dados, pasta_memoria, lang, n_glosas=100, n_verbetes=50, semente=56):
+    """Tabela Markdown sorteada para a revisão humana."""
+    sorteio = random.Random(semente)
+    glosas = ler_memoria(pasta_memoria, "glosas", lang)
+    lexico = ler_memoria(pasta_memoria, "lexico", lang)
+    en_lex = ler_lexico_json(pasta_dados) if lexico else {}
+    cab = ["| Strong | Inglês | Tradução | Correção |", "|---|---|---|---|"]
+    linhas = [f"# Amostra para revisão — {lang}", "", f"## Glosas ({min(n_glosas, len(glosas))})", "", *cab]
+    for chave in sorteio.sample(sorted(glosas), min(n_glosas, len(glosas))):
+        strong, en = chave.split("|", 1)
+        linhas.append(f"| {strong} | {_celula(en)} | {_celula(glosas[chave])} |  |")
+    linhas += ["", f"## Verbetes ({min(n_verbetes, len(lexico))})", "", *cab]
+    for strong in sorteio.sample(sorted(lexico), min(n_verbetes, len(lexico))):
+        en = en_lex.get(strong, {})
+        linhas.append(
+            f"| {strong} | {_celula(en.get('glosa', ''))}: {_celula(en.get('def', ''))} "
+            f"| {_celula(lexico[strong]['glosa'])}: {_celula(lexico[strong]['def'])} |  |"
+        )
+    return "\n".join(linhas) + "\n"
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    args = sys.argv[1:]
+    if len(args) == 4 and args[0] == "gerar" and args[3] in ("pt", "es"):
+        r = gerar(args[1], args[2], args[3])
+        print("  ".join(f"{k}: {v}" for k, v in r.items()))
+        return
+    if len(args) == 5 and args[0] == "amostra" and args[3] in ("pt", "es"):
+        Path(args[4]).write_text(amostra(args[1], args[2], args[3]), encoding="utf-8")
+        print(f"amostra gravada em {args[4]}")
+        return
+    sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

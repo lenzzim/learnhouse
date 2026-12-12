@@ -84,5 +84,41 @@ class Validacao(unittest.TestCase):
         self.assertEqual(g.validar_def(en, "uso de &lt;b&gt; &amp; mais"), [])
         self.assertTrue(g.validar_def(en, "uso de <b> & mais"))
 
+class Gerar(unittest.TestCase):
+    def test_trocar_refs_es_sem_encadear(self):
+        self.assertEqual(g.trocar_refs_es("ver Jo 3:16 e Jn 1:1; Gn 1:1"), "ver Jn 3:16 e Jon 1:1; Gén 1:1")
+
+    def test_gerar_pt_alinha_e_devolve_pontuacao(self):
+        with tempfile.TemporaryDirectory() as d:
+            raiz, mem = Path(d) / "dados", Path(d) / "mem"
+            dados_falsos(raiz); mem.mkdir()
+            g.gravar_memoria(mem, "glosas", "pt", {"H1961|and it came to pass": "e aconteceu"})
+            g.gravar_memoria(mem, "lexico", "pt", {"H1961": {"glosa": "ser", "def": "<b>ser</b>, ver Gn 1:2"}})
+            r = g.gerar(raiz, mem, "pt")
+            cap = json.loads((raiz / "original-pt/RUT/1.json").read_text(encoding="utf-8"))
+            self.assertEqual(cap, [[], ["e aconteceu,", "", ""]])
+            self.assertFalse((raiz / "original-pt/PHP/1.json").exists())  # nada traduzido
+            lex = json.loads((raiz / "lexico-pt/H/19.json").read_text(encoding="utf-8"))
+            self.assertEqual(lex, {"H1961": {"glosa": "ser", "def": "<b>ser</b>, ver Gn 1:2"}})
+            self.assertEqual(r["traduzidas"], 1)
+
+    def test_gerar_es_usa_espanhol_do_nt_e_troca_refs(self):
+        with tempfile.TemporaryDirectory() as d:
+            raiz, mem = Path(d) / "dados", Path(d) / "mem"
+            dados_falsos(raiz); mem.mkdir()
+            g.gravar_memoria(mem, "lexico", "es", {"H1961": {"glosa": "ser", "def": "ver Gn 1:2"}})
+            g.gerar(raiz, mem, "es")
+            self.assertEqual(json.loads((raiz / "original-es/PHP/1.json").read_text(encoding="utf-8")), [[], ["Pablo,"]])
+            self.assertEqual(json.loads((raiz / "lexico-es/H/19.json").read_text(encoding="utf-8"))["H1961"]["def"], "ver Gén 1:2")
+
+    def test_amostra_tem_tabelas_e_escapa_barra_vertical(self):
+        with tempfile.TemporaryDirectory() as d:
+            raiz, mem = Path(d) / "dados", Path(d) / "mem"
+            dados_falsos(raiz); mem.mkdir()
+            g.gravar_memoria(mem, "glosas", "pt", {"H1961|and it came to pass": "e | aconteceu"})
+            md = g.amostra(raiz, mem, "pt", n_glosas=5, n_verbetes=5)
+        self.assertIn("| Strong | Inglês | Tradução | Correção |", md)
+        self.assertIn("e \\| aconteceu", md)
+
 if __name__ == "__main__":
     unittest.main()
