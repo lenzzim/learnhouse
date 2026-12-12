@@ -1,0 +1,88 @@
+# apps/web/scripts/test_originais_gerar.py
+import json, tempfile, unittest
+from pathlib import Path
+import originais_gerar as g
+
+def dados_falsos(raiz: Path):
+    (raiz / "original/RUT").mkdir(parents=True)
+    (raiz / "original/PHP").mkdir(parents=True)
+    (raiz / "lexico/H").mkdir(parents=True)
+    (raiz / "lexico/G").mkdir(parents=True)
+    rut = [[], [["וַיְהִי", "vay.Hi", "H1961", "HVqw3ms", "and it came to pass,"],
+                 ["בִּ/ימֵי", "bi/y.Mei", "H3117G", "HR/Ncmpc", "in/ days"],
+                 ["", "", "H9001", "", ","]]]
+    php = [[], [["Παῦλος", "Paulos", "G3972", "N-NSM", "Paul,", "Pablo,", ""]]]
+    (raiz / "original/RUT/1.json").write_text(json.dumps(rut), encoding="utf-8")
+    (raiz / "original/PHP/1.json").write_text(json.dumps(php), encoding="utf-8")
+    (raiz / "lexico/H/19.json").write_text(json.dumps({"H1961": {"lema": "הָיָה", "translit": "hayah", "morf": "V", "glosa": "to be", "def": "<b>to be</b>, see Gn 1:2<br>LXX γίνομαι"}}), encoding="utf-8")
+    (raiz / "lexico/H/31.json").write_text(json.dumps({"H3117G": {"lema": "יוֹם", "translit": "yom", "morf": "N", "glosa": "day", "def": "day"}}), encoding="utf-8")
+    (raiz / "lexico/G/39.json").write_text(json.dumps({"G3972": {"lema": "Παῦλος", "translit": "Paulos", "morf": "N", "glosa": "Paul", "def": "Paul &amp; Silas"}}), encoding="utf-8")
+
+class Nucleo(unittest.TestCase):
+    def test_separar_pontuacao(self):
+        self.assertEqual(g.separar_pontuacao("Word, "), ("Word", ", "))
+        self.assertEqual(g.separar_pontuacao("in/ days"), ("in/ days", ""))
+        self.assertEqual(g.separar_pontuacao(","), ("", ","))
+        self.assertEqual(g.separar_pontuacao(""), ("", ""))
+
+    def test_chave_glosa_ignora_pontuacao_e_vazio(self):
+        self.assertEqual(g.chave_glosa("H1961", "and it came to pass,"), "H1961|and it came to pass")
+        self.assertIsNone(g.chave_glosa("H9001", ","))
+        self.assertIsNone(g.chave_glosa("H9001", ""))
+
+    def test_coletar_glosas_pt_inclui_at_e_nt_com_contexto(self):
+        with tempfile.TemporaryDirectory() as d:
+            dados_falsos(Path(d))
+            itens = g.coletar_glosas(Path(d), "pt")
+        self.assertEqual(set(itens), {"H1961|and it came to pass", "H3117G|in/ days", "G3972|Paul"})
+        self.assertEqual(itens["H1961|and it came to pass"], {"strong": "H1961", "en": "and it came to pass", "lexico": "to be"})
+
+    def test_coletar_glosas_es_so_at(self):
+        with tempfile.TemporaryDirectory() as d:
+            dados_falsos(Path(d))
+            itens = g.coletar_glosas(Path(d), "es")
+        self.assertNotIn("G3972|Paul", itens)
+
+    def test_coletar_glosas_filtra_livros(self):
+        with tempfile.TemporaryDirectory() as d:
+            dados_falsos(Path(d))
+            itens = g.coletar_glosas(Path(d), "pt", livros={"PHP"})
+        self.assertEqual(set(itens), {"G3972|Paul"})
+
+    def test_memoria_ida_e_volta(self):
+        with tempfile.TemporaryDirectory() as d:
+            g.gravar_memoria(Path(d), "glosas", "pt", {"b|x": "y", "a|x": "ç"})
+            self.assertEqual(g.ler_memoria(Path(d), "glosas", "pt"), {"a|x": "ç", "b|x": "y"})
+            self.assertTrue((Path(d) / "glosas.pt.json").read_text(encoding="utf-8").endswith("\n"))
+
+class Validacao(unittest.TestCase):
+    def test_glosa_ok(self):
+        self.assertEqual(g.validar_glosa("in/ days", "em/ dias"), [])
+        self.assertEqual(g.validar_glosa("Paul", "Paul"), [])  # nome próprio de uma palavra
+
+    def test_glosa_problemas(self):
+        self.assertTrue(g.validar_glosa("in/ days", ""))
+        self.assertTrue(g.validar_glosa("in/ days", "em dias"))          # perdeu "/"
+        self.assertTrue(g.validar_glosa("<the> man", "o homem"))         # perdeu <>
+        self.assertTrue(g.validar_glosa("and it came to pass", "and it came to pass"))
+
+    def test_def_ok(self):
+        en = "<b>to be</b>, see Gn 1:2 and Êx 3:14<br>LXX γίνομαι; MM"
+        pt = "<b>ser</b>, ver Gn 1:2 e Êx 3:14<br>LXX γίνομαι; MM"
+        self.assertEqual(g.validar_def(en, pt), [])
+
+    def test_def_problemas(self):
+        en = "<b>to be</b>, see Gn 1:2<br>LXX γίνομαι"
+        self.assertTrue(g.validar_def(en, ""))
+        self.assertTrue(g.validar_def(en, "ser, ver Gn 1:2<br>LXX γίνομαι"))        # perdeu <b>
+        self.assertTrue(g.validar_def(en, "<b>ser</b>, ver Gn 1:3<br>LXX γίνομαι"))  # referência mudou
+        self.assertTrue(g.validar_def(en, "<b>ser</b>, ver Gn 1:2<br>LXX ginomai"))  # perdeu o grego
+        self.assertTrue(g.validar_def(en, "<b>ser</b>, ver Gn 1:2<br>Septuaginta γίνομαι"))  # perdeu sigla
+
+    def test_def_entidades_escapadas_nao_sao_tags(self):
+        en = "use of &lt;b&gt; &amp; more"
+        self.assertEqual(g.validar_def(en, "uso de &lt;b&gt; &amp; mais"), [])
+        self.assertTrue(g.validar_def(en, "uso de <b> & mais"))
+
+if __name__ == "__main__":
+    unittest.main()
