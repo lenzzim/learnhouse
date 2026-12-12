@@ -1,30 +1,30 @@
 'use client'
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef } from 'react'
 import { useCantoInferior } from '@components/Discipulei/useCantoInferior'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
-import {
-  CREDITO_STEPBIBLE,
-  URL_STEPBIBLE,
-  ehNovoTestamento,
-  partesDefinicao,
-  type PalavraOriginal,
-  type Verbete,
-} from '@/lib/biblia/original'
-import { carregarVerbete } from '@/lib/biblia/dados'
+import { URL_STEPBIBLE, ehNovoTestamento, type PalavraOriginal } from '@/lib/biblia/original'
 import { Z_INDEX } from '@/lib/z-index'
 import { FONTE_GREGO, FONTE_HEBRAICO } from './OriginalVerso'
-
-type Estado = { tipo: 'carregando' } | { tipo: 'erro' } | { tipo: 'pronto'; verbete: Verbete | null }
+import { DefinicaoNaLingua, GlosaNaLingua, temTraducao, textoCredito, useVerbeteNaLingua } from './VerbeteNaLingua'
 
 /**
  * Verbete de uma palavra do original: lema, transliteração, Strong,
- * morfologia, glosa e definição (em inglês), com o crédito do STEPBible.
+ * morfologia, glosa e definição (na língua de quem lê quando há tradução;
+ * senão em inglês), com o crédito do STEPBible.
  * Folha inferior no celular, cartão à direita no desktop. Escape fecha.
  */
-export function PainelVerbete({ palavra, onFechar }: { palavra: PalavraOriginal; onFechar: () => void }) {
+export function PainelVerbete({
+  palavra,
+  glosaTraduzida,
+  onFechar,
+}: {
+  palavra: PalavraOriginal
+  /** glosa do versículo já traduzida ('' ou ausente = inglês) */
+  glosaTraduzida?: string
+  onFechar: () => void
+}) {
   const { t } = useTranslation()
-  const [estado, setEstado] = useState<Estado>({ tipo: 'carregando' })
   // Aberto, o painel ocupa o canto inferior: o convite de instalar sai.
   useCantoInferior('verbete', true)
   const fecharRef = useRef<HTMLButtonElement | null>(null)
@@ -32,17 +32,7 @@ export function PainelVerbete({ palavra, onFechar }: { palavra: PalavraOriginal;
   // narrowing explícito: só o NT tem glosa em espanhol [5] e marca [6]
   const grc = ehNovoTestamento(palavra) ? palavra : null
   const nt = grc !== null
-
-  useEffect(() => {
-    let vivo = true
-    setEstado({ tipo: 'carregando' })
-    carregarVerbete(strong)
-      .then((verbete) => vivo && setEstado({ tipo: 'pronto', verbete }))
-      .catch(() => vivo && setEstado({ tipo: 'erro' }))
-    return () => {
-      vivo = false
-    }
-  }, [strong])
+  const { estado, idioma } = useVerbeteNaLingua(strong)
 
   useEffect(() => {
     const anterior = document.activeElement as HTMLElement | null
@@ -98,14 +88,8 @@ export function PainelVerbete({ palavra, onFechar }: { palavra: PalavraOriginal;
           {palavra[3]}
           {verbete?.morf ? <span className="text-[var(--text-3)]"> · {verbete.morf}</span> : null}
         </dd>
-        <dt className="text-[var(--text-3)]">{t('biblia.glosa')}</dt>
-        <dd>
-          {palavra[4]}
-          {verbete?.glosa && verbete.glosa !== palavra[4] ? (
-            <span className="text-[var(--text-3)]"> · {verbete.glosa}</span>
-          ) : null}
-        </dd>
-        {grc?.[5] ? (
+        <GlosaNaLingua palavra={palavra} glosaTraduzida={glosaTraduzida} estado={estado} classeDt="text-[var(--text-3)]" classeDd="" />
+        {grc?.[5] && idioma !== 'es' ? (
           <>
             <dt className="text-[var(--text-3)]">{t('biblia.glosa_espanhol')}</dt>
             <dd lang="es">{grc[5]}</dd>
@@ -120,29 +104,18 @@ export function PainelVerbete({ palavra, onFechar }: { palavra: PalavraOriginal;
       </dl>
 
       <div className="mt-4 border-t border-[var(--line)] pt-3">
-        <p className="mb-1 text-xs font-medium text-[var(--text-2)]">{t('biblia.definicao_ingles')}</p>
-        {estado.tipo === 'carregando' && <p className="text-sm text-[var(--text-3)]">{t('biblia.carregando')}</p>}
-        {estado.tipo === 'erro' && <p className="text-sm text-[var(--text-2)]">{t('biblia.erro_carregar')}</p>}
-        {estado.tipo === 'pronto' && (
-          <p lang="en" className="text-sm leading-relaxed text-[var(--text)]">
-            {verbete
-              ? partesDefinicao(verbete.def).map((p, i) =>
-                  p.tipo === 'quebra' ? (
-                    <br key={i} />
-                  ) : (
-                    <span key={i} className={`${p.negrito ? 'font-semibold' : ''} ${p.italico ? 'italic' : ''}`}>
-                      {p.texto}
-                    </span>
-                  )
-                )
-              : t('biblia.original_indisponivel')}
-          </p>
-        )}
+        <DefinicaoNaLingua
+          key={strong}
+          estado={estado}
+          idioma={idioma}
+          classeRotulo="text-xs font-medium text-[var(--text-2)]"
+          classeTexto="text-sm leading-relaxed text-[var(--text)]"
+        />
       </div>
 
       <p className="mt-4 text-[0.7rem] text-[var(--text-3)]">
         <a href={URL_STEPBIBLE} target="_blank" rel="noopener noreferrer" className="underline decoration-dotted underline-offset-2 hover:text-[var(--text-2)]">
-          {t('biblia.credito_stepbible', { defaultValue: CREDITO_STEPBIBLE })}
+          {textoCredito(t, temTraducao(estado, glosaTraduzida))}
         </a>
       </p>
     </div>
