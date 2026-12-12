@@ -81,3 +81,42 @@ class TestSupportedUILanguages:
         for code in SUPPORTED_UI_LANGUAGES:
             if code not in EMAIL_TRANSLATIONS:
                 assert t(code, "invitation.heading") == EMAIL_TRANSLATIONS["en"]["invitation.heading"]
+
+
+# ── The pt bundle: Brazilian Portuguese, complete, branded Discipulei ──────────
+
+PT_PORTUGAL = [
+    "palavra-passe", "utilizador", "ligação", "registou", "aderir", "aderindo",
+    "convidou-o", "convidou-a", "clique na ligação", "telemóvel", "equipa ",
+]
+
+
+def test_pt_covers_every_english_key():
+    missing = sorted(set(EMAIL_TRANSLATIONS["en"]) - set(EMAIL_TRANSLATIONS["pt"]))
+    assert missing == []
+
+
+def test_pt_never_names_learnhouse():
+    assert [k for k, v in EMAIL_TRANSLATIONS["pt"].items() if "LearnHouse" in v] == []
+
+
+def test_pt_is_brazilian_portuguese():
+    bad = [
+        (k, w)
+        for k, v in EMAIL_TRANSLATIONS["pt"].items()
+        for w in PT_PORTUGAL
+        if w in v.lower()
+    ]
+    assert bad == []
+
+
+def test_pt_keeps_the_same_placeholders_as_english():
+    import string
+
+    def fields(s):
+        return {f for _, f, _, _ in string.Formatter().parse(s) if f}
+
+    en = EMAIL_TRANSLATIONS["en"]
+    pt = EMAIL_TRANSLATIONS["pt"]
+    diff = [k for k in pt if k in en and fields(pt[k]) != fields(en[k])]
+    assert diff == []

@@ -14,21 +14,15 @@ import {
   intervaloVersos,
   lerCodigoReferencia,
 } from '@/lib/biblia/referencias'
-import { carregarOriginal, carregarVerbete, hrefLeitor, type Versiculo } from '@/lib/biblia/dados'
+import { carregarOriginalNaLingua, hrefLeitor, type Versiculo } from '@/lib/biblia/dados'
 import { ehLicenciada, versaoPorId, type VersaoInfo } from '@/lib/biblia/versoes'
 import { getVerses, getVersesComRecuo, rotuloVerso, type Capitulo, type Recuo } from '@/lib/biblia/fontes'
 import { avaliarCitacao, blocoCitacao, MAX_VERSOS_EMBUTIR, textoDoBloco } from '@/lib/biblia/citacao'
 import { mensagemErroBiblia, useAcessoBiblia, useFums } from '@components/Biblia/useFonteBiblia'
 import { useBibliaIdioma, useNomesLivros } from '@components/Biblia/useBibliaIdioma'
 import { AvisoRecuo } from '@components/Biblia/AvisoRecuo'
-import {
-  CREDITO_STEPBIBLE,
-  URL_STEPBIBLE,
-  ehNovoTestamento,
-  partesDefinicao,
-  type PalavraOriginal,
-  type Verbete,
-} from '@/lib/biblia/original'
+import { URL_STEPBIBLE, ehNovoTestamento, haTextoTraduzido, idiomaOriginal, type PalavraOriginal } from '@/lib/biblia/original'
+import { DefinicaoNaLingua, GlosaNaLingua, temTraducao, textoCredito, useVerbeteNaLingua } from '@components/Biblia/VerbeteNaLingua'
 import { titulosDoDoc } from '@/lib/caderno/conteudo'
 import { backlinks, idDaNota } from '@services/caderno/notas'
 import { useCaderno, CHAVES_CADERNO, type AbaDireita } from './CadernoContexto'
@@ -312,24 +306,26 @@ function AbaBiblia() {
 
 /* ------------------------------------------------------------ Strong */
 
-type EstadoVerbete = { tipo: 'carregando' } | { tipo: 'erro' } | { tipo: 'pronto'; verbete: Verbete | null }
-
-function VerbeteInline({ palavra }: { palavra: PalavraOriginal }) {
+function VerbeteInline({
+  palavra,
+  glosaTraduzida,
+  onTraduzido,
+}: {
+  palavra: PalavraOriginal
+  glosaTraduzida?: string
+  /** avisa a aba se há texto traduzido por IA na tela (para o crédito) */
+  onTraduzido: (traduzido: boolean) => void
+}) {
   const { t } = useTranslation()
-  const [estado, setEstado] = useState<EstadoVerbete>({ tipo: 'carregando' })
   const strong = palavra[2]
   const nt = ehNovoTestamento(palavra)
-  useEffect(() => {
-    let vivo = true
-    setEstado({ tipo: 'carregando' })
-    carregarVerbete(strong)
-      .then((verbete) => vivo && setEstado({ tipo: 'pronto', verbete }))
-      .catch(() => vivo && setEstado({ tipo: 'erro' }))
-    return () => {
-      vivo = false
-    }
-  }, [strong])
+  const { estado, idioma } = useVerbeteNaLingua(strong)
   const verbete = estado.tipo === 'pronto' ? estado.verbete : null
+  const traduzido = temTraducao(estado, glosaTraduzida)
+  useEffect(() => {
+    onTraduzido(traduzido)
+    return () => onTraduzido(false)
+  }, [traduzido, onTraduzido])
   return (
     <div className="rounded-xl border border-[var(--line-strong)] p-3.5" aria-live="polite">
       <p className="text-2xl leading-tight text-[var(--text)]" dir={nt ? 'ltr' : 'rtl'} style={{ fontFamily: nt ? FONTE_GREGO : FONTE_HEBRAICO }}>
@@ -341,37 +337,34 @@ function VerbeteInline({ palavra }: { palavra: PalavraOriginal }) {
         <dd className="font-mono text-xs leading-5 text-[var(--text)]">{strong}</dd>
         <dt className="text-[var(--text-3)]">{t('biblia.morfologia')}</dt>
         <dd className="font-mono text-xs leading-5 text-[var(--text)]">{palavra[3]}</dd>
-        <dt className="text-[var(--text-3)]">{t('biblia.glosa')}</dt>
-        <dd className="text-[var(--text)]">{palavra[4]}{verbete?.glosa && verbete.glosa !== palavra[4] ? <span className="text-[var(--text-3)]"> · {verbete.glosa}</span> : null}</dd>
+        <GlosaNaLingua palavra={palavra} glosaTraduzida={glosaTraduzida} estado={estado} classeDt="text-[var(--text-3)]" classeDd="text-[var(--text)]" />
       </dl>
       <div className="mt-3 border-t border-[var(--line)] pt-3">
-        {estado.tipo === 'carregando' && <p className="text-sm text-[var(--text-3)]">{t('biblia.carregando')}</p>}
-        {estado.tipo === 'erro' && <p className="text-sm text-[var(--text-2)]">{t('biblia.erro_carregar')}</p>}
-        {estado.tipo === 'pronto' && (
-          <p lang="en" className="text-sm leading-relaxed text-[var(--text)]">
-            {verbete
-              ? partesDefinicao(verbete.def).map((p, i) =>
-                  p.tipo === 'quebra' ? <br key={i} /> : (
-                    <span key={i} className={`${p.negrito ? 'font-semibold' : ''} ${p.italico ? 'italic' : ''}`}>{p.texto}</span>
-                  )
-                )
-              : t('biblia.original_indisponivel')}
-          </p>
-        )}
+        <DefinicaoNaLingua
+          key={strong}
+          estado={estado}
+          idioma={idioma}
+          classeRotulo="text-xs font-medium text-[var(--text-2)]"
+          classeTexto="text-sm leading-relaxed text-[var(--text)]"
+          rotuloSemTraducao={false}
+        />
       </div>
     </div>
   )
 }
 
 function AbaStrong() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const idioma = idiomaOriginal(i18n.language)
   const c = useCaderno()
   const base = lerCodigoReferencia(c.versoStrong?.codigo ?? c.passagem)
   const intervalo = base ? intervaloVersos(base) : null
   const [verso, setVerso] = useState<number | null>(null)
   const [palavras, setPalavras] = useState<PalavraOriginal[] | null>(null)
+  const [glosas, setGlosas] = useState<string[] | null>(null)
   const [erro, setErro] = useState(false)
-  const [palavra, setPalavra] = useState<PalavraOriginal | null>(null)
+  const [palavra, setPalavra] = useState<{ palavra: PalavraOriginal; glosaTraduzida: string } | null>(null)
+  const [verbeteTraduzido, setVerbeteTraduzido] = useState(false)
 
   useEffect(() => {
     setVerso(base?.versoIni ?? (intervalo ? intervalo[0] : null))
@@ -383,15 +376,20 @@ function AbaStrong() {
     if (!base || !verso) return
     let vivo = true
     setPalavras(null)
+    setGlosas(null)
     setErro(false)
-    carregarOriginal(base.livroId, base.capitulo)
-      .then((cap) => vivo && setPalavras(cap[verso] ?? []))
+    carregarOriginalNaLingua(base.livroId, base.capitulo, idioma)
+      .then((r) => {
+        if (!vivo) return
+        setPalavras(r.capitulo[verso] ?? [])
+        setGlosas(r.glosas ? (r.glosas[verso] ?? []) : null)
+      })
       .catch(() => vivo && setErro(true))
     return () => {
       vivo = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [base?.livroId, base?.capitulo, verso])
+  }, [base?.livroId, base?.capitulo, verso, idioma])
 
   if (!base || !intervalo) {
     return (
@@ -437,15 +435,21 @@ function AbaStrong() {
       )}
       {erro && <p className="text-sm text-[var(--text-2)]">{t('biblia.erro_carregar')}</p>}
       {!erro && palavras === null && <p className="text-sm text-[var(--text-3)]">{t('biblia.carregando')}</p>}
-      {palavras && <OriginalVerso palavras={palavras} onPalavra={setPalavra} />}
+      {palavras && (
+        <OriginalVerso
+          palavras={palavras}
+          glosas={glosas ?? undefined}
+          onPalavra={(p, glosaTraduzida) => setPalavra({ palavra: p, glosaTraduzida })}
+        />
+      )}
       {palavra ? (
-        <VerbeteInline palavra={palavra} />
+        <VerbeteInline palavra={palavra.palavra} glosaTraduzida={palavra.glosaTraduzida} onTraduzido={setVerbeteTraduzido} />
       ) : (
         palavras && palavras.length > 0 && <p className="text-xs text-[var(--text-3)]">{t('caderno.toque_palavra')}</p>
       )}
       <p className="text-[0.7rem] text-[var(--text-3)]">
         <a href={URL_STEPBIBLE} target="_blank" rel="noopener noreferrer" className="underline decoration-dotted underline-offset-2 hover:text-[var(--text-2)]">
-          {t('biblia.credito_stepbible', { defaultValue: CREDITO_STEPBIBLE })}
+          {textoCredito(t, haTextoTraduzido({ glosasCapitulo: glosas !== null, verbeteTraduzido }))}
         </a>
       </p>
     </div>

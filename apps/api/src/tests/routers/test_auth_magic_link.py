@@ -303,3 +303,47 @@ class TestRefreshPreservesProvenance:
         rotated = decode_jwt(response.json()["access_token"])
         assert rotated[AMR_CLAIM] == "magic_login"
         assert rotated[SORG_CLAIM] == 1
+
+
+# ── The magic-login email itself (translated, escaped) ─────────────────────────
+
+
+def _magic_user(username="ana"):
+    from src.db.users import UserRead
+
+    return UserRead(
+        id=1,
+        user_uuid="user_ana",
+        username=username,
+        first_name="Ana",
+        last_name="Test",
+        email="a@test.com",
+    )
+
+
+def _sent_magic_email(lang, username="ana"):
+    from src.services.auth.magic_login import send_magic_login_email
+
+    with patch("src.services.auth.magic_login.send_email", return_value=True) as send:
+        send_magic_login_email(
+            _magic_user(username), "a@test.com", "https://x.test", "tok", lang=lang
+        )
+    return send.call_args.kwargs["subject"], send.call_args.kwargs["body"]
+
+
+def test_magic_login_email_in_portuguese():
+    subject, body = _sent_magic_email("pt")
+    assert subject == "Seu link para entrar no Discipulei"
+    assert "Entrar no Discipulei" in body
+    assert "https://x.test/auth/magic?token=tok" in body
+
+
+def test_magic_login_email_in_english_is_unchanged():
+    subject, _ = _sent_magic_email("en")
+    assert subject == "Your LearnHouse login link"
+
+
+def test_magic_login_escapes_the_username():
+    _, body = _sent_magic_email("pt", username="<b>x</b>")
+    assert "&lt;b&gt;x&lt;/b&gt;" in body
+    assert "<b>x</b>" not in body

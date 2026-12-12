@@ -18,6 +18,7 @@ from src.services.users.emails import (
     send_password_reset_email_platform,
 )
 from src.services.email.utils import get_base_url_from_request
+from src.services.email.language import get_email_language
 from src.db.users import (
     AnonymousUser,
     PublicUser,
@@ -359,6 +360,7 @@ async def send_reset_password_code_platform(
         user=user_read,
         email=user_read.email,
         base_url=base_url,
+        lang=await get_email_language(db_session),
     )
 
     if not isEmailSent:

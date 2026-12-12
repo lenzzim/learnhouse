@@ -30,8 +30,8 @@ import { blocoCitacao, textoDoBloco } from '@/lib/biblia/citacao'
 import { guardarCitacaoPendente } from '@/lib/caderno/citacaoPendente'
 import { dataLocal } from '@/lib/caderno/conteudo'
 import type { Cor } from '@/lib/caderno/cores'
-import { CREDITO_STEPBIBLE, URL_STEPBIBLE, type CapituloOriginal, type PalavraOriginal } from '@/lib/biblia/original'
-import { carregarOriginal } from '@/lib/biblia/dados'
+import { URL_STEPBIBLE, idiomaOriginal, type PalavraOriginal } from '@/lib/biblia/original'
+import { carregarOriginalNaLingua, type OriginalNaLingua } from '@/lib/biblia/dados'
 import { ErroFonte, getChapterComRecuo, rotuloVerso, versoIncluidoEm, type Capitulo, type Recuo } from '@/lib/biblia/fontes'
 import { AvisoRecuo, DicaEntrarNvi } from './AvisoRecuo'
 import { mensagemErroBiblia, useAcessoBiblia, useFums } from './useFonteBiblia'
@@ -40,6 +40,7 @@ import { useBibliaIdioma, useNomesLivros } from './useBibliaIdioma'
 import { OutrasTraducoes } from './OutrasTraducoes'
 import { OriginalVerso } from './OriginalVerso'
 import { PainelVerbete } from './PainelVerbete'
+import { textoCredito } from './VerbeteNaLingua'
 import { ConviteEstudo } from '@components/Discipulei/ChamadaEstudo'
 import { BarraVersiculos } from './BarraVersiculos'
 import { MeusDestaques } from './MeusDestaques'
@@ -153,7 +154,8 @@ function Credito({ versao, copyright }: { versao: VersaoInfo; copyright?: string
 }
 
 export default function LeitorBiblia() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const idiomaOrig = idiomaOriginal(i18n.language)
   const router = useRouter()
   const params = useSearchParams()
   const refParam = params.get('ref')
@@ -225,12 +227,13 @@ export default function LeitorBiblia() {
   const [abertos, setAbertos] = useState<Set<number>>(new Set())
   useEffect(() => setAbertos(new Set()), [livroInfo.id, atual.capitulo])
   const precisaOriginal = mostrarOriginal || abertos.size > 0
-  const estadoOriginal = useCarregar<CapituloOriginal>(
-    precisaOriginal ? `${livroInfo.id}/${atual.capitulo}` : null,
-    () => carregarOriginal(livroInfo.id, atual.capitulo),
+  const estadoOriginal = useCarregar<OriginalNaLingua>(
+    precisaOriginal ? `${livroInfo.id}/${atual.capitulo}/${idiomaOrig}` : null,
+    () => carregarOriginalNaLingua(livroInfo.id, atual.capitulo, idiomaOrig),
     tentativa
   )
-  const [palavra, setPalavra] = useState<PalavraOriginal | null>(null)
+  const [palavra, setPalavra] = useState<{ palavra: PalavraOriginal; glosaTraduzida: string } | null>(null)
+  const abrirPalavra = useCallback((p: PalavraOriginal, glosaTraduzida: string) => setPalavra({ palavra: p, glosaTraduzida }), [])
   const fecharPalavra = useCallback(() => setPalavra(null), [])
 
   const alternarOriginalGlobal = () => {
@@ -251,7 +254,8 @@ export default function LeitorBiblia() {
   const versosA = prontoA?.versos ?? []
   const versosB = prontoB?.versos ?? []
   const total = Math.max(versosA.length, versosB.length)
-  const original = estadoOriginal?.tipo === 'pronto' ? estadoOriginal.dados : null
+  const original = estadoOriginal?.tipo === 'pronto' ? estadoOriginal.dados.capitulo : null
+  const glosasOriginal = estadoOriginal?.tipo === 'pronto' ? estadoOriginal.dados.glosas : null
   const ini = atual.versoIni
   const fim = atual.versoFim ?? atual.versoIni
   const destacado = (n: number) => ini !== undefined && fim !== undefined && n >= ini && n <= fim
@@ -378,7 +382,9 @@ export default function LeitorBiblia() {
       <OriginalVerso
         palavras={original[n] ?? []}
         titulo={n === 1 ? original[0] : undefined}
-        onPalavra={setPalavra}
+        glosas={glosasOriginal?.[n]}
+        glosasTitulo={n === 1 ? glosasOriginal?.[0] : undefined}
+        onPalavra={abrirPalavra}
       />
     )
   }
@@ -785,14 +791,16 @@ export default function LeitorBiblia() {
         {precisaOriginal && (
           <p className="mt-1">
             <a href={URL_STEPBIBLE} target="_blank" rel="noopener noreferrer" className="underline decoration-dotted underline-offset-2 hover:text-[var(--text-2)]">
-              {t('biblia.credito_stepbible', { defaultValue: CREDITO_STEPBIBLE })}
+              {textoCredito(t, glosasOriginal !== null)}
             </a>
           </p>
         )}
       </footer>
       </>)}
 
-      {palavra && <PainelVerbete palavra={palavra} onFechar={fecharPalavra} />}
+      {palavra && (
+        <PainelVerbete palavra={palavra.palavra} glosaTraduzida={palavra.glosaTraduzida} onFechar={fecharPalavra} />
+      )}
 
       {selecao.length > 0 && estadoTexto?.tipo === 'pronto' && (
         <BarraVersiculos

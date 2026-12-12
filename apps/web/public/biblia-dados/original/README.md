@@ -27,3 +27,19 @@ Os arquivos aqui foram **reformatados** (não editados) por
   no Textus Receptus/KJV (K) — o texto "amalgamado" NA + TR. Palavras só de outras
   edições (`O`) ficam de fora. Palavras de um lado só levam a marca `N` (só NA) ou
   `K` (só TR), e a interface as sinaliza.
+
+## Traduções (português e espanhol)
+
+- `original-<lang>/<LIVRO USFM>/<capítulo>.json` (`pt`, `es`): mesma forma do capítulo
+  de `original/`, mas cada palavra é só a glosa traduzida (texto), alinhada pela
+  posição. `""` = sem tradução (a tela mostra o inglês). Capítulo sem nenhuma glosa
+  traduzida não tem arquivo.
+- `lexico-<lang>/H|G/<bloco>.json`: `{strong: {glosa, def}}`, nos mesmos blocos de
+  `lexico/`. Verbete ausente = sem tradução.
+- Gerados por `apps/web/scripts/originais_gerar.py` a partir da memória de tradução
+  em `apps/web/scripts/originais-traducao/` (nunca editar os arquivos gerados à mão).
+- A glosa em espanhol do NT vem do próprio STEPBible; o resto foi traduzido do
+  inglês por IA. Nas definições em espanhol, as referências usam as abreviações em
+  espanhol ("Gén 1:1").
+- **Licença:** CC BY 4.0, como os dados originais, com o aviso de mudança:
+  "Glosas e definições traduzidas do inglês por IA pelo Discipulei."
