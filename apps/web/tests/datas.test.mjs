@@ -43,3 +43,12 @@ test('data curta em pt-BR no formato "21 de nov. de 2026"', async () => {
   assert.equal(formatarDataCurta(null), '')
   assert.equal(formatarDataCurta('lixo'), '')
 })
+
+// O Node não importa lib/datas.ts (import sem extensão), então a checagem é no texto:
+// sem o plugin, format('LLL') mostra "LLL" na tela (fila de moderação, N53).
+test('lib/datas.ts habilita o plugin localizedFormat do dayjs', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const src = await readFile(new URL('../lib/datas.ts', import.meta.url), 'utf8')
+  assert.match(src, /from 'dayjs\/plugin\/localizedFormat'/)
+  assert.match(src, /dayjs\.extend\(localizedFormat\)/)
+})
