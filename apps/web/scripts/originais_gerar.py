@@ -20,6 +20,7 @@ import json
 import random
 import re
 import sys
+import unicodedata
 from collections import Counter
 from pathlib import Path
 
@@ -38,6 +39,8 @@ TAGS = re.compile(r"<br>|</?[bi]>")
 GREGO = re.compile(r"[Ͱ-Ͽἀ-῿]+")
 HEBRAICO = re.compile(r"[֐-׿]+")
 SIGLAS = re.compile(r"\b[A-Z]{2,}\b")
+# Rótulos em inglês que podem virar SIN, AT, SENHOR…; as siglas de obras (AS, LXX, MM, VGT…) não.
+SIGLAS_TRADUZIVEIS = {"SYN", "OT", "NT", "LORD", "JESUS", "PERSON", "DANGER", "MSS"}
 ENTIDADES = re.compile(r"&(?:amp|lt|gt|quot|#39);")
 
 
@@ -104,7 +107,8 @@ def gravar_memoria(pasta_memoria, tipo, lang, dados):
 
 
 def _contagem(regex, s):
-    return Counter(regex.findall(s))
+    # NFC: o modelo pode devolver o mesmo grego/hebraico em outra forma Unicode
+    return Counter(regex.findall(unicodedata.normalize("NFC", s)))
 
 
 def validar_glosa(en, trad):
@@ -127,7 +131,14 @@ def validar_def(en, trad):
         problemas.append("tags mudaram")
     for nome, regex in (("referências", REF_PT), ("grego", GREGO), ("hebraico", HEBRAICO),
                         ("siglas", SIGLAS), ("entidades", ENTIDADES)):
-        if _contagem(regex, en) != _contagem(regex, trad):
+        a, b = _contagem(regex, en), _contagem(regex, trad)
+        if nome == "siglas":
+            # nenhuma sigla de obra do inglês pode faltar; rótulo traduzido (SYN -> SIN) pode sobrar
+            a = Counter({k: v for k, v in a.items() if k not in SIGLAS_TRADUZIVEIS})
+            mudou = bool(a - b)
+        else:
+            mudou = a != b
+        if mudou:
             problemas.append(f"{nome} mudaram")
     return problemas
 

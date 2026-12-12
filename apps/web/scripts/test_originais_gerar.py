@@ -79,6 +79,22 @@ class Validacao(unittest.TestCase):
         self.assertTrue(g.validar_def(en, "<b>ser</b>, ver Gn 1:2<br>LXX ginomai"))  # perdeu o grego
         self.assertTrue(g.validar_def(en, "<b>ser</b>, ver Gn 1:2<br>Septuaginta γίνομαι"))  # perdeu sigla
 
+    def test_def_forma_unicode_nao_conta_como_mudanca(self):
+        # grego decomposto (alfa + espírito + acento combinantes) x composto; ";" grego (U+037E) x ";" comum
+        decomposto = "\u03b1\u0313\u0301\u03b3\u03b1\u0301\u03c0\u03b7\u0304"
+        composto = "\u1f04\u03b3\u03ac\u03c0\u03b7\u0304"
+        en = "see " + decomposto + "\u037e and \u0391"
+        pt = "ver " + composto + ";  e \u0391"
+        self.assertEqual(g.validar_def(en, pt), [])
+        self.assertTrue(g.validar_def(en, "ver " + composto + " e \u0392"))  # outro trecho grego: ainda falha
+
+    def test_def_rotulos_em_ingles_podem_ser_traduzidos_mas_siglas_de_obras_nao(self):
+        en = "SYN: x; AS 12; LXX"
+        self.assertEqual(g.validar_def(en, "SIN: x; AS 12; LXX"), [])
+        self.assertEqual(g.validar_def("OT and LORD", "AT e SENHOR"), [])
+        self.assertTrue(g.validar_def(en, "SIN: x; AT 12; LXX"))  # AS (obra) não pode virar AT
+        self.assertTrue(g.validar_def(en, "SIN: x; AS 12"))  # LXX sumiu
+
     def test_def_entidades_escapadas_nao_sao_tags(self):
         en = "use of &lt;b&gt; &amp; more"
         self.assertEqual(g.validar_def(en, "uso de &lt;b&gt; &amp; mais"), [])

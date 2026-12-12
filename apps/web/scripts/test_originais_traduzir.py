@@ -83,6 +83,17 @@ class Tradutor(unittest.TestCase):
                 self.assertEqual(r["ok"], 0)
                 self.assertEqual(estado["tentativas"]["H1961|and it came to pass"], 1)
 
+    def test_glosa_do_verbete_aceita_barra_de_alternativa(self):
+        with tempfile.TemporaryDirectory() as d:
+            raiz, mem = self.preparar(d)
+            estado = {"tentativas": {}, "custo": {"entrada": 0, "saida": 0}}
+            verbetes = {"H3117G": {"glosa": "day/time", "def": "<b>day</b>"}}
+            mapa = {"l-0": {"tipo": "l", "chaves": ["H3117G"]}}
+            texto = json.dumps({"itens": [{"id": "0", "glosa": "dia", "def": "<b>dia</b>"}]})
+            r = tr.aplicar_resultados([NS(custom_id="l-0", result=msg(texto))], mapa, {}, verbetes, mem, "pt", estado)
+            self.assertEqual(r["ok"], 1)
+            self.assertEqual(g.ler_memoria(mem, "lexico", "pt")["H3117G"]["glosa"], "dia")
+
     def test_segunda_falha_sai_dos_pendentes_e_vai_ao_relatorio(self):
         with tempfile.TemporaryDirectory() as d:
             raiz, mem = self.preparar(d)

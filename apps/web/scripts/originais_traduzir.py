@@ -160,7 +160,7 @@ def _validar(tipo, chave, item, glosas_en, verbetes_en):
     glosa, definicao = item.get("glosa"), item.get("def")
     if en is None or not isinstance(glosa, str) or not isinstance(definicao, str):
         return None
-    if en.get("glosa") and g.validar_glosa(en["glosa"], glosa):
+    if en.get("glosa") and not glosa.strip():  # "/" aqui é só "ou": a regra das glosas de palavra não vale
         return None
     if g.validar_def(en["def"], definicao):
         return None
