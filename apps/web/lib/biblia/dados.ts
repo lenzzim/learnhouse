@@ -3,12 +3,22 @@
  *  - traduções: public/biblia-dados/<versão>/<ID>.json
  *  - original (STEPBible): public/biblia-dados/original/<ID>/<cap>.json
  *  - léxico (STEPBible): public/biblia-dados/lexico/<H|G>/<bloco>.json
+ *  - traduções do original: original-<pt|es>/ e lexico-<pt|es>/ (falha = inglês)
  * O caminho /biblia-dados/ é excluído do proxy de tenancy (ver proxy.ts),
  * então tudo é servido direto do /public.
  */
 import { intervaloVersos, livroPorId, type NomesLivros, type Referencia } from './referencias'
 import { VERSAO_PADRAO, versaoPorId } from './versoes'
-import { caminhoLexico, type CapituloOriginal, type Verbete } from './original'
+import {
+  caminhoGlosas,
+  caminhoLexico,
+  caminhoLexicoTraduzido,
+  type CapituloOriginal,
+  type GlosasCapitulo,
+  type IdiomaOriginal,
+  type Verbete,
+  type VerbeteTraduzido,
+} from './original'
 
 export interface LivroDados {
   id: string
@@ -94,6 +104,44 @@ export async function carregarVerbete(strong: string): Promise<Verbete | null> {
   if (!caminho) return null
   const bloco = await buscarJson<Record<string, Verbete>>(caminho)
   return bloco[strong] ?? null
+}
+
+export interface OriginalNaLingua {
+  capitulo: CapituloOriginal
+  glosas: GlosasCapitulo | null
+}
+
+/** Original + glosas da língua, em paralelo. Falha das glosas (ou inglês) = null. */
+export async function carregarOriginalNaLingua(
+  livroId: string,
+  capitulo: number,
+  idioma: IdiomaOriginal
+): Promise<OriginalNaLingua> {
+  const caminho = caminhoGlosas(livroId, capitulo, idioma)
+  const [cap, glosas] = await Promise.all([
+    carregarOriginal(livroId, capitulo),
+    caminho ? buscarJson<GlosasCapitulo>(caminho).catch(() => null) : Promise.resolve(null),
+  ])
+  return { capitulo: cap, glosas }
+}
+
+export interface VerbeteNaLingua {
+  verbete: Verbete | null
+  traducao: VerbeteTraduzido | null
+}
+
+/** Verbete + tradução da língua. A tradução nunca derruba: falha ou ausência = null. */
+export async function carregarVerbeteNaLingua(strong: string, idioma: IdiomaOriginal): Promise<VerbeteNaLingua> {
+  const caminho = caminhoLexicoTraduzido(strong, idioma)
+  const [verbete, traducao] = await Promise.all([
+    carregarVerbete(strong),
+    caminho
+      ? buscarJson<Record<string, VerbeteTraduzido>>(caminho)
+          .then((b) => b[strong] ?? null)
+          .catch(() => null)
+      : Promise.resolve(null),
+  ])
+  return { verbete, traducao }
 }
 
 /**

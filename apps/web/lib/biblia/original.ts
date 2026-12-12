@@ -60,3 +60,47 @@ export function partesDefinicao(def: string): ParteDef[] {
   }
   return partes
 }
+
+/* ---------------------------------------------- traduções (pt / es) */
+
+/** Língua das glosas e definições: pt, es ou o inglês original. */
+export type IdiomaOriginal = 'pt' | 'es' | 'en'
+/** Glosas traduzidas de um capítulo, alinhadas por posição com o original ('' = sem tradução). */
+export type GlosasCapitulo = string[][]
+export interface VerbeteTraduzido {
+  glosa: string
+  def: string
+}
+
+/** Passa a true depois da revisão humana por amostragem (muda o aviso). */
+export const REVISADA_POR_AMOSTRAGEM = false
+
+/** Língua da interface -> língua do original: pt* -> pt, es* -> es, resto -> en. */
+export function idiomaOriginal(lang: string | undefined | null): IdiomaOriginal {
+  const l = (lang ?? '').toLowerCase()
+  if (l.startsWith('pt')) return 'pt'
+  if (l.startsWith('es')) return 'es'
+  return 'en'
+}
+
+/** A tradução quando tem texto; senão a glosa em inglês. */
+export function glosaNaLingua(glosaEn: string, traduzida: string | undefined): string {
+  return traduzida && traduzida.trim() ? traduzida : glosaEn
+}
+
+/** "/biblia-dados/original-pt/RUT/1.json"; null em inglês. */
+export function caminhoGlosas(livroId: string, capitulo: number, idioma: IdiomaOriginal): string | null {
+  if (idioma === 'en') return null
+  return `/biblia-dados/original-${idioma}/${livroId}/${capitulo}.json`
+}
+
+/** Como caminhoLexico, em lexico-<idioma>; null em inglês ou strong inválido. */
+export function caminhoLexicoTraduzido(strong: string, idioma: IdiomaOriginal): string | null {
+  if (idioma === 'en') return null
+  const caminho = caminhoLexico(strong)
+  return caminho ? caminho.replace('/biblia-dados/lexico/', `/biblia-dados/lexico-${idioma}/`) : null
+}
+
+export function chaveAvisoTraducao(): 'biblia.aviso_traducao_ia' | 'biblia.aviso_traducao_ia_revisada' {
+  return REVISADA_POR_AMOSTRAGEM ? 'biblia.aviso_traducao_ia_revisada' : 'biblia.aviso_traducao_ia'
+}
