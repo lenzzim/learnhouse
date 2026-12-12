@@ -35,7 +35,7 @@
 
 ---
 
-### Tarefa 1: Núcleo puro (chaves, coleta, validação)
+### Task 1: Núcleo puro (chaves, coleta, validação)
 
 **Arquivos:**
 - Criar: `apps/web/scripts/originais_gerar.py` (só as funções desta tarefa; o CLI vem na Tarefa 2)
@@ -173,7 +173,7 @@ git commit -m "feat(biblia): núcleo da memória de tradução dos originais (ch
 
 ---
 
-### Tarefa 2: Gerador dos arquivos públicos, amostra de revisão e README
+### Task 2: Gerador dos arquivos públicos, amostra de revisão e README
 
 **Arquivos:**
 - Modificar: `apps/web/scripts/originais_gerar.py` (funções `gerar`, `trocar_refs_es`, `amostra`, `main`)
@@ -255,7 +255,7 @@ git commit -m "feat(biblia): gerador das glosas e do léxico traduzidos + amostr
 
 ---
 
-### Tarefa 3: Tradutor em lote (Message Batches), retomável
+### Task 3: Tradutor em lote (Message Batches), retomável
 
 **Arquivos:**
 - Criar: `apps/web/scripts/originais_traduzir.py`
@@ -413,7 +413,7 @@ git commit -m "feat(biblia): tradutor em lote das glosas e do léxico (Message B
 
 ---
 
-### Tarefa 4: Web — língua, caminhos e carregamento
+### Task 4: Web — língua, caminhos e carregamento
 
 **Arquivos:**
 - Modificar: `apps/web/lib/biblia/original.ts`
@@ -499,7 +499,7 @@ git commit -m "feat(biblia): carregar glosas e verbetes na língua de quem lê"
 
 ---
 
-### Tarefa 5: Telas (leitor, verbete, Caderno) e textos
+### Task 5: Telas (leitor, verbete, Caderno) e textos
 
 **Arquivos:**
 - Modificar: `apps/web/components/Biblia/OriginalVerso.tsx`
