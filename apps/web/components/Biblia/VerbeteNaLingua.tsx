@@ -7,6 +7,7 @@ import {
   chaveAvisoTraducao,
   glosaNaLingua,
   idiomaOriginal,
+  mostrarRotuloDefinicao,
   partesDefinicao,
   type IdiomaOriginal,
   type PalavraOriginal,
@@ -89,11 +90,14 @@ export function DefinicaoNaLingua({
   idioma,
   classeRotulo,
   classeTexto,
+  rotuloSemTraducao = true,
 }: {
   estado: EstadoVerbete
   idioma: IdiomaOriginal
   classeRotulo: string
   classeTexto: string
+  /** false = sem tradução não mostra rótulo (Caderno, que nunca teve) */
+  rotuloSemTraducao?: boolean
 }) {
   const { t } = useTranslation()
   const [ingles, setIngles] = useState(false)
@@ -104,16 +108,18 @@ export function DefinicaoNaLingua({
   return (
     <>
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3">
-        <p className={classeRotulo}>
-          {usarTraducao ? (
-            <>
-              {t('biblia.definicao')}
-              <span className="font-normal text-[var(--text-3)]"> · {t(chaveAvisoTraducao())}</span>
-            </>
-          ) : (
-            t('biblia.definicao_ingles')
-          )}
-        </p>
+        {mostrarRotuloDefinicao(traducao !== null, rotuloSemTraducao) && (
+          <p className={classeRotulo}>
+            {usarTraducao ? (
+              <>
+                {t('biblia.definicao')}
+                <span className="font-normal text-[var(--text-3)]"> · {t(chaveAvisoTraducao())}</span>
+              </>
+            ) : (
+              t('biblia.definicao_ingles')
+            )}
+          </p>
+        )}
         {traducao !== null && (
           <button
             type="button"

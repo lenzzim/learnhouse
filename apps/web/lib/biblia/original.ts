@@ -101,6 +101,16 @@ export function caminhoLexicoTraduzido(strong: string, idioma: IdiomaOriginal): 
   return caminho ? caminho.replace('/biblia-dados/lexico/', `/biblia-dados/lexico-${idioma}/`) : null
 }
 
+/** Há texto traduzido por IA na tela? (glosas do capítulo, glosa da palavra ou definição) */
+export function haTextoTraduzido(p: { glosasCapitulo?: boolean; glosaTraduzida?: string; verbeteTraduzido?: boolean }): boolean {
+  return !!p.glosasCapitulo || !!p.glosaTraduzida?.trim() || !!p.verbeteTraduzido
+}
+
+/** Rótulo da definição: com tradução (rótulo + aviso) ou onde já existia o rótulo em inglês. */
+export function mostrarRotuloDefinicao(temTraducao: boolean, rotuloSemTraducao: boolean): boolean {
+  return temTraducao || rotuloSemTraducao
+}
+
 export function chaveAvisoTraducao(): 'biblia.aviso_traducao_ia' | 'biblia.aviso_traducao_ia_revisada' {
   return REVISADA_POR_AMOSTRAGEM ? 'biblia.aviso_traducao_ia_revisada' : 'biblia.aviso_traducao_ia'
 }

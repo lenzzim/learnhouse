@@ -21,8 +21,8 @@ import { avaliarCitacao, blocoCitacao, MAX_VERSOS_EMBUTIR, textoDoBloco } from '
 import { mensagemErroBiblia, useAcessoBiblia, useFums } from '@components/Biblia/useFonteBiblia'
 import { useBibliaIdioma, useNomesLivros } from '@components/Biblia/useBibliaIdioma'
 import { AvisoRecuo } from '@components/Biblia/AvisoRecuo'
-import { URL_STEPBIBLE, ehNovoTestamento, idiomaOriginal, type PalavraOriginal } from '@/lib/biblia/original'
-import { DefinicaoNaLingua, GlosaNaLingua, textoCredito, useVerbeteNaLingua } from '@components/Biblia/VerbeteNaLingua'
+import { URL_STEPBIBLE, ehNovoTestamento, haTextoTraduzido, idiomaOriginal, type PalavraOriginal } from '@/lib/biblia/original'
+import { DefinicaoNaLingua, GlosaNaLingua, temTraducao, textoCredito, useVerbeteNaLingua } from '@components/Biblia/VerbeteNaLingua'
 import { titulosDoDoc } from '@/lib/caderno/conteudo'
 import { backlinks, idDaNota } from '@services/caderno/notas'
 import { useCaderno, CHAVES_CADERNO, type AbaDireita } from './CadernoContexto'
@@ -306,12 +306,26 @@ function AbaBiblia() {
 
 /* ------------------------------------------------------------ Strong */
 
-function VerbeteInline({ palavra, glosaTraduzida }: { palavra: PalavraOriginal; glosaTraduzida?: string }) {
+function VerbeteInline({
+  palavra,
+  glosaTraduzida,
+  onTraduzido,
+}: {
+  palavra: PalavraOriginal
+  glosaTraduzida?: string
+  /** avisa a aba se há texto traduzido por IA na tela (para o crédito) */
+  onTraduzido: (traduzido: boolean) => void
+}) {
   const { t } = useTranslation()
   const strong = palavra[2]
   const nt = ehNovoTestamento(palavra)
   const { estado, idioma } = useVerbeteNaLingua(strong)
   const verbete = estado.tipo === 'pronto' ? estado.verbete : null
+  const traduzido = temTraducao(estado, glosaTraduzida)
+  useEffect(() => {
+    onTraduzido(traduzido)
+    return () => onTraduzido(false)
+  }, [traduzido, onTraduzido])
   return (
     <div className="rounded-xl border border-[var(--line-strong)] p-3.5" aria-live="polite">
       <p className="text-2xl leading-tight text-[var(--text)]" dir={nt ? 'ltr' : 'rtl'} style={{ fontFamily: nt ? FONTE_GREGO : FONTE_HEBRAICO }}>
@@ -332,6 +346,7 @@ function VerbeteInline({ palavra, glosaTraduzida }: { palavra: PalavraOriginal; 
           idioma={idioma}
           classeRotulo="text-xs font-medium text-[var(--text-2)]"
           classeTexto="text-sm leading-relaxed text-[var(--text)]"
+          rotuloSemTraducao={false}
         />
       </div>
     </div>
@@ -349,6 +364,7 @@ function AbaStrong() {
   const [glosas, setGlosas] = useState<string[] | null>(null)
   const [erro, setErro] = useState(false)
   const [palavra, setPalavra] = useState<{ palavra: PalavraOriginal; glosaTraduzida: string } | null>(null)
+  const [verbeteTraduzido, setVerbeteTraduzido] = useState(false)
 
   useEffect(() => {
     setVerso(base?.versoIni ?? (intervalo ? intervalo[0] : null))
@@ -427,13 +443,13 @@ function AbaStrong() {
         />
       )}
       {palavra ? (
-        <VerbeteInline palavra={palavra.palavra} glosaTraduzida={palavra.glosaTraduzida} />
+        <VerbeteInline palavra={palavra.palavra} glosaTraduzida={palavra.glosaTraduzida} onTraduzido={setVerbeteTraduzido} />
       ) : (
         palavras && palavras.length > 0 && <p className="text-xs text-[var(--text-3)]">{t('caderno.toque_palavra')}</p>
       )}
       <p className="text-[0.7rem] text-[var(--text-3)]">
         <a href={URL_STEPBIBLE} target="_blank" rel="noopener noreferrer" className="underline decoration-dotted underline-offset-2 hover:text-[var(--text-2)]">
-          {textoCredito(t, glosas !== null)}
+          {textoCredito(t, haTextoTraduzido({ glosasCapitulo: glosas !== null, verbeteTraduzido }))}
         </a>
       </p>
     </div>
