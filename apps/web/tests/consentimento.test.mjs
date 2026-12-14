@@ -44,6 +44,7 @@ const CHAVES_NOVAS = [
   'social.aceite.status_menor',
   'social.aceite.status_pendente',
   'social.aceite.ver_aviso',
+  'social.aceite.corrigir_idade',
   'social.aceite.retirar',
   'social.aceite.confirmar_retirar',
   'social.aceite.retirar_sim',

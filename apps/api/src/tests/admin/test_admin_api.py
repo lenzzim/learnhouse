@@ -2591,3 +2591,32 @@ class TestCourseAnalytics:
         with pytest.raises(HTTPException) as exc:
             await get_course_analytics(token_user, "missing", db)
         assert exc.value.status_code == 404
+
+
+class TestAnonymizeUserPessoasVisiveis:
+
+    async def test_clears_birth_month_consent_and_bio(self, token_user, user, org, db, mock_admin_side_effects):
+        from sqlmodel import select
+        from src.db.communities.social import CommunityProfile, CommunityProfileConsent
+
+        user.birth_month = "1990-05"
+        db.add(user)
+        db.add(CommunityProfileConsent(
+            user_id=user.id, org_id=org.id, version=1,
+            accepted_at=str(datetime.now()), revoked_at=None,
+        ))
+        db.add(CommunityProfile(user_id=user.id, org_id=org.id, visible=True, bio="minha bio"))
+        await db.commit()
+
+        await anonymize_user(token_user, user.id, db)
+
+        await db.refresh(user)
+        assert user.birth_month is None
+        consents = (await db.execute(
+            select(CommunityProfileConsent).where(CommunityProfileConsent.user_id == user.id)
+        )).scalars().all()
+        assert consents == []
+        profiles = (await db.execute(
+            select(CommunityProfile).where(CommunityProfile.user_id == user.id)
+        )).scalars().all()
+        assert [p.bio for p in profiles] == [""]

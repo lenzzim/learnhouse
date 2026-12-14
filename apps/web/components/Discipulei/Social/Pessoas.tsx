@@ -24,6 +24,7 @@ import {
   deixarDeSeguir,
   listarPessoas,
   nomeDaPessoa,
+  naoRepetirEm4xx,
   obterAceite,
   obterMeuPerfil,
   retirarAceite,
@@ -104,6 +105,7 @@ function CartaoMeuPerfil({ orgId, token }: { orgId: number; token?: string }) {
     queryFn: () => obterAceite(orgId, token),
     enabled: !!token,
     staleTime: 5 * 60 * 1000,
+    retry: naoRepetirEm4xx,
   })
   const [confirmando, setConfirmando] = useState(false)
   const botaoRetirar = useRef<HTMLButtonElement>(null)
@@ -203,6 +205,15 @@ function CartaoMeuPerfil({ orgId, token }: { orgId: number; token?: string }) {
               className={`${BOTAO_SECUNDARIO} min-h-11 px-4 text-sm`}
             >
               {t('social.aceite.ver_aviso')}
+            </button>
+          )}
+          {(estado === 'underage' || estado === 'accepted') && !confirmando && (
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent(ABRIR_AVISO_ACEITE, { detail: { corrigir: true } }))}
+              className={`${BOTAO_SECUNDARIO} min-h-11 px-4 text-sm`}
+            >
+              {t('social.aceite.corrigir_idade')}
             </button>
           )}
           {estado === 'accepted' && confirmando && (

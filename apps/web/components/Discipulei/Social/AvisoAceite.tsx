@@ -14,7 +14,7 @@ import toast from 'react-hot-toast'
 import { FolhaInferior } from '@components/Discipulei/Navegacao/FolhaInferior'
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, FOCO } from '@components/Discipulei/Navegacao/estilos'
 import { useDadosNav } from '@components/Discipulei/Navegacao/useDadosNav'
-import { ABRIR_AVISO_ACEITE, aceitarAceite, chaveAceite, obterAceite, type AceiteSituacao } from '@services/communities/social'
+import { ABRIR_AVISO_ACEITE, aceitarAceite, chaveAceite, naoRepetirEm4xx, obterAceite, type AceiteSituacao } from '@services/communities/social'
 import { CONSENT_TEXT_IS_DRAFT, eMaiorDeIdade, mesesDeNascimento } from '@/lib/discipulei/consentimento'
 
 export function AvisoAceite() {
@@ -25,6 +25,8 @@ export function AvisoAceite() {
   const [valor, setValor] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [menor, setMenor] = useState(false)
+  // "Corrigir idade" (cartão Seu perfil): abre o formulário mesmo sem estar pendente.
+  const [corrigindo, setCorrigindo] = useState(false)
 
   const chave = chaveAceite(orgId)
   const { data } = useQuery<AceiteSituacao>({
@@ -32,10 +34,15 @@ export function AvisoAceite() {
     queryFn: () => obterAceite(orgId as number, token),
     enabled: autenticado && !!orgId && !!token,
     staleTime: 5 * 60 * 1000,
+    retry: naoRepetirEm4xx,
   })
 
   useEffect(() => {
-    const reabrir = () => setDispensado(false)
+    const reabrir = (e: Event) => {
+      setDispensado(false)
+      setMenor(false)
+      setCorrigindo(!!(e as CustomEvent<{ corrigir?: boolean } | undefined>).detail?.corrigir)
+    }
     window.addEventListener(ABRIR_AVISO_ACEITE, reabrir)
     return () => window.removeEventListener(ABRIR_AVISO_ACEITE, reabrir)
   }, [])
@@ -43,11 +50,11 @@ export function AvisoAceite() {
   const meses = useMemo(() => mesesDeNascimento(new Date()), [])
 
   const precisa = data?.state === 'needs_age' || data?.state === 'pending'
-  const aberta = autenticado && !dispensado && (precisa || menor)
+  const aberta = autenticado && !dispensado && (precisa || menor || corrigindo)
   if (!aberta) return null
 
   const aceitar = async () => {
-    if (!orgId || (data?.state === 'needs_age' && !valor)) return
+    if (!orgId || ((data?.state === 'needs_age' || corrigindo) && !valor)) return
     // Menor: o servidor guarda a idade e marca underage, sem aceite.
     setOcupado(true)
     try {
@@ -55,6 +62,7 @@ export function AvisoAceite() {
       queryClient.setQueryData(chave, nova)
       if (nova.state === 'underage') setMenor(true)
       else queryClient.invalidateQueries({ queryKey: ['social'] })
+      setCorrigindo(false)
     } catch {
       toast.error(t('social.aceite.erro'))
     } finally {
@@ -117,7 +125,7 @@ export function AvisoAceite() {
             <button
               type="button"
               onClick={aceitar}
-              disabled={ocupado || (data?.state === 'needs_age' && !valor)}
+              disabled={ocupado || ((data?.state === 'needs_age' || corrigindo) && !valor)}
               className={`${BOTAO_PRIMARIO} min-h-11 px-5 text-sm disabled:opacity-60`}
             >
               {t('social.aceite.aceitar')}

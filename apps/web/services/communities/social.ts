@@ -230,6 +230,13 @@ export const chaveAceite = (orgId: number | undefined) => ['social', 'aceite', o
 /** Evento que o cartão "Seu perfil" dispara para reabrir o aviso de aceite. */
 export const ABRIR_AVISO_ACEITE = 'discipulei:abrir-aviso-aceite'
 
+/** Não repete a consulta do aceite em 4xx (ex.: 403 para quem não é membro). */
+export const naoRepetirEm4xx = (tentativas: number, erro: unknown) => {
+  const status = (erro as { status?: number } | null)?.status
+  if (typeof status === 'number' && status >= 400 && status < 500) return false
+  return tentativas < 3
+}
+
 export function obterAceite(orgId: number, token?: string) {
   return chamar<AceiteSituacao>(`${base()}/consent?org_id=${orgId}`, 'GET', null, token)
 }
