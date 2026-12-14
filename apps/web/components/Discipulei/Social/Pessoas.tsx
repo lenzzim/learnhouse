@@ -3,9 +3,9 @@
 /**
  * Página Pessoas (decisão N39): só para membros logados da org.
  *
- * - "Seu perfil": interruptor "Aparecer na página Pessoas" (desligado por
- *   padrão) e uma bio curta. Nada de e-mail.
- * - Lista de quem ligou o perfil, com busca e o filtro "Que sigo".
+ * - "Seu perfil": situação do aceite (N55) com retirar/aceitar e uma bio curta.
+ *   Nada de e-mail.
+ * - Lista de quem aceitou aparecer, com busca e o filtro "Que sigo".
  * - Seguir só serve para filtrar o que você já lê; não dá acesso a nada.
  */
 
@@ -18,16 +18,22 @@ import { MagnifyingGlass, UsersThree } from '@phosphor-icons/react'
 import { useDadosNav } from '@components/Discipulei/Navegacao/useDadosNav'
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, FOCO, SERIF } from '@components/Discipulei/Navegacao/estilos'
 import {
+  aceitarAceite,
+  chaveAceite,
   deixarDeSeguir,
   listarPessoas,
   nomeDaPessoa,
+  obterAceite,
   obterMeuPerfil,
+  retirarAceite,
   salvarMeuPerfil,
   seguir,
+  type AceiteSituacao,
   type MeuPerfil,
   type Pessoa,
 } from '@services/communities/social'
 import { AvatarPessoa, PAINEL, rotaPessoa } from './comum'
+import { ABRIR_AVISO_ACEITE } from './AvisoAceite'
 import { PessoasBloqueadas } from '@components/Discipulei/Moderacao/PessoasBloqueadas'
 
 const BIO_MAX = 280
@@ -93,7 +99,32 @@ function CartaoMeuPerfil({ orgId, token }: { orgId: number; token?: string }) {
     if (perfil.data) setBio(perfil.data.bio)
   }, [perfil.data])
 
-  const salvar = async (dados: { visible?: boolean; bio?: string }) => {
+  const aceite = useQuery<AceiteSituacao>({
+    queryKey: chaveAceite(orgId),
+    queryFn: () => obterAceite(orgId, token),
+    enabled: !!token,
+    staleTime: 5 * 60 * 1000,
+  })
+  const [confirmando, setConfirmando] = useState(false)
+
+  // Aceitar de novo não pergunta a idade outra vez: o servidor já a guarda.
+  const mudarAceite = async (acao: 'aceitar' | 'retirar') => {
+    setSalvando(true)
+    try {
+      const nova = acao === 'aceitar' ? await aceitarAceite(orgId, null, token) : await retirarAceite(orgId, token)
+      queryClient.setQueryData(chaveAceite(orgId), nova)
+      queryClient.invalidateQueries({ queryKey: ['social'] })
+      toast.success(t(acao === 'aceitar' ? 'social.aceite.aceito_toast' : 'social.aceite.retirado_toast'))
+    } catch {
+      toast.error(t('social.aceite.erro'))
+    } finally {
+      setSalvando(false)
+      setConfirmando(false)
+    }
+  }
+
+  // A bio é a única coisa que este PUT envia; a visibilidade vem só do aceite.
+  const salvar = async (dados: { bio: string }) => {
     setSalvando(true)
     try {
       const novo = await salvarMeuPerfil(orgId, dados, token)
@@ -110,38 +141,78 @@ function CartaoMeuPerfil({ orgId, token }: { orgId: number; token?: string }) {
   if (!perfil.data) {
     return <div className={`${PAINEL} h-32 animate-pulse`} aria-hidden="true" />
   }
-  const visivel = perfil.data.visible
+  const estado = aceite.data?.state
+  const rotuloEstado =
+    estado === 'accepted'
+      ? 'status_aceito'
+      : estado === 'revoked'
+        ? 'status_revogado'
+        : estado === 'underage'
+          ? 'status_menor'
+          : 'status_pendente'
   return (
     <section aria-labelledby="meu-perfil" className={`${PAINEL} p-5`}>
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h2 id="meu-perfil" className="text-lg text-[var(--text)]" style={SERIF}>
-            {t('social.perfil.titulo')}
-          </h2>
-          <p className="mt-1 text-sm leading-snug text-[var(--text-2)]">
-            {visivel ? t('social.perfil.visivel_descricao') : t('social.perfil.oculto_descricao')}
+      <h2 id="meu-perfil" className="text-lg text-[var(--text)]" style={SERIF}>
+        {t('social.perfil.titulo')}
+      </h2>
+      {aceite.data && (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+          <p role="status" className="min-w-0 flex-1 text-sm leading-snug text-[var(--text-2)]">
+            {t(`social.aceite.${rotuloEstado}`)}
           </p>
+          {estado === 'accepted' && !confirmando && (
+            <button
+              type="button"
+              disabled={salvando}
+              onClick={() => setConfirmando(true)}
+              className={`${BOTAO_SECUNDARIO} min-h-11 px-4 text-sm disabled:opacity-60`}
+            >
+              {t('social.aceite.retirar')}
+            </button>
+          )}
+          {estado === 'revoked' && (
+            <button
+              type="button"
+              disabled={salvando}
+              onClick={() => mudarAceite('aceitar')}
+              className={`${BOTAO_PRIMARIO} min-h-11 px-4 text-sm disabled:opacity-60`}
+            >
+              {t('social.aceite.aceitar')}
+            </button>
+          )}
+          {(estado === 'needs_age' || estado === 'pending') && (
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event(ABRIR_AVISO_ACEITE))}
+              className={`${BOTAO_SECUNDARIO} min-h-11 px-4 text-sm`}
+            >
+              {t('social.aceite.ver_aviso')}
+            </button>
+          )}
+          {estado === 'accepted' && confirmando && (
+            <>
+              <p role="alert" className="basis-full text-sm leading-snug text-[var(--text)]">
+                {t('social.aceite.confirmar_retirar')}
+              </p>
+              <button
+                type="button"
+                disabled={salvando}
+                onClick={() => mudarAceite('retirar')}
+                className={`${BOTAO_PRIMARIO} min-h-11 px-4 text-sm disabled:opacity-60`}
+              >
+                {t('social.aceite.retirar_sim')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmando(false)}
+                className={`${BOTAO_SECUNDARIO} min-h-11 px-4 text-sm`}
+              >
+                {t('social.aceite.cancelar')}
+              </button>
+            </>
+          )}
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={visivel}
-          aria-label={t('social.perfil.aparecer')}
-          disabled={salvando}
-          onClick={() => salvar({ visible: !visivel })}
-          className={`relative inline-flex h-11 w-16 shrink-0 items-center rounded-full border transition-colors ${FOCO} ${
-            visivel ? 'border-[var(--text)] bg-[var(--text)]' : 'border-[var(--line-strong)] bg-[var(--surface)]'
-          }`}
-        >
-          <span
-            aria-hidden="true"
-            className={`absolute h-7 w-7 rounded-full transition-all ${
-              visivel ? 'start-[calc(100%-2rem)] bg-[var(--page)]' : 'start-1 bg-[var(--text-3)]'
-            }`}
-          />
-        </button>
-      </div>
-      <p className="mt-1 text-xs font-medium text-[var(--text-3)]">{t('social.perfil.aparecer')}</p>
+      )}
 
       <label htmlFor="bio-perfil" className="mt-4 block text-sm font-medium text-[var(--text)]">
         {t('social.perfil.bio')}
@@ -161,7 +232,6 @@ function CartaoMeuPerfil({ orgId, token }: { orgId: number; token?: string }) {
           {bio.length}/{BIO_MAX}
         </span>
         <div className="flex flex-wrap items-center gap-3">
-          {/* Contagem visível só para o dono (N22). */}
           <span className="text-sm text-[var(--text-2)]">
             {t('social.perfil.seguidores', { count: perfil.data.follower_count })}
           </span>
@@ -296,6 +366,11 @@ export default function PaginaPessoas() {
                       {nomeDaPessoa(p)}
                       {p.is_self && <span className="ms-2 text-xs font-normal text-[var(--text-3)]">{t('social.pessoas.voce')}</span>}
                     </span>
+                    {p.follower_count !== null && (
+                      <span className="block text-xs text-[var(--text-3)]">
+                        {t('social.pessoas.seguidores_publico', { count: p.follower_count })}
+                      </span>
+                    )}
                     {p.bio && <span className="block truncate text-sm text-[var(--text-2)]" dir="auto">{p.bio}</span>}
                   </span>
                 </Link>

@@ -7,15 +7,18 @@
  * (revoked) não é incomodado.
  */
 
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { FolhaInferior } from '@components/Discipulei/Navegacao/FolhaInferior'
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, FOCO } from '@components/Discipulei/Navegacao/estilos'
 import { useDadosNav } from '@components/Discipulei/Navegacao/useDadosNav'
-import { aceitarAceite, obterAceite, type AceiteSituacao } from '@services/communities/social'
+import { aceitarAceite, chaveAceite, obterAceite, type AceiteSituacao } from '@services/communities/social'
 import { CONSENT_TEXT_IS_DRAFT, eMaiorDeIdade, mesesDeNascimento } from '@/lib/discipulei/consentimento'
+
+/** Evento que o cartão "Seu perfil" dispara para reabrir este aviso. */
+export const ABRIR_AVISO_ACEITE = 'discipulei:abrir-aviso-aceite'
 
 export function AvisoAceite() {
   const { t } = useTranslation()
@@ -26,13 +29,19 @@ export function AvisoAceite() {
   const [ocupado, setOcupado] = useState(false)
   const [menor, setMenor] = useState(false)
 
-  const chave = ['social', 'aceite', orgId ?? 0] as const
+  const chave = chaveAceite(orgId)
   const { data } = useQuery<AceiteSituacao>({
     queryKey: chave,
     queryFn: () => obterAceite(orgId as number, token),
     enabled: autenticado && !!orgId && !!token,
     staleTime: 5 * 60 * 1000,
   })
+
+  useEffect(() => {
+    const reabrir = () => setDispensado(false)
+    window.addEventListener(ABRIR_AVISO_ACEITE, reabrir)
+    return () => window.removeEventListener(ABRIR_AVISO_ACEITE, reabrir)
+  }, [])
 
   const meses = useMemo(() => mesesDeNascimento(new Date()), [])
 

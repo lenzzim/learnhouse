@@ -14,7 +14,6 @@ export const REACOES_FE: ReacaoFe[] = ['amem', 'orando', 'obrigado', 'tocou']
 export interface MeuPerfil {
   visible: boolean
   bio: string
-  /** Só o dono recebe (N22). */
   follower_count: number
   following_count: number
 }
@@ -28,7 +27,7 @@ export interface Pessoa {
   bio: string
   is_self: boolean
   is_following: boolean
-  /** Preenchido só quando a pessoa vê o próprio perfil. */
+  /** Contagem pública, sempre preenchida para membros logados (N55). */
   follower_count: number | null
 }
 
@@ -224,6 +223,9 @@ export interface AceiteSituacao {
   /** "AAAA-MM", ou null se ainda não informou. */
   birth_month: string | null
 }
+
+/** Chave única do estado de aceite (usada pelo aviso e pelo cartão Seu perfil). */
+export const chaveAceite = (orgId: number | undefined) => ['social', 'aceite', orgId ?? 0] as const
 
 export function obterAceite(orgId: number, token?: string) {
   return chamar<AceiteSituacao>(`${base()}/consent?org_id=${orgId}`, 'GET', null, token)
