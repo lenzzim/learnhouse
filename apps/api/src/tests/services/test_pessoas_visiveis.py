@@ -172,6 +172,19 @@ async def test_accept_again_after_revoke_keeps_first_accepted_at(db, org, regula
     assert len(rows) == 1 and rows[0].first_accepted_at == first
 
 
+async def test_reaccept_after_version_bump_keeps_first_accepted_at(db, org, regular_user):
+    await accept_consent(db, regular_user, org.id, ConsentAccept(birth_month=ADULT))
+    row = (await _consent_rows(db, regular_user.id))[0]
+    first = row.first_accepted_at
+    assert first
+    row.version = 0
+    db.add(row)
+    await db.commit()
+    await accept_consent(db, regular_user, org.id, ConsentAccept())
+    rows = await _consent_rows(db, regular_user.id)
+    assert len(rows) == 1 and rows[0].first_accepted_at == first
+
+
 async def test_minor_never_gets_first_accepted_at(db, org, regular_user):
     await accept_consent(db, regular_user, org.id, ConsentAccept(birth_month=MINOR))
     assert await _consent_rows(db, regular_user.id) == []

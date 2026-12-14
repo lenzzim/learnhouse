@@ -4,14 +4,22 @@ Os helpers de montagem do mundo ficam no nível do módulo para as próximas
 tarefas da etapa 2 estenderem este arquivo sem importar fixtures de outro módulo.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import pytest
+from sqlmodel import select
+from starlette.requests import Request
 
-from src.db.communities.social import ConsentAccept
+from src.db.communities.communities import Community
+from src.db.communities.discussion_comments import DiscussionComment
+from src.db.communities.discussions import Discussion
+from src.db.communities.social import CommunityProfileConsent, ConsentAccept, UserFollow
 from src.db.user_organizations import UserOrganization
+from src.db.usergroup_resources import UserGroupResource
+from src.db.usergroup_user import UserGroupUser
+from src.db.usergroups import UserGroup
 from src.db.users import PublicUser, User
-from src.services.communities import bloqueios, consentimento, social
+from src.services.communities import bloqueios, consentimento, descoberta, social
 from src.services.communities.social import _filtro_busca
 
 
@@ -151,3 +159,167 @@ def test_filtro_busca_limita_termos():
     assert len(_filtro_busca("a b c d e f")) == 4
     assert _filtro_busca("x" * 100) == ["x" * 60]
     assert _filtro_busca("50%_\\") == ["50\\%\\_\\\\"]
+
+
+# ---------------------------------------------------------------------------
+# Fontes de sugestão (Task 3)
+# ---------------------------------------------------------------------------
+
+HOJE = date(2026, 12, 14)
+
+
+def _req() -> Request:
+    return Request({"type": "http", "method": "GET", "path": "/", "headers": [], "query_string": b""})
+
+
+def _dia(dias_atras: int) -> str:
+    """ISO como as datas das discussões/comentários, relativo a HOJE."""
+    return f"{(HOJE - timedelta(days=dias_atras)).isoformat()}T12:00:00+00:00"
+
+
+async def criar_comunidade(db, org, *, id, uuid):
+    c = Community(
+        id=id, org_id=org.id, name=f"Espaco {uuid}", description="", public=True,
+        thumbnail_image="", community_uuid=uuid, course_id=None,
+        moderation_words=[], creation_date="2026-11-01", update_date="2026-11-01",
+    )
+    db.add(c)
+    await db.commit()
+    await db.refresh(c)
+    return c
+
+
+async def fechar_comunidade(db, org, comunidade, membros, *, id):
+    """Grupo que fecha a comunidade (UserGroupResource) com ``membros``."""
+    g = UserGroup(id=id, org_id=org.id, name=f"grupo{id}", description="",
+                  usergroup_uuid=f"usergroup_{id}", creation_date=_now(), update_date=_now())
+    db.add(g)
+    await db.commit()
+    db.add(UserGroupResource(usergroup_id=g.id, resource_uuid=comunidade.community_uuid,
+                             org_id=org.id, creation_date=_now(), update_date=_now()))
+    for u in membros:
+        db.add(UserGroupUser(usergroup_id=g.id, user_id=u.id, org_id=org.id,
+                             creation_date=_now(), update_date=_now()))
+    await db.commit()
+
+
+async def postar(db, comunidade, autor, *, uuid, dias_atras=1, visibility="public", moderation_state=None):
+    d = Discussion(
+        title=f"Post {uuid}", content="Corpo", label="general",
+        community_id=comunidade.id, org_id=comunidade.org_id, author_id=autor.id,
+        discussion_uuid=uuid, upvote_count=0, edit_count=0, is_pinned=False,
+        is_locked=False, visibility=visibility, moderation_state=moderation_state,
+        creation_date=_dia(dias_atras), update_date=_dia(dias_atras),
+    )
+    db.add(d)
+    await db.commit()
+    await db.refresh(d)
+    return d
+
+
+async def comentar(db, discussao, autor, *, uuid, dias_atras=1, moderation_state=None):
+    c = DiscussionComment(
+        content="Comentario", discussion_id=discussao.id, author_id=autor.id,
+        comment_uuid=uuid, upvote_count=0, moderation_state=moderation_state,
+        creation_date=_dia(dias_atras), update_date=_dia(dias_atras),
+    )
+    db.add(c)
+    await db.commit()
+    return c
+
+
+async def definir_datas_aceite(db, user, org, *, primeiro, ultimo):
+    """Fixa first_accepted_at / accepted_at (strings, formato de social._now)."""
+    row = (await db.execute(select(CommunityProfileConsent).where(
+        CommunityProfileConsent.user_id == user.id, CommunityProfileConsent.org_id == org.id,
+    ))).scalars().one()
+    row.first_accepted_at = f"{primeiro.isoformat()} 10:00:00.000000"
+    row.accepted_at = f"{ultimo.isoformat()} 10:00:00.000000"
+    db.add(row)
+    await db.commit()
+
+
+async def _espacos(db, m):
+    return await descoberta.candidatos_mesmos_espacos(
+        _req(), db, m["viewer"], m["org"], m["viewer"].id, hoje=HOJE)
+
+
+@pytest.fixture
+async def mundo_sugestoes(db, org, mundo_busca):
+    """Leitor + msilva/msouza/joao; espaços A, B (abertos) e R (restrito, todos dentro)."""
+    m = dict(mundo_busca)
+    m["a"] = await criar_comunidade(db, org, id=1, uuid="community_a")
+    m["b"] = await criar_comunidade(db, org, id=2, uuid="community_b")
+    m["r"] = await criar_comunidade(db, org, id=3, uuid="community_r")
+    await fechar_comunidade(db, org, m["r"], [m["viewer"], m["maria_silva"], m["joao"]], id=1)
+    return m
+
+
+async def test_seguidos_por_quem_sigo_traz_so_quem_meus_seguidos_seguem(db, mundo_sugestoes):
+    m = mundo_sugestoes
+    org, viewer = m["org"], m["viewer"]
+    await seguir(db, org, viewer, m["maria_silva"])        # eu sigo msilva
+    await seguir(db, org, m["maria_silva"], m["joao"])     # msilva segue joao
+    # Seguir direto na tabela: a fonte é crua (os filtros comuns vêm depois).
+    db.add(UserFollow(follower_id=m["maria_souza"].id, followed_id=m["menor"].id, org_id=org.id,
+                      creation_date=_now()))
+    await db.commit()
+    res = await descoberta.candidatos_seguidos_por_quem_sigo(db, org.id, viewer.id)
+    assert res == {m["joao"].id}
+    assert await descoberta._seguidos_de(db, org.id, set()) == set()
+    assert await descoberta._seguidos_de(db, org.id, {m["maria_souza"].id}) == {m["menor"].id}
+
+
+async def test_novos_membros_so_dentro_de_30_dias_e_reaceite_nao_renova(db, mundo_sugestoes):
+    m = mundo_sugestoes
+    org = m["org"]
+    # 40 dias atrás, com re-aceite ontem: não é novo.
+    await definir_datas_aceite(db, m["maria_silva"], org,
+                               primeiro=HOJE - timedelta(days=40), ultimo=HOJE - timedelta(days=1))
+    # 10 dias atrás: novo.
+    await definir_datas_aceite(db, m["joao"], org,
+                               primeiro=HOJE - timedelta(days=10), ultimo=HOJE - timedelta(days=10))
+    res = await descoberta.candidatos_novos_membros(db, org.id, hoje=HOJE)
+    assert m["joao"].id in res
+    assert m["maria_silva"].id not in res
+
+
+async def test_mesmos_espacos_exige_participacao_do_leitor_e_do_candidato_em_espaco_aberto_legivel(db, mundo_sugestoes):
+    m = mundo_sugestoes
+    v = m["viewer"]
+    pa = await postar(db, m["a"], v, uuid="d_a_viewer")
+    await postar(db, m["a"], m["maria_silva"], uuid="d_a_msilva")           # candidato por post
+    await comentar(db, pa, m["maria_souza"], uuid="c_a_msouza")             # candidato por comentário
+    await postar(db, m["b"], m["joao"], uuid="d_b_joao")                    # leitor não participou em B
+    res = await _espacos(db, m)
+    assert {m["maria_silva"].id, m["maria_souza"].id} <= res
+    assert m["joao"].id not in res
+    # leitor participando só por comentário também vale
+    pb = await postar(db, m["b"], m["joao"], uuid="d_b_joao2")
+    await comentar(db, pb, v, uuid="c_b_viewer")
+    assert m["joao"].id in await _espacos(db, m)
+
+
+async def test_mesmos_espacos_ignora_espaco_restrito_mesmo_com_os_dois_participando(db, mundo_sugestoes):
+    m = mundo_sugestoes
+    await postar(db, m["r"], m["viewer"], uuid="d_r_viewer")
+    await postar(db, m["r"], m["maria_silva"], uuid="d_r_msilva")
+    await postar(db, m["r"], m["joao"], uuid="d_r_joao")
+    res = await _espacos(db, m)
+    assert res - {m["viewer"].id} == set()
+
+
+async def test_mesmos_espacos_ignora_post_oculto_pela_moderacao_e_fora_da_janela_de_90_dias(db, mundo_sugestoes):
+    m = mundo_sugestoes
+    v = m["viewer"]
+    pa = await postar(db, m["a"], v, uuid="d_a_viewer")
+    await postar(db, m["a"], m["maria_silva"], uuid="d_oculto", moderation_state="hidden")
+    await postar(db, m["a"], m["joao"], uuid="d_antigo", dias_atras=120)
+    await postar(db, m["a"], m["maria_souza"], uuid="d_privado", visibility="private")
+    await comentar(db, pa, m["menor"], uuid="c_oculto", moderation_state="hidden")
+    res = await _espacos(db, m)
+    assert res - {v.id} == set()
+    # participação antiga do leitor não conta como participação na janela
+    await postar(db, m["b"], m["maria_silva"], uuid="d_b_msilva")
+    await postar(db, m["b"], v, uuid="d_b_viewer_antigo", dias_atras=100)
+    assert m["maria_silva"].id not in await _espacos(db, m)
