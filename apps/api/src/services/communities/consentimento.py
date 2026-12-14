@@ -144,6 +144,8 @@ async def accept_consent(db: AsyncSession, current_user, org_id: int, data: Cons
         consent = CommunityProfileConsent(user_id=user_id, org_id=org_id, version=CONSENT_VERSION)
     consent.version = CONSENT_VERSION
     consent.accepted_at = _now()
+    if not consent.first_accepted_at:
+        consent.first_accepted_at = consent.accepted_at
     consent.revoked_at = None
     db.add(consent)
     if profile is None:

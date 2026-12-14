@@ -73,6 +73,7 @@ class CommunityProfileConsent(SQLModel, table=True):
     version: int = Field(sa_column=Column(Integer, nullable=False))
     accepted_at: str = Field(default="", sa_column=Column(String(40), nullable=False, default="", server_default=""))
     revoked_at: Optional[str] = Field(default=None, sa_column=Column(String(40), nullable=True))
+    first_accepted_at: Optional[str] = Field(default=None, sa_column=Column(String(40), nullable=True))
 
 
 class UserFollow(SQLModel, table=True):

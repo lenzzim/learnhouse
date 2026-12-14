@@ -156,6 +156,27 @@ async def test_accept_again_after_revoke_clears_revoked_at(db, org, regular_user
     assert await consented_user_ids(db, org.id) == {regular_user.id}
 
 
+async def test_first_accept_sets_first_accepted_at_equal_to_accepted_at(db, org, regular_user):
+    await accept_consent(db, regular_user, org.id, ConsentAccept(birth_month=ADULT))
+    row = (await _consent_rows(db, regular_user.id))[0]
+    assert row.first_accepted_at and row.first_accepted_at == row.accepted_at
+
+
+async def test_accept_again_after_revoke_keeps_first_accepted_at(db, org, regular_user):
+    await accept_consent(db, regular_user, org.id, ConsentAccept(birth_month=ADULT))
+    first = (await _consent_rows(db, regular_user.id))[0].first_accepted_at
+    assert first
+    await revoke_consent(db, regular_user, org.id)
+    await accept_consent(db, regular_user, org.id, ConsentAccept())
+    rows = await _consent_rows(db, regular_user.id)
+    assert len(rows) == 1 and rows[0].first_accepted_at == first
+
+
+async def test_minor_never_gets_first_accepted_at(db, org, regular_user):
+    await accept_consent(db, regular_user, org.id, ConsentAccept(birth_month=MINOR))
+    assert await _consent_rows(db, regular_user.id) == []
+
+
 async def test_consent_in_org_a_not_valid_in_org_b(db, org, other_org, regular_user, user_role):
     db.add(UserOrganization(user_id=regular_user.id, org_id=other_org.id, role_id=user_role.id,
                             creation_date=str(datetime.now()), update_date=str(datetime.now())))
