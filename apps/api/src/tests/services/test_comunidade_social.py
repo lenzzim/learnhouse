@@ -1,6 +1,6 @@
 """Privacidade do "social contido" (decisão N39, 23/11/2026).
 
-Cobre: perfil desligado por padrão, grupos restritos de gênero (N31), filtro
+Cobre: perfil sem aceite fora da lista, grupos restritos de gênero (N31), filtro
 por autor sem vazar comunidade restrita nem desafio, menções que só notificam
 quem pode ler o espaço, seguir sem ganhar acesso, contagens só para o dono
 (N22), "Amém/Orando" e resposta útil.
@@ -20,7 +20,7 @@ from starlette.requests import Request
 from src.db.communities.communities import Community
 from src.db.communities.discussion_comments import DiscussionComment
 from src.db.communities.discussions import Discussion
-from src.db.communities.social import CommunityNotification, ProfileUpdate
+from src.db.communities.social import CommunityNotification, ConsentAccept, ProfileUpdate
 from src.db.courses.courses import Course
 from src.db.trail_runs import TrailRun
 from src.db.trails import Trail
@@ -29,7 +29,7 @@ from src.db.usergroup_resources import UserGroupResource
 from src.db.usergroup_user import UserGroupUser
 from src.db.usergroups import UserGroup
 from src.db.users import AnonymousUser, PublicUser, User
-from src.services.communities import social
+from src.services.communities import consentimento, social
 from src.services.communities.comments import create_comment, delete_comment
 from src.services.communities.discussions import (
     create_discussion,
@@ -173,7 +173,9 @@ async def mundo(db, org, other_org, admin_user, regular_user, user_role):
 
 
 async def _ligar(db, user, org, bio=""):
-    await social.update_my_profile(db, user, org.id, ProfileUpdate(visible=True, bio=bio))
+    await consentimento.accept_consent(db, user, org.id, ConsentAccept(birth_month="1990-01"))
+    if bio:
+        await social.update_my_profile(db, user, org.id, ProfileUpdate(bio=bio))
 
 
 def _uuids(people):
@@ -185,7 +187,7 @@ def _uuids(people):
 # ---------------------------------------------------------------------------
 
 
-async def test_perfil_desligado_por_padrao_nao_aparece(db, mundo):
+async def test_perfil_sem_aceite_nao_aparece(db, mundo):
     m, org = mundo, mundo["org"]
     perfil = await social.get_my_profile(db, m["inscrito"], org.id)
     assert perfil.visible is False
@@ -198,8 +200,8 @@ async def test_perfil_desligado_por_padrao_nao_aparece(db, mundo):
     await _ligar(db, m["inscrito"], org, "Servo")
     assert _uuids(await social.list_people(db, m["membro"], org.id)) == ["user_inscrito"]
 
-    # Desligar some de novo.
-    await social.update_my_profile(db, m["inscrito"], org.id, ProfileUpdate(visible=False))
+    # Revogar o aceite some de novo.
+    await consentimento.revoke_consent(db, m["inscrito"], org.id)
     assert await social.list_people(db, m["membro"], org.id) == []
 
 
@@ -354,8 +356,8 @@ async def test_seguir_nao_da_acesso(db, mundo):
     with pytest.raises(HTTPException):
         await get_discussion(_req(), "discussion_desafio_inscrito", m["membro"], db)
 
-    # Perfil desligado: some do feed (e não dá para seguir de novo).
-    await social.update_my_profile(db, m["inscrito"], org.id, ProfileUpdate(visible=False))
+    # Aceite revogado: some do feed (e não dá para seguir de novo).
+    await consentimento.revoke_consent(db, m["inscrito"], org.id)
     assert await social.get_following_feed(_req(), db, m["membro"], org.id) == []
 
 

@@ -194,3 +194,132 @@ async def test_consented_user_ids_requires_membership_and_filters_ids(db, org, r
     await db.delete(row)
     await db.commit()
     assert await consented_user_ids(db, org.id) == {admin_user.id}
+
+
+async def test_revoke_without_consent_row_creates_nothing_and_reports_state(db, org, regular_user):
+    r = await revoke_consent(db, regular_user, org.id)
+    assert r.state == "needs_age"
+    assert await _consent_rows(db, regular_user.id) == []
+    assert await _profile(db, regular_user.id, org.id) is None
+    user = (await db.execute(select(User).where(User.id == regular_user.id))).scalars().first()
+    user.birth_month = ADULT
+    db.add(user)
+    await db.commit()
+    r = await revoke_consent(db, regular_user, org.id)
+    assert r.state == "pending"
+    assert await _consent_rows(db, regular_user.id) == []
+
+
+async def test_revoke_then_version_bump_reads_pending(db, org, regular_user, monkeypatch):
+    await accept_consent(db, regular_user, org.id, ConsentAccept(birth_month=ADULT))
+    assert (await revoke_consent(db, regular_user, org.id)).state == "revoked"
+    monkeypatch.setattr(consentimento, "CONSENT_VERSION", 2)
+    assert (await get_consent_status(db, regular_user, org.id)).state == "pending"
+
+
+# ---------------------------------------------------------------------------
+# O portão de visibilidade é o aceite (Task 3)
+# ---------------------------------------------------------------------------
+
+from src.db.communities.social import ProfileUpdate, UserFollow  # noqa: E402
+from src.services.communities import social  # noqa: E402
+from src.tests.services.test_comunidade_social import (  # noqa: E402,F401
+    C_GERAL,
+    _req,
+    mundo,
+    sem_efeitos_externos,
+)
+
+
+async def _forcar_aceite(db, user, org, birth_month):
+    """Linha de aceite + coluna visible gravadas à força, sem passar por accept_consent."""
+    row = (await db.execute(select(User).where(User.id == user.id))).scalars().first()
+    row.birth_month = birth_month
+    db.add(row)
+    db.add(CommunityProfileConsent(user_id=user.id, org_id=org.id, version=CONSENT_VERSION,
+                                   accepted_at=str(datetime.now())))
+    p = await _profile(db, user.id, org.id)
+    if p is None:
+        p = CommunityProfile(user_id=user.id, org_id=org.id, visible=True, bio="", creation_date=str(datetime.now()))
+    p.visible = True
+    db.add(p)
+    await db.commit()
+
+
+async def test_unconsented_people_not_listed_or_found_by_link(db, mundo):
+    m, org = mundo, mundo["org"]
+    # Perfil com bio mas sem aceite: nem lista nem link.
+    await social.update_my_profile(db, m["inscrito"], org.id, ProfileUpdate(bio="Servo"))
+    assert await social.list_people(db, m["membro"], org.id) == []
+    with pytest.raises(HTTPException) as exc:
+        await social.get_person(db, m["membro"], org.id, "user_inscrito")
+    assert exc.value.status_code == 404
+    # O dono ainda se vê.
+    assert (await social.get_person(db, m["inscrito"], org.id, "user_inscrito")).bio == "Servo"
+
+
+async def test_minor_never_listed_searched_followed_feed_or_mentionable(db, mundo, sem_efeitos_externos):
+    m, org = mundo, mundo["org"]
+    await _forcar_aceite(db, m["inscrito"], org, MINOR)
+    db.add(UserFollow(follower_id=m["membro"].id, followed_id=m["inscrito"].id, org_id=org.id,
+                      creation_date=str(datetime.now())))
+    await db.commit()
+    assert await social.list_people(db, m["membro"], org.id) == []
+    assert await social.list_people(db, m["membro"], org.id, q="inscrito") == []
+    assert await social.list_people(db, m["membro"], org.id, only_following=True) == []
+    assert await social.get_following_feed(_req(), db, m["membro"], org.id) == []
+    assert await social.mention_candidates(_req(), db, m["membro"], C_GERAL, "") == []
+    with pytest.raises(HTTPException) as exc:
+        await social.get_person(db, m["membro"], org.id, "user_inscrito")
+    assert exc.value.status_code == 404
+    # Sem idade, também.
+    await _forcar_aceite(db, m["maria"], org, None)
+    assert await social.list_people(db, m["membro"], org.id) == []
+    assert await social.mention_candidates(_req(), db, m["membro"], C_GERAL, "") == []
+
+
+async def test_revoked_person_leaves_list_feed_and_mention_candidates_but_follow_stays(db, mundo, sem_efeitos_externos):
+    m, org = mundo, mundo["org"]
+    await accept_consent(db, m["inscrito"], org.id, ConsentAccept(birth_month=ADULT))
+    await social.follow_person(db, m["membro"], org.id, "user_inscrito")
+    assert [p.username for p in await social.list_people(db, m["membro"], org.id)] == ["inscrito"]
+    assert len(await social.get_following_feed(_req(), db, m["membro"], org.id)) == 1
+    assert [c.username for c in await social.mention_candidates(_req(), db, m["membro"], C_GERAL, "")] == ["inscrito"]
+
+    await revoke_consent(db, m["inscrito"], org.id)
+    assert await social.list_people(db, m["membro"], org.id) == []
+    assert await social.get_following_feed(_req(), db, m["membro"], org.id) == []
+    assert await social.mention_candidates(_req(), db, m["membro"], C_GERAL, "") == []
+    follows = (await db.execute(select(UserFollow).where(
+        UserFollow.follower_id == m["membro"].id, UserFollow.followed_id == m["inscrito"].id))).scalars().all()
+    assert len(follows) == 1
+
+    await accept_consent(db, m["inscrito"], org.id, ConsentAccept())
+    assert len(await social.get_following_feed(_req(), db, m["membro"], org.id)) == 1
+
+
+async def test_old_client_put_visible_true_does_not_expose(db, mundo):
+    m, org = mundo, mundo["org"]
+    mine = await social.update_my_profile(db, m["inscrito"], org.id, ProfileUpdate(visible=True, bio="Oi"))
+    assert mine.visible is False and mine.bio == "Oi"
+    assert (await _profile(db, m["inscrito"].id, org.id)).visible is False
+    assert await _consent_rows(db, m["inscrito"].id) == []
+    assert await social.list_people(db, m["membro"], org.id) == []
+    with pytest.raises(HTTPException) as exc:
+        await social.get_person(db, m["membro"], org.id, "user_inscrito")
+    assert exc.value.status_code == 404
+
+
+async def test_my_profile_visible_reflects_consent(db, mundo):
+    m, org = mundo, mundo["org"]
+    assert (await social.get_my_profile(db, m["inscrito"], org.id)).visible is False
+    await accept_consent(db, m["inscrito"], org.id, ConsentAccept(birth_month=ADULT))
+    assert (await social.get_my_profile(db, m["inscrito"], org.id)).visible is True
+    await revoke_consent(db, m["inscrito"], org.id)
+    assert (await social.get_my_profile(db, m["inscrito"], org.id)).visible is False
+    # Coluna divergente do aceite: vale o aceite.
+    p = await _profile(db, m["inscrito"].id, org.id)
+    p.visible = True
+    db.add(p)
+    await db.commit()
+    assert (await social.get_my_profile(db, m["inscrito"], org.id)).visible is False

@@ -73,6 +73,7 @@ from src.security.rbac import (
 )
 from src.services.communities.moderation import get_community_settings
 from src.services.communities.bloqueios import blocked_ids, ensure_can_interact, has_blocked, relation_ids
+from src.services.communities.consentimento import consented_user_ids
 from src.services.communities.visibility import (
     ensure_discussion_open_for_interaction,
     ensure_discussion_visible,
@@ -195,22 +196,24 @@ async def _visibility_for(db: AsyncSession, org_id: int, viewer_id: int, person_
 
 
 async def _visible_profiles(db: AsyncSession, org_id: int, user_ids: Optional[Iterable[int]] = None) -> Dict[int, CommunityProfile]:
-    """Perfis ligados de quem ainda é membro da org."""
+    """Perfis de quem tem aceite vigente (adulto, versão atual, não revogado) e é membro da org.
+
+    O portão é o aceite relido na hora (``consented_user_ids``), nunca a coluna
+    ``visible``: estado e coluna podem divergir após uma edição direta da idade.
+    """
+    consented = await consented_user_ids(db, org_id, user_ids)
+    if not consented:
+        return {}
     stmt = (
         select(CommunityProfile)
         .join(UserOrganization, (UserOrganization.user_id == CommunityProfile.user_id)
               & (UserOrganization.org_id == CommunityProfile.org_id))
         .where(
             CommunityProfile.org_id == org_id,
-            CommunityProfile.visible == True,  # noqa: E712
+            CommunityProfile.user_id.in_(consented),  # type: ignore[attr-defined]
             CommunityProfile.moderation_state.is_(None),  # type: ignore[union-attr]
         )
     )
-    if user_ids is not None:
-        ids = list(set(user_ids))
-        if not ids:
-            return {}
-        stmt = stmt.where(CommunityProfile.user_id.in_(ids))  # type: ignore[attr-defined]
     rows = (await db.execute(stmt)).scalars().all()
     return {p.user_id: p for p in rows}
 
@@ -293,8 +296,9 @@ async def get_my_profile(db: AsyncSession, current_user: CurrentUser, org_id: in
             UserFollow.follower_id == viewer_id, UserFollow.org_id == org_id
         )
     )).scalar_one()
+    consented = await consented_user_ids(db, org_id, [viewer_id])
     return MyProfileRead(
-        visible=bool(profile and profile.visible),
+        visible=viewer_id in consented,
         bio=(profile.bio if profile else "") or "",
         follower_count=int(followers or 0),
         following_count=int(following or 0),
@@ -313,8 +317,8 @@ async def update_my_profile(db: AsyncSession, current_user: CurrentUser, org_id:
         if len(bio) > PROFILE_BIO_MAX:
             raise HTTPException(status_code=422, detail=f"Bio must have at most {PROFILE_BIO_MAX} characters")
         profile.bio = bio
-    if data.visible is not None:
-        profile.visible = bool(data.visible)
+    # ``data.visible`` é aceito só por compatibilidade com clientes antigos e
+    # ignorado: quem expõe a pessoa é o aceite (consentimento.accept_consent).
     profile.update_date = _now()
     db.add(profile)
     await db.commit()
@@ -339,13 +343,16 @@ async def list_people(
     page = max(1, page)
     limit = max(1, min(limit, PEOPLE_PAGE_MAX))
 
+    consented = await consented_user_ids(db, org_id)
+    if not consented:
+        return []
     stmt = (
         select(User, CommunityProfile)
         .join(CommunityProfile, CommunityProfile.user_id == User.id)
         .join(UserOrganization, (UserOrganization.user_id == User.id) & (UserOrganization.org_id == org_id))
         .where(
             CommunityProfile.org_id == org_id,
-            CommunityProfile.visible == True,  # noqa: E712
+            User.id.in_(consented),  # type: ignore[union-attr]
             or_(
                 CommunityProfile.moderation_state.is_(None),  # type: ignore[union-attr]
                 User.id == viewer_id,
@@ -506,7 +513,7 @@ async def follow_person(db: AsyncSession, current_user: CurrentUser, org_id: int
     user, profile = await _person_or_404(db, org_id, viewer_id, user_uuid)
     if user.id == viewer_id:
         raise HTTPException(status_code=422, detail="You cannot follow yourself")
-    if not profile or not profile.visible:
+    if not profile:
         raise HTTPException(status_code=404, detail="Person not found")
     exists = (await db.execute(
         select(UserFollow).where(
