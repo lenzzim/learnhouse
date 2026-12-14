@@ -14,7 +14,7 @@ Tabelas novas, todas por organização:
 Contagens (seguidores, reações) só vão para o dono (N22).
 """
 
-from typing import Dict, List, Optional
+from typing import Dict, List, Literal, Optional
 
 from sqlalchemy import Boolean, Column, ForeignKey, Index, Integer, String, UniqueConstraint
 from sqlmodel import Field, SQLModel
@@ -55,6 +55,24 @@ class CommunityProfile(SQLModel, table=True):
     moderation_state: Optional[str] = Field(default=None, sa_column=Column(String(20), nullable=True))
     creation_date: str = ""
     update_date: str = ""
+
+
+class CommunityProfileConsent(SQLModel, table=True):
+    """Aceite versionado de "Pessoas visíveis" (N55), por pessoa e organização."""
+
+    __tablename__ = "community_profile_consent"
+    __table_args__ = (
+        UniqueConstraint("user_id", "org_id", name="uq_community_profile_consent_user_org"),
+    )
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    user_id: int = Field(sa_column=Column(Integer, ForeignKey("user.id", ondelete="CASCADE"), nullable=False))
+    org_id: int = Field(
+        sa_column=Column(Integer, ForeignKey("organization.id", ondelete="CASCADE"), nullable=False)
+    )
+    version: int = Field(sa_column=Column(Integer, nullable=False))
+    accepted_at: str = Field(default="", sa_column=Column(String(40), nullable=False, default="", server_default=""))
+    revoked_at: Optional[str] = Field(default=None, sa_column=Column(String(40), nullable=True))
 
 
 class UserFollow(SQLModel, table=True):
@@ -130,6 +148,16 @@ class DiscussionCommentReaction(SQLModel, table=True):
 class ProfileUpdate(SQLModel):
     visible: Optional[bool] = None
     bio: Optional[str] = None
+
+
+class ConsentAccept(SQLModel):
+    birth_month: Optional[str] = None
+
+
+class ConsentRead(SQLModel):
+    state: Literal["needs_age", "underage", "pending", "accepted", "revoked"]
+    version: int
+    birth_month: Optional[str] = None
 
 
 class MyProfileRead(SQLModel):
