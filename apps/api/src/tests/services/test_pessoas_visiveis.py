@@ -1,15 +1,48 @@
 """Regras puras do aceite de "Pessoas visíveis" (N55, etapa 1)."""
 
-from datetime import date
+from datetime import date, datetime
 
 import pytest
+from fastapi import HTTPException
+from sqlmodel import select
+
+from src.db.communities.social import CommunityProfile, CommunityProfileConsent, ConsentAccept
+from src.db.user_organizations import UserOrganization
+from src.db.users import User
+from src.services.communities import consentimento
 
 from src.services.communities.consentimento import (
     ADULT_AGE,
     CONSENT_VERSION,
+    accept_consent,
+    consented_user_ids,
+    get_consent_status,
     is_adult,
     parse_birth_month,
+    revoke_consent,
 )
+
+
+def _months_ago(years: int, extra_months: int = 0) -> str:
+    t = date.today()
+    idx = t.year * 12 + (t.month - 1) - years * 12 - extra_months
+    return f"{idx // 12:04d}-{idx % 12 + 1:02d}"
+
+
+ADULT = _months_ago(30)
+MINOR = _months_ago(10)
+
+
+async def _consent_rows(db, user_id):
+    return (await db.execute(
+        select(CommunityProfileConsent).where(CommunityProfileConsent.user_id == user_id)
+    )).scalars().all()
+
+
+async def _profile(db, user_id, org_id):
+    return (await db.execute(
+        select(CommunityProfile).where(CommunityProfile.user_id == user_id, CommunityProfile.org_id == org_id)
+    )).scalars().first()
 
 
 def test_constants():
@@ -33,7 +66,131 @@ def test_parse_birth_month_ok():
     assert parse_birth_month("2008-05") == (2008, 5)
 
 
-@pytest.mark.parametrize("value", ["2026-13", "2999-01", "19-05", "2026/05", "2026-00", "1899-12"])
+@pytest.mark.parametrize(
+    "value", ["2026-13", "2999-01", "19-05", "2026/05", "2026-00", "1899-12", "2008-12\n", "٢٠٠٨-١٢", None, 2008]
+)
 def test_parse_birth_month_rejects_invalid(value):
     with pytest.raises(ValueError):
         parse_birth_month(value)
+
+
+def test_parse_birth_month_boundaries_with_today():
+    today = date(2026, 12, 1)
+    assert parse_birth_month("2026-12", today) == (2026, 12)
+    with pytest.raises(ValueError):
+        parse_birth_month("2027-01", today)
+
+
+def test_is_adult_boundary_exactly_on_first_of_month_and_future():
+    assert is_adult("2008-12", date(2026, 12, 1)) is False
+    assert is_adult("2008-12", date(2027, 1, 1)) is True
+    assert is_adult("2999-01", date(2026, 12, 14)) is False
+    assert is_adult("2027-01", date(2026, 12, 14)) is False
+
+
+# ---------------------------------------------------------------------------
+# Serviço do aceite
+# ---------------------------------------------------------------------------
+
+
+async def test_accept_adult_creates_consent_and_profile_row(db, org, regular_user):
+    r = await accept_consent(db, regular_user, org.id, ConsentAccept(birth_month=ADULT))
+    assert r.state == "accepted" and r.version == CONSENT_VERSION and r.birth_month == ADULT
+    p = await _profile(db, regular_user.id, org.id)
+    assert p is not None and p.visible is True and p.bio == ""
+    assert len(await _consent_rows(db, regular_user.id)) == 1
+
+
+async def test_accept_minor_stores_age_but_not_consent(db, org, regular_user):
+    r = await accept_consent(db, regular_user, org.id, ConsentAccept(birth_month=MINOR))
+    assert r.state == "underage"
+    assert await _consent_rows(db, regular_user.id) == []
+    user = (await db.execute(select(User).where(User.id == regular_user.id))).scalars().first()
+    assert user.birth_month == MINOR
+
+
+async def test_accept_without_age_returns_needs_age(db, org, regular_user):
+    r = await accept_consent(db, regular_user, org.id, ConsentAccept())
+    assert r.state == "needs_age" and r.birth_month is None
+    assert await _consent_rows(db, regular_user.id) == []
+    assert (await get_consent_status(db, regular_user, org.id)).state == "needs_age"
+
+
+async def test_accept_uses_stored_birth_month(db, org, regular_user):
+    await accept_consent(db, regular_user, org.id, ConsentAccept(birth_month=MINOR))
+    user = (await db.execute(select(User).where(User.id == regular_user.id))).scalars().first()
+    user.birth_month = ADULT
+    db.add(user)
+    await db.commit()
+    assert (await accept_consent(db, regular_user, org.id, ConsentAccept())).state == "accepted"
+
+
+@pytest.mark.parametrize("bad", ["2026-13", "abc", "2999-01", "2008-12\n"])
+async def test_accept_invalid_month_is_422(db, org, regular_user, bad):
+    with pytest.raises(HTTPException) as exc:
+        await accept_consent(db, regular_user, org.id, ConsentAccept(birth_month=bad))
+    assert exc.value.status_code == 422
+    assert await _consent_rows(db, regular_user.id) == []
+    user = (await db.execute(select(User).where(User.id == regular_user.id))).scalars().first()
+    assert user.birth_month is None
+
+
+async def test_revoke_sets_revoked_at_and_hides(db, org, regular_user):
+    await accept_consent(db, regular_user, org.id, ConsentAccept(birth_month=ADULT))
+    r = await revoke_consent(db, regular_user, org.id)
+    assert r.state == "revoked"
+    row = (await _consent_rows(db, regular_user.id))[0]
+    assert row.revoked_at
+    assert (await _profile(db, regular_user.id, org.id)).visible is False
+    assert await consented_user_ids(db, org.id) == set()
+
+
+async def test_accept_again_after_revoke_clears_revoked_at(db, org, regular_user):
+    await accept_consent(db, regular_user, org.id, ConsentAccept(birth_month=ADULT))
+    await revoke_consent(db, regular_user, org.id)
+    r = await accept_consent(db, regular_user, org.id, ConsentAccept())
+    assert r.state == "accepted"
+    rows = await _consent_rows(db, regular_user.id)
+    assert len(rows) == 1 and rows[0].revoked_at is None
+    assert (await _profile(db, regular_user.id, org.id)).visible is True
+    assert await consented_user_ids(db, org.id) == {regular_user.id}
+
+
+async def test_consent_in_org_a_not_valid_in_org_b(db, org, other_org, regular_user, user_role):
+    db.add(UserOrganization(user_id=regular_user.id, org_id=other_org.id, role_id=user_role.id,
+                            creation_date=str(datetime.now()), update_date=str(datetime.now())))
+    await db.commit()
+    await accept_consent(db, regular_user, org.id, ConsentAccept(birth_month=ADULT))
+    assert (await get_consent_status(db, regular_user, other_org.id)).state == "pending"
+    assert await consented_user_ids(db, other_org.id) == set()
+    assert await consented_user_ids(db, org.id) == {regular_user.id}
+
+
+async def test_version_bump_makes_state_pending(db, org, regular_user, monkeypatch):
+    await accept_consent(db, regular_user, org.id, ConsentAccept(birth_month=ADULT))
+    monkeypatch.setattr(consentimento, "CONSENT_VERSION", 2)
+    r = await get_consent_status(db, regular_user, org.id)
+    assert r.state == "pending" and r.version == 2
+    assert await consented_user_ids(db, org.id) == set()
+
+
+async def test_correcting_age_changes_state_immediately(db, org, regular_user):
+    assert (await accept_consent(db, regular_user, org.id, ConsentAccept(birth_month=MINOR))).state == "underage"
+    assert (await accept_consent(db, regular_user, org.id, ConsentAccept(birth_month=ADULT))).state == "accepted"
+    assert await consented_user_ids(db, org.id) == {regular_user.id}
+    r = await accept_consent(db, regular_user, org.id, ConsentAccept(birth_month=MINOR))
+    assert r.state == "underage"
+    assert await consented_user_ids(db, org.id) == set()
+    assert (await get_consent_status(db, regular_user, org.id)).state == "underage"
+    assert (await _profile(db, regular_user.id, org.id)).visible is False
+
+
+async def test_consented_user_ids_requires_membership_and_filters_ids(db, org, regular_user, admin_user):
+    await accept_consent(db, regular_user, org.id, ConsentAccept(birth_month=ADULT))
+    await accept_consent(db, admin_user, org.id, ConsentAccept(birth_month=ADULT))
+    assert await consented_user_ids(db, org.id, [regular_user.id]) == {regular_user.id}
+    row = (await db.execute(select(UserOrganization).where(
+        UserOrganization.user_id == regular_user.id, UserOrganization.org_id == org.id))).scalars().first()
+    await db.delete(row)
+    await db.commit()
+    assert await consented_user_ids(db, org.id) == {admin_user.id}

@@ -1,29 +1,49 @@
-"""Regras puras do aceite de "Pessoas visíveis" (N55, etapa 1).
+"""Aceite de "Pessoas visíveis" (N55, etapa 1).
 
-Sem acesso a banco. A maioridade vem só de ``AAAA-MM`` e é conservadora:
-adulto apenas a partir do mês seguinte ao do 18º aniversário.
+A parte pura (``parse_birth_month``, ``is_adult``) não acessa banco. A
+maioridade vem só de ``AAAA-MM`` e é conservadora: adulto apenas a partir do
+mês seguinte ao do 18º aniversário. Menor (ou sem idade) nunca ganha linha de
+aceite nem aparece. ``social.py`` importa este módulo, então os helpers dele
+(``_require_member``, ``_now``) são importados de forma tardia, nas funções.
 """
+
+from __future__ import annotations
 
 import re
 from datetime import date
-from typing import Optional, Tuple
+from typing import Iterable, Optional, Set, Tuple
+
+from fastapi import HTTPException
+from sqlmodel import select
+from sqlmodel.ext.asyncio.session import AsyncSession
+
+from src.db.communities.social import (
+    CommunityProfile,
+    CommunityProfileConsent,
+    ConsentAccept,
+    ConsentRead,
+)
+from src.db.user_organizations import UserOrganization
+from src.db.users import User
 
 CONSENT_VERSION: int = 1
 ADULT_AGE: int = 18
 
-_BIRTH_MONTH_RE = re.compile(r"^(\d{4})-(\d{2})$")
+_BIRTH_MONTH_RE = re.compile(r"([0-9]{4})-([0-9]{2})")
 _MIN_YEAR = 1900
 
 
-def parse_birth_month(value: str) -> Tuple[int, int]:
+def parse_birth_month(value: str, today: Optional[date] = None) -> Tuple[int, int]:
     """Valida ``AAAA-MM`` e devolve ``(ano, mês)``; ``ValueError`` se inválido."""
-    match = _BIRTH_MONTH_RE.match(value or "")
+    if not isinstance(value, str):
+        raise ValueError("birth_month deve ser AAAA-MM")
+    match = _BIRTH_MONTH_RE.fullmatch(value)
     if not match:
         raise ValueError("birth_month deve ser AAAA-MM")
     year, month = int(match.group(1)), int(match.group(2))
     if not 1 <= month <= 12:
         raise ValueError("mês inválido")
-    today = date.today()
+    today = today or date.today()
     if year < _MIN_YEAR or year > today.year:
         raise ValueError("ano inválido")
     if (year, month) > (today.year, today.month):
@@ -36,7 +56,147 @@ def is_adult(birth_month: Optional[str], today: date) -> bool:
     if not birth_month:
         return False
     try:
-        year, month = parse_birth_month(birth_month)
+        year, month = parse_birth_month(birth_month, today)
     except ValueError:
         return False
     return (today.year * 12 + today.month) - (year * 12 + month) >= ADULT_AGE * 12 + 1
+
+
+# ---------------------------------------------------------------------------
+# Serviço
+# ---------------------------------------------------------------------------
+
+
+async def _get_user(db: AsyncSession, user_id: int) -> User:
+    user = (await db.execute(select(User).where(User.id == user_id))).scalars().first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return user
+
+
+async def _get_consent(db: AsyncSession, user_id: int, org_id: int) -> Optional[CommunityProfileConsent]:
+    return (await db.execute(
+        select(CommunityProfileConsent).where(
+            CommunityProfileConsent.user_id == user_id, CommunityProfileConsent.org_id == org_id
+        )
+    )).scalars().first()
+
+
+async def _get_profile(db: AsyncSession, user_id: int, org_id: int) -> Optional[CommunityProfile]:
+    return (await db.execute(
+        select(CommunityProfile).where(CommunityProfile.user_id == user_id, CommunityProfile.org_id == org_id)
+    )).scalars().first()
+
+
+def _read(user: User, consent: Optional[CommunityProfileConsent]) -> ConsentRead:
+    birth_month = user.birth_month
+    if not birth_month:
+        state = "needs_age"
+    elif not is_adult(birth_month, date.today()):
+        state = "underage"
+    elif consent is None or consent.version != CONSENT_VERSION:
+        state = "pending"
+    elif consent.revoked_at:
+        state = "revoked"
+    else:
+        state = "accepted"
+    return ConsentRead(state=state, version=CONSENT_VERSION, birth_month=birth_month)
+
+
+async def get_consent_status(db: AsyncSession, current_user, org_id: int) -> ConsentRead:
+    from src.services.communities.social import _require_member
+
+    user_id = await _require_member(db, current_user, org_id)
+    user = await _get_user(db, user_id)
+    return _read(user, await _get_consent(db, user_id, org_id))
+
+
+async def accept_consent(db: AsyncSession, current_user, org_id: int, data: ConsentAccept) -> ConsentRead:
+    from src.services.communities.social import _now, _require_member
+
+    user_id = await _require_member(db, current_user, org_id)
+    user = await _get_user(db, user_id)
+
+    if data.birth_month is not None:
+        try:
+            parse_birth_month(data.birth_month)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        user.birth_month = data.birth_month
+        db.add(user)
+
+    consent = await _get_consent(db, user_id, org_id)
+    profile = await _get_profile(db, user_id, org_id)
+
+    if not user.birth_month:
+        await db.commit()
+        return _read(user, consent)
+
+    if not is_adult(user.birth_month, date.today()):
+        # Menor: guarda só a idade; nunca aceite, e some das Pessoas.
+        if profile is not None:
+            profile.visible = False
+            db.add(profile)
+        await db.commit()
+        return _read(user, consent)
+
+    if consent is None:
+        consent = CommunityProfileConsent(user_id=user_id, org_id=org_id, version=CONSENT_VERSION)
+    consent.version = CONSENT_VERSION
+    consent.accepted_at = _now()
+    consent.revoked_at = None
+    db.add(consent)
+    if profile is None:
+        profile = CommunityProfile(user_id=user_id, org_id=org_id, visible=True, bio="", creation_date=_now())
+    else:
+        profile.visible = True
+    db.add(profile)
+    await db.commit()
+    return _read(user, consent)
+
+
+async def revoke_consent(db: AsyncSession, current_user, org_id: int) -> ConsentRead:
+    from src.services.communities.social import _now, _require_member
+
+    user_id = await _require_member(db, current_user, org_id)
+    user = await _get_user(db, user_id)
+    consent = await _get_consent(db, user_id, org_id)
+    if consent is not None:
+        consent.revoked_at = _now()
+        db.add(consent)
+    profile = await _get_profile(db, user_id, org_id)
+    if profile is not None:
+        profile.visible = False
+        db.add(profile)
+    await db.commit()
+    return _read(user, consent)
+
+
+async def consented_user_ids(
+    db: AsyncSession,
+    org_id: int,
+    user_ids: Optional[Iterable[int]] = None,
+    today: Optional[date] = None,
+) -> Set[int]:
+    """Quem tem aceite vigente: versão atual, não revogado, adulto e ainda membro."""
+    today = today or date.today()
+    stmt = (
+        select(User.id, User.birth_month)
+        .join(CommunityProfileConsent, CommunityProfileConsent.user_id == User.id)
+        .join(
+            UserOrganization,
+            (UserOrganization.user_id == User.id) & (UserOrganization.org_id == CommunityProfileConsent.org_id),
+        )
+        .where(
+            CommunityProfileConsent.org_id == org_id,
+            CommunityProfileConsent.version == CONSENT_VERSION,
+            CommunityProfileConsent.revoked_at.is_(None),  # type: ignore[union-attr]
+        )
+    )
+    if user_ids is not None:
+        ids = list(user_ids)
+        if not ids:
+            return set()
+        stmt = stmt.where(User.id.in_(ids))  # type: ignore[attr-defined]
+    rows = (await db.execute(stmt)).all()
+    return {uid for uid, birth_month in rows if is_adult(birth_month, today)}
