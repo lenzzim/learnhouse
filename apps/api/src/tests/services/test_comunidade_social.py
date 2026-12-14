@@ -371,7 +371,7 @@ async def test_so_segue_perfil_visivel_e_contagem_so_para_o_dono(db, mundo):
     await social.follow_person(db, m["membro"], org.id, "user_inscrito")
     visto_por_outro = await social.get_person(db, m["membro"], org.id, "user_inscrito")
     assert visto_por_outro.is_following is True
-    assert visto_por_outro.follower_count is None
+    assert visto_por_outro.follower_count == 1
     proprio = await social.get_person(db, m["inscrito"], org.id, "user_inscrito")
     assert proprio.follower_count == 1
     assert (await social.get_my_profile(db, m["inscrito"], org.id)).follower_count == 1

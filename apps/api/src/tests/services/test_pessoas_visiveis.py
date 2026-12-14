@@ -391,3 +391,77 @@ async def test_thread_participants_with_hidden_profile_are_not_candidates(db, mu
     db.add(d)
     await db.commit()
     assert "carla" not in await _candidatos(db, m, d)
+
+
+# ---------------------------------------------------------------------------
+# Seguidores públicos (N55 etapa 1): só o número, nunca a lista
+# ---------------------------------------------------------------------------
+
+from src.db.communities.moderacao import UserBlock  # noqa: E402
+from src.tests.services.test_comunidade_social import _ligar  # noqa: E402
+
+
+def _seguir(db, follower, followed, org):
+    db.add(UserFollow(follower_id=follower.id, followed_id=followed.id, org_id=org.id,
+                      creation_date=str(datetime.now())))
+
+
+async def test_follower_count_public_to_logged_members(db, mundo):
+    m, org = mundo, mundo["org"]
+    await _ligar(db, m["inscrito"], org)
+    _seguir(db, m["maria"], m["inscrito"], org)
+    _seguir(db, m["ana"], m["inscrito"], org)
+    await db.commit()
+    # Quem vê outra pessoa também recebe o número.
+    assert (await social.get_person(db, m["membro"], org.id, "user_inscrito")).follower_count == 2
+    assert (await social.get_person(db, m["inscrito"], org.id, "user_inscrito")).follower_count == 2
+    listed = await social.list_people(db, m["membro"], org.id)
+    assert [(p.username, p.follower_count) for p in listed] == [("inscrito", 2)]
+    # Sem seguidores: 0, não None.
+    await _ligar(db, m["maria"], org)
+    pessoa = await social.get_person(db, m["ana"], org.id, "user_maria")
+    assert pessoa.follower_count == 0
+
+
+async def test_follower_count_excludes_blocked_relation_with_viewer(db, mundo):
+    m, org = mundo, mundo["org"]
+    await _ligar(db, m["inscrito"], org)
+    for f in (m["maria"], m["ana"], m["joao"]):
+        _seguir(db, f, m["inscrito"], org)
+    # membro bloqueou maria; ana bloqueou membro (os dois sentidos valem).
+    db.add(UserBlock(blocker_id=m["membro"].id, blocked_id=m["maria"].id, org_id=org.id,
+                     creation_date=str(datetime.now())))
+    db.add(UserBlock(blocker_id=m["ana"].id, blocked_id=m["membro"].id, org_id=org.id,
+                     creation_date=str(datetime.now())))
+    await db.commit()
+    assert (await social.get_person(db, m["membro"], org.id, "user_inscrito")).follower_count == 1
+    # Quem não tem bloqueio com o leitor vê os três.
+    assert (await social.get_person(db, m["inscrito"], org.id, "user_inscrito")).follower_count == 3
+    counts = await social._follower_counts(db, org.id, m["membro"].id, [m["inscrito"].id, m["maria"].id])
+    assert counts.get(m["inscrito"].id, 0) == 1 and counts.get(m["maria"].id, 0) == 0
+
+
+async def test_follower_count_excludes_moderation_hidden_followers(db, mundo):
+    m, org = mundo, mundo["org"]
+    await _ligar(db, m["inscrito"], org)
+    await _ligar(db, m["maria"], org)
+    _seguir(db, m["maria"], m["inscrito"], org)
+    _seguir(db, m["ana"], m["inscrito"], org)  # sem perfil algum: conta
+    await db.commit()
+    assert (await social.get_person(db, m["membro"], org.id, "user_inscrito")).follower_count == 2
+    p = await _profile(db, m["maria"].id, org.id)
+    p.moderation_state = "hidden"
+    db.add(p)
+    await db.commit()
+    assert (await social.get_person(db, m["membro"], org.id, "user_inscrito")).follower_count == 1
+
+
+async def test_reaction_counts_still_author_only(db, mundo):
+    m = mundo
+    await social.toggle_discussion_faith_reaction(_req(), db, m["membro"], "discussion_geral_inscrito", "amem")
+    await social.toggle_discussion_faith_reaction(_req(), db, m["maria"], "discussion_geral_inscrito", "orando")
+    visto = await social.get_faith_reactions(_req(), db, m["membro"], "discussion_geral_inscrito")
+    assert visto.discussion["amem"].count is None
+    assert visto.discussion["orando"].count is None
+    autor = await social.get_faith_reactions(_req(), db, m["inscrito"], "discussion_geral_inscrito")
+    assert autor.discussion["amem"].count == 1 and autor.discussion["orando"].count == 1

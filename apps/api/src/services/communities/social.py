@@ -244,7 +244,46 @@ async def _person_or_404(
     return user, profile
 
 
-def _person_read(user: User, profile: Optional[CommunityProfile], *, viewer_id: int, following: Set[int]) -> PersonRead:
+async def _follower_counts(
+    db: AsyncSession, org_id: int, viewer_id: int, user_ids: Iterable[int]
+) -> Dict[int, int]:
+    """Seguidores por pessoa numa única consulta agrupada (só o número, nunca a lista).
+
+    Não conta quem tem bloqueio com ``viewer_id`` (nos dois sentidos) nem quem
+    está fora do ar pela moderação. Quem não tem seguidores contáveis não
+    aparece no mapa (lê-se como 0).
+    """
+    ids = list(set(user_ids))
+    if not ids:
+        return {}
+    stmt = (
+        select(UserFollow.followed_id, func.count())
+        .select_from(UserFollow)
+        .outerjoin(
+            CommunityProfile,
+            (CommunityProfile.user_id == UserFollow.follower_id) & (CommunityProfile.org_id == org_id),
+        )
+        .where(
+            UserFollow.org_id == org_id,
+            UserFollow.followed_id.in_(ids),  # type: ignore[union-attr]
+            CommunityProfile.moderation_state.is_(None),  # type: ignore[union-attr]
+        )
+        .group_by(UserFollow.followed_id)
+    )
+    hidden = await relation_ids(db, viewer_id, org_id)
+    if hidden:
+        stmt = stmt.where(UserFollow.follower_id.not_in(hidden))  # type: ignore[union-attr]
+    return {uid: int(n) for uid, n in (await db.execute(stmt)).all()}
+
+
+def _person_read(
+    user: User,
+    profile: Optional[CommunityProfile],
+    *,
+    viewer_id: int,
+    following: Set[int],
+    follower_counts: Dict[int, int],
+) -> PersonRead:
     return PersonRead(
         user_uuid=user.user_uuid,
         username=user.username,
@@ -254,6 +293,7 @@ def _person_read(user: User, profile: Optional[CommunityProfile], *, viewer_id: 
         bio=(profile.bio if profile else "") or "",
         is_self=user.id == viewer_id,
         is_following=user.id in following,
+        follower_count=follower_counts.get(user.id, 0),
     )
 
 
@@ -380,18 +420,20 @@ async def list_people(
     vis = await _visibility_for(db, org_id, viewer_id, [u.id for u, _ in rows])
     visible = [(u, p) for u, p in rows if vis.can_see(u.id)]
     start = (page - 1) * limit
-    return [_person_read(u, p, viewer_id=viewer_id, following=following) for u, p in visible[start:start + limit]]
+    page_rows = visible[start:start + limit]
+    counts = await _follower_counts(db, org_id, viewer_id, [u.id for u, _ in page_rows])
+    return [
+        _person_read(u, p, viewer_id=viewer_id, following=following, follower_counts=counts)
+        for u, p in page_rows
+    ]
 
 
 async def get_person(db: AsyncSession, current_user: CurrentUser, org_id: int, user_uuid: str) -> PersonRead:
     viewer_id = await _require_member(db, current_user, org_id)
     user, profile = await _person_or_404(db, org_id, viewer_id, user_uuid)
     following = await _following_ids(db, viewer_id, org_id)
-    person = _person_read(user, profile, viewer_id=viewer_id, following=following)
-    if user.id == viewer_id:
-        mine = await get_my_profile(db, current_user, org_id)
-        person.follower_count = mine.follower_count
-    return person
+    counts = await _follower_counts(db, org_id, viewer_id, [user.id])
+    return _person_read(user, profile, viewer_id=viewer_id, following=following, follower_counts=counts)
 
 
 async def _discussions_read(
@@ -523,7 +565,8 @@ async def follow_person(db: AsyncSession, current_user: CurrentUser, org_id: int
     if not exists:
         db.add(UserFollow(follower_id=viewer_id, followed_id=user.id, org_id=org_id, creation_date=_now()))
         await db.commit()
-    return _person_read(user, profile, viewer_id=viewer_id, following={user.id})
+    counts = await _follower_counts(db, org_id, viewer_id, [user.id])
+    return _person_read(user, profile, viewer_id=viewer_id, following={user.id}, follower_counts=counts)
 
 
 async def unfollow_person(db: AsyncSession, current_user: CurrentUser, org_id: int, user_uuid: str) -> dict:
