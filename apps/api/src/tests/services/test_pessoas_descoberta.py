@@ -7,18 +7,24 @@ tarefas da etapa 2 estenderem este arquivo sem importar fixtures de outro módul
 from datetime import date, datetime, timedelta
 
 import pytest
+from fastapi import FastAPI, HTTPException
+from httpx import ASGITransport, AsyncClient
 from sqlmodel import select
 from starlette.requests import Request
+
+from src.core.events.database import get_db_session
 
 from src.db.communities.communities import Community
 from src.db.communities.discussion_comments import DiscussionComment
 from src.db.communities.discussions import Discussion
-from src.db.communities.social import CommunityProfileConsent, ConsentAccept, UserFollow
+from src.db.communities.social import CommunityProfile, CommunityProfileConsent, ConsentAccept, UserFollow
 from src.db.user_organizations import UserOrganization
 from src.db.usergroup_resources import UserGroupResource
 from src.db.usergroup_user import UserGroupUser
 from src.db.usergroups import UserGroup
 from src.db.users import PublicUser, User
+from src.routers.communities.social import router as social_router
+from src.security.auth import get_current_user
 from src.services.communities import bloqueios, consentimento, descoberta, social
 from src.services.communities.social import _filtro_busca
 
@@ -245,9 +251,10 @@ async def _espacos(db, m):
 
 
 @pytest.fixture
-async def mundo_sugestoes(db, org, mundo_busca):
+async def mundo_sugestoes(db, org, user_role, mundo_busca):
     """Leitor + msilva/msouza/joao; espaços A, B (abertos) e R (restrito, todos dentro)."""
     m = dict(mundo_busca)
+    m["role_id"] = user_role.id
     m["a"] = await criar_comunidade(db, org, id=1, uuid="community_a")
     m["b"] = await criar_comunidade(db, org, id=2, uuid="community_b")
     m["r"] = await criar_comunidade(db, org, id=3, uuid="community_r")
@@ -323,3 +330,193 @@ async def test_mesmos_espacos_ignora_post_oculto_pela_moderacao_e_fora_da_janela
     await postar(db, m["b"], m["maria_silva"], uuid="d_b_msilva")
     await postar(db, m["b"], v, uuid="d_b_viewer_antigo", dias_atras=100)
     assert m["maria_silva"].id not in await _espacos(db, m)
+
+
+async def test_novos_membros_limite_de_30_dias_e_data_nula(db, mundo_sugestoes):
+    m = mundo_sugestoes
+    org = m["org"]
+    await definir_datas_aceite(db, m["maria_silva"], org,
+                               primeiro=HOJE - timedelta(days=30), ultimo=HOJE - timedelta(days=30))
+    await definir_datas_aceite(db, m["maria_souza"], org,
+                               primeiro=HOJE - timedelta(days=31), ultimo=HOJE - timedelta(days=31))
+    row = (await db.execute(select(CommunityProfileConsent).where(
+        CommunityProfileConsent.user_id == m["joao"].id,
+        CommunityProfileConsent.org_id == org.id))).scalars().one()
+    row.first_accepted_at = None
+    db.add(row)
+    await db.commit()
+    res = await descoberta.candidatos_novos_membros(db, org.id, hoje=HOJE)
+    assert m["maria_silva"].id in res
+    assert m["maria_souza"].id not in res
+    assert m["joao"].id not in res
+
+
+# ---------------------------------------------------------------------------
+# Sugestões combinadas (Task 4)
+# ---------------------------------------------------------------------------
+
+
+async def _fixar_aceites(db, org, pessoas, dias):
+    for p in pessoas:
+        await definir_datas_aceite(db, p, org, primeiro=HOJE - timedelta(days=dias),
+                                   ultimo=HOJE - timedelta(days=dias))
+
+
+async def _novos_so(db, m, novos, extras=()):
+    """Só ``novos`` ficam dentro da janela de 30 dias; os demais adultos aceitos, fora dela."""
+    todos = [m[k] for k in ("maria_silva", "maria_souza", "joao", "bloqueado")] + list(extras)
+    await _fixar_aceites(db, m["org"], [p for p in todos if p not in novos], 100)
+    await _fixar_aceites(db, m["org"], list(novos), 5)
+
+
+async def _sugerir(db, m, limit=None):
+    kw = {} if limit is None else {"limit": limit}
+    return await descoberta.suggest_people(_req(), db, m["viewer"], m["org"].id, hoje=HOJE, **kw)
+
+
+async def _todos_novos(db, m):
+    """Todos os adultos aceitos da mundo_busca viram 'novos' (5 dias)."""
+    await _fixar_aceites(db, m["org"], [m[k] for k in ("maria_silva", "maria_souza", "joao", "bloqueado", "revogado")], 5)
+
+
+async def test_sugestoes_excluem_self_seguidos_bloqueados_nos_dois_sentidos(db, mundo_sugestoes):
+    m = mundo_sugestoes
+    org, viewer = m["org"], m["viewer"]
+    await _fixar_aceites(db, org, [viewer, m["maria_silva"], m["maria_souza"], m["joao"], m["bloqueado"]], 5)
+    await seguir(db, org, viewer, m["maria_silva"])
+    await bloquear(db, org, viewer, m["bloqueado"])
+    await bloquear(db, org, m["joao"], viewer)
+    res = await _sugerir(db, m)
+    assert uuids(res) == ["user_msouza"]
+
+
+async def test_sugestoes_excluem_menor_sem_idade_sem_aceite_revogado_e_moderado(db, mundo_sugestoes):
+    m = mundo_sugestoes
+    org, viewer = m["org"], m["viewer"]
+    await _fixar_aceites(db, org, [m["maria_silva"], m["maria_souza"], m["joao"], m["bloqueado"], m["revogado"]], 5)
+    # Moderado: perfil fora do ar.
+    perfil = (await db.execute(select(CommunityProfile).where(
+        CommunityProfile.user_id == m["bloqueado"].id, CommunityProfile.org_id == org.id))).scalars().one()
+    perfil.moderation_state = "hidden"
+    db.add(perfil)
+    # Quem eu sigo (msilva) segue todos os invisíveis: nenhum pode vir por essa fonte.
+    await seguir(db, org, viewer, m["maria_silva"])
+    for k in ("menor", "sem_aceite", "revogado", "bloqueado"):
+        db.add(UserFollow(follower_id=m["maria_silva"].id, followed_id=m[k].id, org_id=org.id, creation_date=_now()))
+    await db.commit()
+    res = await _sugerir(db, m)
+    assert uuids(res) == ["user_joaop", "user_msouza"]
+
+
+async def test_sugestoes_respeitam_grupo_restrito_do_leitor(db, mundo_sugestoes):
+    m = mundo_sugestoes
+    org = m["org"]
+    await _todos_novos(db, m)
+    outra = await criar_comunidade(db, org, id=4, uuid="community_x")
+    await fechar_comunidade(db, org, outra, [m["maria_souza"]], id=2)   # o leitor não é deste grupo
+    res = uuids(await _sugerir(db, m))
+    assert "user_msouza" not in res
+    assert {"user_msilva", "user_joaop"} <= set(res)
+
+
+async def test_sugestoes_um_motivo_por_pessoa_na_prioridade_fixa(db, mundo_sugestoes):
+    m = mundo_sugestoes
+    org, viewer = m["org"], m["viewer"]
+    ana = await criar_adulto_visivel(db, org, m["role_id"], id=30, username="ana", first_name="Ana", last_name="Lima")
+    await _novos_so(db, m, [m["maria_silva"], m["maria_souza"], m["joao"], ana], extras=[ana])
+    await seguir(db, org, viewer, m["maria_silva"])
+    await seguir(db, org, m["maria_silva"], m["joao"])          # joao: seguido por quem sigo (+ novo + espaço)
+    pa = await postar(db, m["a"], viewer, uuid="d_a_viewer")
+    await postar(db, m["a"], m["joao"], uuid="d_a_joao")
+    await comentar(db, pa, m["maria_souza"], uuid="c_a_msouza")  # msouza: espaço (+ novo)
+    res = await _sugerir(db, m)
+    assert [(p.user_uuid, p.reason) for p in res] == [
+        ("user_joaop", "followed_by_following"),
+        ("user_msouza", "shared_space"),
+        ("user_ana", "new_member"),
+    ]
+
+
+async def test_sugestoes_nao_ordenam_por_seguidores(db, mundo_sugestoes):
+    m = mundo_sugestoes
+    org = m["org"]
+    await _novos_so(db, m, [m["maria_silva"], m["maria_souza"], m["joao"]])
+    await seguir(db, org, m["joao"], m["maria_souza"])
+    await seguir(db, org, m["maria_silva"], m["maria_souza"])
+    res = await _sugerir(db, m)
+    assert [p.user_uuid for p in res] == ["user_joaop", "user_msilva", "user_msouza"]
+    assert {p.user_uuid: p.follower_count for p in res}["user_msouza"] == 2
+
+
+async def test_sugestoes_limit_e_vazio_sem_candidatos(db, org, regular_user):
+    await aceitar(db, org, regular_user)
+    vazio = dict(org=org, viewer=regular_user)
+    assert await _sugerir(db, vazio) == []
+    assert await _sugerir(db, vazio, limit=5) == []
+
+
+async def test_sugestoes_cortam_no_limit(db, mundo_sugestoes):
+    m = mundo_sugestoes
+    await _novos_so(db, m, [m["maria_silva"], m["maria_souza"], m["joao"]])
+    res = await _sugerir(db, m, limit=2)
+    assert [p.user_uuid for p in res] == ["user_joaop", "user_msilva"]
+
+
+async def test_sugestoes_exigem_membro(db, org, mundo_sugestoes):
+    fora = User(id=90, username="fora", first_name="Fora", last_name="Org", email="fora@test.com",
+                password="x", user_uuid="user_fora", creation_date=_now(), update_date=_now())
+    db.add(fora)
+    await db.commit()
+    pub = PublicUser(id=90, username="fora", first_name="Fora", last_name="Org",
+                     email="fora@test.com", user_uuid="user_fora")
+    with pytest.raises(HTTPException) as exc:
+        await descoberta.suggest_people(_req(), db, pub, org.id)
+    assert exc.value.status_code == 403
+
+
+async def test_sugestoes_nao_usam_intermediario_revogado_bloqueado_ou_moderado(db, mundo_sugestoes):
+    m = mundo_sugestoes
+    org, viewer = m["org"], m["viewer"]
+    r = m["role_id"]
+    ana = await criar_adulto_visivel(db, org, r, id=30, username="ana", first_name="Ana", last_name="Lima")
+    carol = await criar_adulto_visivel(db, org, r, id=31, username="carol", first_name="Carol", last_name="Dias")
+    eve = await criar_adulto_visivel(db, org, r, id=32, username="eve", first_name="Eve", last_name="Nunes")
+    ok = await criar_adulto_visivel(db, org, r, id=33, username="okk", first_name="Ok", last_name="Meio")
+    # Ninguém é "novo": só a fonte "seguidos por quem sigo" poderia trazê-los.
+    todos = [m["maria_silva"], m["maria_souza"], m["joao"], m["bloqueado"], ana, carol, eve, ok]
+    await _fixar_aceites(db, org, todos, 100)
+    # Meios: msilva (revoga depois), msouza (moderado), bloqueado (bloqueio), ok (controle válido).
+    for meio in (m["maria_silva"], m["maria_souza"], m["bloqueado"], ok):
+        await seguir(db, org, viewer, meio)
+    await consentimento.revoke_consent(db, m["maria_silva"], org.id)
+    perfil = (await db.execute(select(CommunityProfile).where(
+        CommunityProfile.user_id == m["maria_souza"].id, CommunityProfile.org_id == org.id))).scalars().one()
+    perfil.moderation_state = "hidden"
+    db.add(perfil)
+    await db.commit()
+    await bloquear(db, org, viewer, m["bloqueado"])   # desfaz o seguir; refaz direto na tabela
+    db.add(UserFollow(follower_id=viewer.id, followed_id=m["bloqueado"].id, org_id=org.id, creation_date=_now()))
+    await db.commit()
+    for meio, alvo in ((m["maria_silva"], m["joao"]), (m["maria_souza"], ana), (m["bloqueado"], carol), (ok, eve)):
+        db.add(UserFollow(follower_id=meio.id, followed_id=alvo.id, org_id=org.id, creation_date=_now()))
+    await db.commit()
+    res = await _sugerir(db, m)
+    assert [(p.user_uuid, p.reason) for p in res] == [("user_eve", "followed_by_following")]
+
+
+async def test_rota_sugestoes_nao_colide_com_people_uuid(db, org, mundo_sugestoes):
+    m = mundo_sugestoes
+    await _fixar_aceites(db, org, [m["maria_silva"]], 0)
+    app = FastAPI()
+    app.include_router(social_router, prefix="/api/v1/social")
+    app.dependency_overrides[get_db_session] = lambda: db
+    app.dependency_overrides[get_current_user] = lambda: m["viewer"]
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        r = await c.get("/api/v1/social/people/suggestions", params={"org_id": org.id})
+        assert r.status_code == 200
+        corpo = r.json()
+        assert isinstance(corpo, list)
+        assert all(set(p) >= {"user_uuid", "reason"} and "email" not in p for p in corpo)
+        assert (await c.get("/api/v1/social/people/suggestions", params={"org_id": org.id, "limit": 31})).status_code == 422
+        assert (await c.get("/api/v1/social/people/suggestions", params={"org_id": org.id, "limit": 0})).status_code == 422
+    app.dependency_overrides.clear()

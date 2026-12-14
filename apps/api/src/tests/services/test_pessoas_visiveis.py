@@ -183,6 +183,7 @@ async def test_reaccept_after_version_bump_keeps_first_accepted_at(db, org, regu
     await accept_consent(db, regular_user, org.id, ConsentAccept())
     rows = await _consent_rows(db, regular_user.id)
     assert len(rows) == 1 and rows[0].first_accepted_at == first
+    assert rows[0].version == CONSENT_VERSION
 
 
 async def test_minor_never_gets_first_accepted_at(db, org, regular_user):

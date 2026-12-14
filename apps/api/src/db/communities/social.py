@@ -182,6 +182,12 @@ class PersonRead(SQLModel):
     follower_count: Optional[int] = None
 
 
+class SuggestionRead(PersonRead):
+    """Pessoa sugerida + o único motivo (sem nomear quem ou qual espaço)."""
+
+    reason: Literal["followed_by_following", "new_member", "shared_space"]
+
+
 class MentionCandidate(SQLModel):
     user_uuid: str
     username: str
