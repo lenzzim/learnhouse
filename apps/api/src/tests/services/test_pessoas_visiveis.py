@@ -226,6 +226,7 @@ from src.services.communities import social  # noqa: E402
 from src.tests.services.test_comunidade_social import (  # noqa: E402,F401
     C_GERAL,
     _req,
+    _user,
     mundo,
     sem_efeitos_externos,
 )
@@ -323,3 +324,70 @@ async def test_my_profile_visible_reflects_consent(db, mundo):
     db.add(p)
     await db.commit()
     assert (await social.get_my_profile(db, m["inscrito"], org.id)).visible is False
+
+
+# ---------------------------------------------------------------------------
+# Participantes da conversa também passam pelo portão (mention_candidates)
+# ---------------------------------------------------------------------------
+
+from src.db.communities.discussion_comments import DiscussionComment  # noqa: E402
+
+
+async def _comentar(db, discussion, author_id, uuid, moderation_state=None):
+    db.add(DiscussionComment(discussion_id=discussion.id, author_id=author_id, content="oi",
+                             comment_uuid=uuid, moderation_state=moderation_state,
+                             creation_date=str(datetime.now()), update_date=str(datetime.now())))
+    await db.commit()
+
+
+async def _candidatos(db, m, discussion):
+    cands = await social.mention_candidates(_req(), db, m["membro"], C_GERAL, "", discussion.discussion_uuid)
+    return sorted(c.username for c in cands)
+
+
+async def test_thread_participants_minor_is_not_a_mention_candidate(db, mundo, sem_efeitos_externos):
+    m, org = mundo, mundo["org"]
+    d = m["d_geral"]  # autor: inscrito
+    await _forcar_aceite(db, m["inscrito"], org, MINOR)
+    await _forcar_aceite(db, m["maria"], org, None)
+    await _comentar(db, d, m["maria"].id, "comment_maria")
+    assert await _candidatos(db, m, d) == []
+
+
+async def test_thread_participants_revoked_is_not_a_mention_candidate(db, mundo, sem_efeitos_externos):
+    m, org = mundo, mundo["org"]
+    d = m["d_geral"]
+    await accept_consent(db, m["inscrito"], org.id, ConsentAccept(birth_month=ADULT))
+    await accept_consent(db, m["admin"], org.id, ConsentAccept(birth_month=ADULT))
+    await _comentar(db, d, m["admin"].id, "comment_admin")
+    assert await _candidatos(db, m, d) == ["admin", "inscrito"]
+    await revoke_consent(db, m["admin"], org.id)
+    assert await _candidatos(db, m, d) == ["inscrito"]
+
+
+async def test_thread_participants_unconsented_adult_is_not_a_candidate(db, mundo, sem_efeitos_externos):
+    m, org = mundo, mundo["org"]
+    d = m["d_geral"]
+    await _comentar(db, d, m["ana"].id, "comment_ana")
+    assert await _candidatos(db, m, d) == []
+
+
+async def test_thread_participants_with_hidden_profile_are_not_candidates(db, mundo, user_role, sem_efeitos_externos):
+    m, org = mundo, mundo["org"]
+    m["carla"] = await _user(db, org, id=30, username="carla", role_id=user_role.id)
+    for u in ("inscrito", "admin", "carla"):
+        await accept_consent(db, m[u], org.id, ConsentAccept(birth_month=ADULT))
+    d = m["d_geral"]
+    await _comentar(db, d, m["admin"].id, "comment_admin", moderation_state="hidden")
+    await _comentar(db, d, m["carla"].id, "comment_carla")
+    p = await _profile(db, m["carla"].id, org.id)
+    p.moderation_state = "hidden"
+    db.add(p)
+    await db.commit()
+    assert "carla" not in await _candidatos(db, m, d)
+    assert await _candidatos(db, m, d) == ["admin", "inscrito"]
+    # Discussão oculta: ninguém entra por ser participante; quem é candidato é só por perfil.
+    d.moderation_state = "hidden"
+    db.add(d)
+    await db.commit()
+    assert "carla" not in await _candidatos(db, m, d)

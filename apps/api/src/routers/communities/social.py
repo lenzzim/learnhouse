@@ -38,7 +38,7 @@ async def api_get_my_profile(
     return await social.get_my_profile(db_session, current_user, org_id)
 
 
-@router.put("/profile", response_model=MyProfileRead, summary="Atualizar meu perfil (aparecer em Pessoas, bio)")
+@router.put("/profile", response_model=MyProfileRead, summary="Atualizar meu perfil (bio; aparecer em Pessoas depende do aceite)")
 async def api_update_my_profile(
     data: ProfileUpdate,
     org_id: int = Query(...),

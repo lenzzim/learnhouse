@@ -492,7 +492,7 @@ async def get_following_feed(
     following = await _following_ids(db, viewer_id, org_id)
     if not following:
         return []
-    # Quem desligou o perfil ou saiu da visão do leitor some do feed.
+    # Quem não tem aceite vigente ou saiu da visão do leitor some do feed.
     profiles = await _visible_profiles(db, org_id, following)
     vis = await _visibility_for(db, org_id, viewer_id, profiles.keys())
     authors = [uid for uid in profiles if vis.can_see(uid)]
@@ -679,7 +679,7 @@ async def mention_candidates(
     q: str = "",
     discussion_uuid: Optional[str] = None,
 ) -> List[MentionCandidate]:
-    """Quem dá para mencionar: perfis ligados + quem já está na conversa,
+    """Quem dá para mencionar: pessoas com aceite vigente + quem já está na conversa (também com aceite),
     sempre entre quem pode ler este espaço (e respeitando os grupos restritos)."""
     viewer_id = _viewer_id(current_user)
     if not viewer_id:
@@ -693,11 +693,17 @@ async def mention_candidates(
     candidate_ids: Set[int] = set((await _visible_profiles(db, org_id)).keys())
     if discussion_uuid:
         d = (await db.execute(select(Discussion).where(Discussion.discussion_uuid == discussion_uuid))).scalars().first()
-        if d and d.community_id == community.id and not is_private(d):
-            candidate_ids.add(d.author_id)
-            candidate_ids |= set((await db.execute(
-                select(DiscussionComment.author_id).where(DiscussionComment.discussion_id == d.id)
+        if d and d.community_id == community.id and not is_private(d) and d.moderation_state is None:
+            participants: Set[int] = {d.author_id}
+            participants |= set((await db.execute(
+                select(DiscussionComment.author_id).where(
+                    DiscussionComment.discussion_id == d.id,
+                    DiscussionComment.moderation_state.is_(None),  # type: ignore[union-attr]
+                )
             )).scalars().all())
+            # Quem está na conversa também passa pelo portão: aceite vigente
+            # (adulto, não revogado) e perfil não oculto pela moderação.
+            candidate_ids |= set((await _visible_profiles(db, org_id, participants)).keys())
     candidate_ids.discard(viewer_id)
     candidate_ids -= await relation_ids(db, viewer_id, org_id)
     if not candidate_ids:
