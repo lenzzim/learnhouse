@@ -125,6 +125,14 @@ export function listarPessoas(
   return chamar<Pessoa[]>(`${base()}/people?${p}`, 'GET', null, token)
 }
 
+export type Sugestao = Pessoa & { reason: string }
+
+export function listarSugestoes(orgId: number, opcoes: { limit?: number }, token?: string) {
+  const p = new URLSearchParams({ org_id: String(orgId) })
+  if (opcoes.limit) p.set('limit', String(opcoes.limit))
+  return chamar<Sugestao[]>(`${base()}/people/suggestions?${p}`, 'GET', null, token)
+}
+
 export function obterPessoa(orgId: number, userUuid: string, token?: string) {
   return chamar<Pessoa>(`${base()}/people/${encodeURIComponent(userUuid)}?org_id=${orgId}`, 'GET', null, token)
 }

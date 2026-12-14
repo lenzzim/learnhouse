@@ -7487,7 +7487,15 @@
       "so_membros": "La página Personas es solo para miembros de esta comunidad. Inicia sesión.",
       "nao_encontrada": "Esta persona no está en la página Personas.",
       "posts_de": "Publicaciones de {{nome}}",
-      "sem_posts": "No hay publicaciones públicas que puedas leer."
+      "sem_posts": "No hay publicaciones públicas que puedas leer.",
+      "sugeridas": {
+        "titulo": "Sugeridas para ti",
+        "regiao": "Sugeridas para ti",
+        "motivo_followed_by_following": "Alguien a quien también siguen personas que sigues",
+        "motivo_new_member": "Llegó hace poco por aquí",
+        "motivo_shared_space": "Participan en los mismos espacios",
+        "motivo_outro": "Podría ser alguien para conocer"
+      }
     },
     "reacoes": {
       "rotulo": "Reacciones",

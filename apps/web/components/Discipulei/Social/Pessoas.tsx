@@ -35,6 +35,7 @@ import {
   type Pessoa,
 } from '@services/communities/social'
 import { AvatarPessoa, PAINEL, rotaPessoa } from './comum'
+import Sugeridas from './Sugeridas'
 import { PessoasBloqueadas } from '@components/Discipulei/Moderacao/PessoasBloqueadas'
 
 const BIO_MAX = 280
@@ -362,6 +363,8 @@ export default function PaginaPessoas() {
           ))}
         </div>
       </div>
+
+      {!seguindo && !termo && !busca.trim() && orgId && token && <Sugeridas orgId={orgId} token={token} />}
 
       <section aria-live="polite" className="mt-4">
         {lista.isLoading && (
