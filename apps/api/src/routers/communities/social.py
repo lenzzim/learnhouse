@@ -13,6 +13,8 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from src.core.events.database import get_db_session
 from src.db.communities.social import (
     AcceptedAnswerUpdate,
+    ConsentAccept,
+    ConsentRead,
     FaithReactionsRead,
     MentionCandidate,
     MyProfileRead,
@@ -22,7 +24,7 @@ from src.db.communities.social import (
 )
 from src.db.users import PublicUser
 from src.security.auth import get_current_user
-from src.services.communities import social
+from src.services.communities import consentimento, social
 
 router = APIRouter()
 
@@ -36,7 +38,7 @@ async def api_get_my_profile(
     return await social.get_my_profile(db_session, current_user, org_id)
 
 
-@router.put("/profile", response_model=MyProfileRead, summary="Atualizar meu perfil (aparecer em Pessoas, bio)")
+@router.put("/profile", response_model=MyProfileRead, summary="Atualizar meu perfil (bio; aparecer em Pessoas depende do aceite)")
 async def api_update_my_profile(
     data: ProfileUpdate,
     org_id: int = Query(...),
@@ -44,6 +46,34 @@ async def api_update_my_profile(
     db_session: AsyncSession = Depends(get_db_session),
 ):
     return await social.update_my_profile(db_session, current_user, org_id, data)
+
+
+@router.get("/consent", response_model=ConsentRead, summary="Estado do meu aceite de Pessoas visíveis")
+async def api_get_consent(
+    org_id: int = Query(...),
+    current_user: PublicUser = Depends(get_current_user),
+    db_session: AsyncSession = Depends(get_db_session),
+):
+    return await consentimento.get_consent_status(db_session, current_user, org_id)
+
+
+@router.post("/consent", response_model=ConsentRead, summary="Aceitar aparecer em Pessoas (adultos)")
+async def api_accept_consent(
+    data: ConsentAccept,
+    org_id: int = Query(...),
+    current_user: PublicUser = Depends(get_current_user),
+    db_session: AsyncSession = Depends(get_db_session),
+):
+    return await consentimento.accept_consent(db_session, current_user, org_id, data)
+
+
+@router.delete("/consent", response_model=ConsentRead, summary="Revogar o aceite e sair de Pessoas")
+async def api_revoke_consent(
+    org_id: int = Query(...),
+    current_user: PublicUser = Depends(get_current_user),
+    db_session: AsyncSession = Depends(get_db_session),
+):
+    return await consentimento.revoke_consent(db_session, current_user, org_id)
 
 
 @router.get("/people", response_model=List[PersonRead], summary="Página Pessoas")

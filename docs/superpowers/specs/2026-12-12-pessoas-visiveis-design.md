@@ -116,3 +116,5 @@ Nomes de colunas e rotas, texto exato do aviso (revisado pelo dono e pelo juríd
 - **[DONO]** Enviar ou não o e-mail único aos cadastrados.
 - **[DONO]** Backup do banco antes de cada etapa com migração (etapas 1 e 3).
 - Decidido pelo dono em 12/12: seguidores públicos para logados (revisa a N22 só para seguidores).
+
+Etapa 1 implementada em 14/12/2026 na branch pessoas-etapa1 (commit 50292af5); aguardando texto final do aviso, backup e deploy.

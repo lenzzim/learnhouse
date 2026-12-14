@@ -2484,8 +2484,23 @@ async def anonymize_user(
     user.email_verified_at = None
     user.last_login_ip = None
     user.signup_method = "anonymized"
+    user.birth_month = None
     user.update_date = str(datetime.now())
     db_session.add(user)
+
+    # Pessoas visiveis (N55): o aceite e o mes de nascimento sao dado pessoal;
+    # a bio do perfil de comunidade tambem. Vale para todas as orgs.
+    from src.db.communities.social import CommunityProfile, CommunityProfileConsent
+
+    for consent in (await db_session.execute(
+        select(CommunityProfileConsent).where(CommunityProfileConsent.user_id == user_id)
+    )).scalars().all():
+        await db_session.delete(consent)
+    for profile in (await db_session.execute(
+        select(CommunityProfile).where(CommunityProfile.user_id == user_id)
+    )).scalars().all():
+        profile.bio = ""
+        db_session.add(profile)
     await db_session.commit()
 
     try:

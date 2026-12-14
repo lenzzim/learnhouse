@@ -4,7 +4,7 @@
  * Perfil de uma pessoa (decisão N39): nome, foto, bio curta e os posts
  * públicos que você pode ler (o servidor passa tudo pela regra de leitura:
  * comunidades restritas e desafios só para inscritos). Nunca mostra e-mail.
- * A contagem de seguidores aparece só para o próprio dono (N22).
+ * A contagem de seguidores aparece para qualquer membro logado (N55).
  */
 
 import React from 'react'
@@ -131,9 +131,9 @@ export default function PerfilPessoa({ id, orgslug }: { id: string; orgslug: str
               <h1 id="nome-pessoa" className="text-2xl leading-tight text-[var(--text)]" style={SERIF}>
                 {nomeDaPessoa(p)}
               </h1>
-              {p.is_self && p.follower_count !== null && (
+              {p.follower_count !== null && (
                 <p className="mt-0.5 text-sm text-[var(--text-2)]">
-                  {t('social.perfil.seguidores', { count: p.follower_count })}
+                  {t('social.pessoas.seguidores_publico', { count: p.follower_count })}
                 </p>
               )}
             </div>

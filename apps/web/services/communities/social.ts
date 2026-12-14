@@ -14,7 +14,6 @@ export const REACOES_FE: ReacaoFe[] = ['amem', 'orando', 'obrigado', 'tocou']
 export interface MeuPerfil {
   visible: boolean
   bio: string
-  /** Só o dono recebe (N22). */
   follower_count: number
   following_count: number
 }
@@ -28,7 +27,7 @@ export interface Pessoa {
   bio: string
   is_self: boolean
   is_following: boolean
-  /** Preenchido só quando a pessoa vê o próprio perfil. */
+  /** Contagem pública, sempre preenchida para membros logados (N55). */
   follower_count: number | null
 }
 
@@ -212,4 +211,40 @@ export function marcarRespostaUtil(discussionUuid: string, commentUuid: string |
     { comment_uuid: commentUuid },
     token
   )
+}
+
+// Aceite do perfil visível (N55) ------------------------------------------------
+
+export type EstadoAceite = 'needs_age' | 'underage' | 'pending' | 'accepted' | 'revoked'
+
+export interface AceiteSituacao {
+  state: EstadoAceite
+  version: number
+  /** "AAAA-MM", ou null se ainda não informou. */
+  birth_month: string | null
+}
+
+/** Chave única do estado de aceite (usada pelo aviso e pelo cartão Seu perfil). */
+export const chaveAceite = (orgId: number | undefined) => ['social', 'aceite', orgId ?? 0] as const
+
+/** Evento que o cartão "Seu perfil" dispara para reabrir o aviso de aceite. */
+export const ABRIR_AVISO_ACEITE = 'discipulei:abrir-aviso-aceite'
+
+/** Não repete a consulta do aceite em 4xx (ex.: 403 para quem não é membro). */
+export const naoRepetirEm4xx = (tentativas: number, erro: unknown) => {
+  const status = (erro as { status?: number } | null)?.status
+  if (typeof status === 'number' && status >= 400 && status < 500) return false
+  return tentativas < 3
+}
+
+export function obterAceite(orgId: number, token?: string) {
+  return chamar<AceiteSituacao>(`${base()}/consent?org_id=${orgId}`, 'GET', null, token)
+}
+
+export function aceitarAceite(orgId: number, birthMonth: string | null, token?: string) {
+  return chamar<AceiteSituacao>(`${base()}/consent?org_id=${orgId}`, 'POST', { birth_month: birthMonth }, token)
+}
+
+export function retirarAceite(orgId: number, token?: string) {
+  return chamar<AceiteSituacao>(`${base()}/consent?org_id=${orgId}`, 'DELETE', null, token)
 }

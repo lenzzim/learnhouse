@@ -2,7 +2,7 @@ from typing import Optional, TYPE_CHECKING
 from datetime import datetime
 from pydantic import BaseModel, EmailStr
 from sqlmodel import Field, SQLModel
-from sqlalchemy import JSON, Column, Index
+from sqlalchemy import JSON, Column, Index, String
 from sqlalchemy.dialects.postgresql import JSONB
 from src.db.roles import RoleRead
 
@@ -184,6 +184,7 @@ class User(UserBase, table=True):
     last_login_ip: Optional[str] = None
     signup_method: Optional[str] = None
     is_superadmin: bool = Field(default=False)
+    birth_month: Optional[str] = Field(default=None, sa_column=Column(String(7), nullable=True))
     password_changed_at: Optional[datetime] = Field(default=None)
     creation_date: str = ""
     update_date: str = ""

@@ -73,6 +73,7 @@ from src.security.rbac import (
 )
 from src.services.communities.moderation import get_community_settings
 from src.services.communities.bloqueios import blocked_ids, ensure_can_interact, has_blocked, relation_ids
+from src.services.communities.consentimento import consented_user_ids
 from src.services.communities.visibility import (
     ensure_discussion_open_for_interaction,
     ensure_discussion_visible,
@@ -195,22 +196,24 @@ async def _visibility_for(db: AsyncSession, org_id: int, viewer_id: int, person_
 
 
 async def _visible_profiles(db: AsyncSession, org_id: int, user_ids: Optional[Iterable[int]] = None) -> Dict[int, CommunityProfile]:
-    """Perfis ligados de quem ainda é membro da org."""
+    """Perfis de quem tem aceite vigente (adulto, versão atual, não revogado) e é membro da org.
+
+    O portão é o aceite relido na hora (``consented_user_ids``), nunca a coluna
+    ``visible``: estado e coluna podem divergir após uma edição direta da idade.
+    """
+    consented = await consented_user_ids(db, org_id, user_ids)
+    if not consented:
+        return {}
     stmt = (
         select(CommunityProfile)
         .join(UserOrganization, (UserOrganization.user_id == CommunityProfile.user_id)
               & (UserOrganization.org_id == CommunityProfile.org_id))
         .where(
             CommunityProfile.org_id == org_id,
-            CommunityProfile.visible == True,  # noqa: E712
+            CommunityProfile.user_id.in_(consented),  # type: ignore[attr-defined]
             CommunityProfile.moderation_state.is_(None),  # type: ignore[union-attr]
         )
     )
-    if user_ids is not None:
-        ids = list(set(user_ids))
-        if not ids:
-            return {}
-        stmt = stmt.where(CommunityProfile.user_id.in_(ids))  # type: ignore[attr-defined]
     rows = (await db.execute(stmt)).scalars().all()
     return {p.user_id: p for p in rows}
 
@@ -241,7 +244,46 @@ async def _person_or_404(
     return user, profile
 
 
-def _person_read(user: User, profile: Optional[CommunityProfile], *, viewer_id: int, following: Set[int]) -> PersonRead:
+async def _follower_counts(
+    db: AsyncSession, org_id: int, viewer_id: int, user_ids: Iterable[int]
+) -> Dict[int, int]:
+    """Seguidores por pessoa numa única consulta agrupada (só o número, nunca a lista).
+
+    Não conta quem tem bloqueio com ``viewer_id`` (nos dois sentidos) nem quem
+    está fora do ar pela moderação. Quem não tem seguidores contáveis não
+    aparece no mapa (lê-se como 0).
+    """
+    ids = list(set(user_ids))
+    if not ids:
+        return {}
+    stmt = (
+        select(UserFollow.followed_id, func.count())
+        .select_from(UserFollow)
+        .outerjoin(
+            CommunityProfile,
+            (CommunityProfile.user_id == UserFollow.follower_id) & (CommunityProfile.org_id == org_id),
+        )
+        .where(
+            UserFollow.org_id == org_id,
+            UserFollow.followed_id.in_(ids),  # type: ignore[union-attr]
+            CommunityProfile.moderation_state.is_(None),  # type: ignore[union-attr]
+        )
+        .group_by(UserFollow.followed_id)
+    )
+    hidden = await relation_ids(db, viewer_id, org_id)
+    if hidden:
+        stmt = stmt.where(UserFollow.follower_id.not_in(hidden))  # type: ignore[union-attr]
+    return {uid: int(n) for uid, n in (await db.execute(stmt)).all()}
+
+
+def _person_read(
+    user: User,
+    profile: Optional[CommunityProfile],
+    *,
+    viewer_id: int,
+    following: Set[int],
+    follower_counts: Dict[int, int],
+) -> PersonRead:
     return PersonRead(
         user_uuid=user.user_uuid,
         username=user.username,
@@ -251,6 +293,7 @@ def _person_read(user: User, profile: Optional[CommunityProfile], *, viewer_id: 
         bio=(profile.bio if profile else "") or "",
         is_self=user.id == viewer_id,
         is_following=user.id in following,
+        follower_count=follower_counts.get(user.id, 0),
     )
 
 
@@ -293,8 +336,9 @@ async def get_my_profile(db: AsyncSession, current_user: CurrentUser, org_id: in
             UserFollow.follower_id == viewer_id, UserFollow.org_id == org_id
         )
     )).scalar_one()
+    consented = await consented_user_ids(db, org_id, [viewer_id])
     return MyProfileRead(
-        visible=bool(profile and profile.visible),
+        visible=viewer_id in consented,
         bio=(profile.bio if profile else "") or "",
         follower_count=int(followers or 0),
         following_count=int(following or 0),
@@ -313,8 +357,8 @@ async def update_my_profile(db: AsyncSession, current_user: CurrentUser, org_id:
         if len(bio) > PROFILE_BIO_MAX:
             raise HTTPException(status_code=422, detail=f"Bio must have at most {PROFILE_BIO_MAX} characters")
         profile.bio = bio
-    if data.visible is not None:
-        profile.visible = bool(data.visible)
+    # ``data.visible`` é aceito só por compatibilidade com clientes antigos e
+    # ignorado: quem expõe a pessoa é o aceite (consentimento.accept_consent).
     profile.update_date = _now()
     db.add(profile)
     await db.commit()
@@ -339,13 +383,16 @@ async def list_people(
     page = max(1, page)
     limit = max(1, min(limit, PEOPLE_PAGE_MAX))
 
+    consented = await consented_user_ids(db, org_id)
+    if not consented:
+        return []
     stmt = (
         select(User, CommunityProfile)
         .join(CommunityProfile, CommunityProfile.user_id == User.id)
         .join(UserOrganization, (UserOrganization.user_id == User.id) & (UserOrganization.org_id == org_id))
         .where(
             CommunityProfile.org_id == org_id,
-            CommunityProfile.visible == True,  # noqa: E712
+            User.id.in_(consented),  # type: ignore[union-attr]
             or_(
                 CommunityProfile.moderation_state.is_(None),  # type: ignore[union-attr]
                 User.id == viewer_id,
@@ -373,18 +420,20 @@ async def list_people(
     vis = await _visibility_for(db, org_id, viewer_id, [u.id for u, _ in rows])
     visible = [(u, p) for u, p in rows if vis.can_see(u.id)]
     start = (page - 1) * limit
-    return [_person_read(u, p, viewer_id=viewer_id, following=following) for u, p in visible[start:start + limit]]
+    page_rows = visible[start:start + limit]
+    counts = await _follower_counts(db, org_id, viewer_id, [u.id for u, _ in page_rows])
+    return [
+        _person_read(u, p, viewer_id=viewer_id, following=following, follower_counts=counts)
+        for u, p in page_rows
+    ]
 
 
 async def get_person(db: AsyncSession, current_user: CurrentUser, org_id: int, user_uuid: str) -> PersonRead:
     viewer_id = await _require_member(db, current_user, org_id)
     user, profile = await _person_or_404(db, org_id, viewer_id, user_uuid)
     following = await _following_ids(db, viewer_id, org_id)
-    person = _person_read(user, profile, viewer_id=viewer_id, following=following)
-    if user.id == viewer_id:
-        mine = await get_my_profile(db, current_user, org_id)
-        person.follower_count = mine.follower_count
-    return person
+    counts = await _follower_counts(db, org_id, viewer_id, [user.id])
+    return _person_read(user, profile, viewer_id=viewer_id, following=following, follower_counts=counts)
 
 
 async def _discussions_read(
@@ -485,7 +534,7 @@ async def get_following_feed(
     following = await _following_ids(db, viewer_id, org_id)
     if not following:
         return []
-    # Quem desligou o perfil ou saiu da visão do leitor some do feed.
+    # Quem não tem aceite vigente ou saiu da visão do leitor some do feed.
     profiles = await _visible_profiles(db, org_id, following)
     vis = await _visibility_for(db, org_id, viewer_id, profiles.keys())
     authors = [uid for uid in profiles if vis.can_see(uid)]
@@ -506,7 +555,7 @@ async def follow_person(db: AsyncSession, current_user: CurrentUser, org_id: int
     user, profile = await _person_or_404(db, org_id, viewer_id, user_uuid)
     if user.id == viewer_id:
         raise HTTPException(status_code=422, detail="You cannot follow yourself")
-    if not profile or not profile.visible:
+    if not profile:
         raise HTTPException(status_code=404, detail="Person not found")
     exists = (await db.execute(
         select(UserFollow).where(
@@ -516,7 +565,8 @@ async def follow_person(db: AsyncSession, current_user: CurrentUser, org_id: int
     if not exists:
         db.add(UserFollow(follower_id=viewer_id, followed_id=user.id, org_id=org_id, creation_date=_now()))
         await db.commit()
-    return _person_read(user, profile, viewer_id=viewer_id, following={user.id})
+    counts = await _follower_counts(db, org_id, viewer_id, [user.id])
+    return _person_read(user, profile, viewer_id=viewer_id, following={user.id}, follower_counts=counts)
 
 
 async def unfollow_person(db: AsyncSession, current_user: CurrentUser, org_id: int, user_uuid: str) -> dict:
@@ -672,7 +722,7 @@ async def mention_candidates(
     q: str = "",
     discussion_uuid: Optional[str] = None,
 ) -> List[MentionCandidate]:
-    """Quem dá para mencionar: perfis ligados + quem já está na conversa,
+    """Quem dá para mencionar: pessoas com aceite vigente + quem já está na conversa (também com aceite),
     sempre entre quem pode ler este espaço (e respeitando os grupos restritos)."""
     viewer_id = _viewer_id(current_user)
     if not viewer_id:
@@ -686,11 +736,17 @@ async def mention_candidates(
     candidate_ids: Set[int] = set((await _visible_profiles(db, org_id)).keys())
     if discussion_uuid:
         d = (await db.execute(select(Discussion).where(Discussion.discussion_uuid == discussion_uuid))).scalars().first()
-        if d and d.community_id == community.id and not is_private(d):
-            candidate_ids.add(d.author_id)
-            candidate_ids |= set((await db.execute(
-                select(DiscussionComment.author_id).where(DiscussionComment.discussion_id == d.id)
+        if d and d.community_id == community.id and not is_private(d) and d.moderation_state is None:
+            participants: Set[int] = {d.author_id}
+            participants |= set((await db.execute(
+                select(DiscussionComment.author_id).where(
+                    DiscussionComment.discussion_id == d.id,
+                    DiscussionComment.moderation_state.is_(None),  # type: ignore[union-attr]
+                )
             )).scalars().all())
+            # Quem está na conversa também passa pelo portão: aceite vigente
+            # (adulto, não revogado) e perfil não oculto pela moderação.
+            candidate_ids |= set((await _visible_profiles(db, org_id, participants)).keys())
     candidate_ids.discard(viewer_id)
     candidate_ids -= await relation_ids(db, viewer_id, org_id)
     if not candidate_ids:

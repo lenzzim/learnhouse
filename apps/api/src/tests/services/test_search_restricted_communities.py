@@ -283,3 +283,67 @@ class TestCommunityListingRespectsOrgMembership:
     ):
         result = await get_communities_by_org(mock_request, org.id, world["estranho"], db)
         assert [c.community_uuid for c in result] == ["community_geral"]
+
+
+# ── N55/N53: usuários na busca só aparecem com aceite vigente ────────────────
+
+
+def _months_ago(years: int) -> str:
+    from datetime import date
+
+    t = date.today()
+    return f"{t.year - years:04d}-{t.month:02d}"
+
+
+async def _people_world(db, org, user_role, regular_user):
+    """``regular_user`` (id 2) é quem busca; os demais compartilham o termo 'pessoax'."""
+    from src.db.communities.moderacao import UserBlock
+    from src.db.communities.social import CommunityProfileConsent
+    from src.services.communities.consentimento import CONSENT_VERSION
+
+    async def mk(uid, name, birth):
+        await _user(db, id=uid, username=f"pessoax{name}", org=org, role_id=user_role.id)
+        u = await db.get(User, uid)
+        u.birth_month = birth
+        db.add(u)
+        await db.commit()
+
+    def consent(uid, revoked=None):
+        db.add(CommunityProfileConsent(
+            user_id=uid, org_id=org.id, version=CONSENT_VERSION,
+            accepted_at=_now(), revoked_at=revoked,
+        ))
+
+    await mk(30, "adulto", _months_ago(30))
+    await mk(31, "menor", _months_ago(10))
+    await mk(32, "semidade", None)
+    await mk(33, "semaceite", _months_ago(30))
+    await mk(34, "revogado", _months_ago(30))
+    await mk(35, "bloqueado", _months_ago(30))
+    consent(30)
+    consent(31)
+    consent(32)
+    consent(34, revoked=_now())
+    consent(35)
+    db.add(UserBlock(blocker_id=regular_user.id, blocked_id=35, org_id=org.id, creation_date=_now()))
+    await db.commit()
+
+
+class TestSearchUsersRespectProfileConsent:
+    @pytest.mark.asyncio
+    async def test_only_consented_adults_and_self(
+        self, db, org, user_role, regular_user, mock_request
+    ):
+        await _people_world(db, org, user_role, regular_user)
+        result = await _search(mock_request, db, regular_user, query="pessoax")
+        assert [u.username for u in result.users] == ["pessoaxadulto"]
+        assert result.total_users == 1
+
+    @pytest.mark.asyncio
+    async def test_self_is_found_without_consent(
+        self, db, org, user_role, regular_user, mock_request
+    ):
+        await _people_world(db, org, user_role, regular_user)
+        result = await _search(mock_request, db, regular_user, query="regular")
+        assert [u.username for u in result.users] == ["regular"]
+        assert result.total_users == 1

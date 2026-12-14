@@ -241,6 +241,17 @@ async def search_across_org(
             )
         )
 
+        # N55/N53: so aparece quem aceitou "Pessoas visiveis" (adulto, aceite
+        # vigente) ou o proprio viewer, e nunca quem tem bloqueio com ele.
+        from src.services.communities.bloqueios import relation_ids
+        from src.services.communities.consentimento import consented_user_ids
+
+        viewer_id = resolve_acting_user_id(current_user)
+        visible_ids = await consented_user_ids(db_session, org.id)
+        hidden_ids = await relation_ids(db_session, viewer_id, org.id)
+        visible_ids = (visible_ids - hidden_ids) | {viewer_id}
+        users_q = users_q.where(User.id.in_(list(visible_ids)))  # type: ignore[attr-defined]
+
         # Membership is what gates this, and in the shared demo everyone who
         # ever opened it is a member — so a two-letter query returned a roster
         # of real people, with their names, usernames, bios and avatars, to any

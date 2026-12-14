@@ -32,12 +32,12 @@ from src.db.communities.moderacao import (
     ReportCreate,
     UserBlock,
 )
-from src.db.communities.social import CommunityNotification, ProfileUpdate, UserFollow
+from src.db.communities.social import CommunityNotification, ConsentAccept, ProfileUpdate, UserFollow
 from src.db.user_organizations import UserOrganization
 from src.db.usergroup_user import UserGroupUser
 from src.db.usergroups import UserGroup
 from src.db.users import PublicUser, User
-from src.services.communities import bloqueios, moderacao, social
+from src.services.communities import bloqueios, consentimento, moderacao, social
 from src.services.communities.comments import create_comment, get_comments_by_discussion
 from src.services.communities.discussions import (
     create_discussion,
@@ -180,7 +180,8 @@ async def _fila(db, quem, org, status="open"):
 
 
 async def _ligar(db, user, org):
-    await social.update_my_profile(db, user, org.id, ProfileUpdate(visible=True, bio="Oi"))
+    await consentimento.accept_consent(db, user, org.id, ConsentAccept(birth_month="1990-01"))
+    await social.update_my_profile(db, user, org.id, ProfileUpdate(bio="Oi"))
 
 
 # ---------------------------------------------------------------------------
