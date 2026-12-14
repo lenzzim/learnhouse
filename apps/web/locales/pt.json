@@ -7451,9 +7451,6 @@
     },
     "perfil": {
       "titulo": "Seu perfil",
-      "aparecer": "Aparecer na página Pessoas",
-      "visivel_descricao": "Membros logados veem seu nome, foto, bio e posts públicos. Seu e-mail nunca aparece.",
-      "oculto_descricao": "Desligado: você não aparece na página Pessoas e ninguém pode seguir você.",
       "bio": "Bio curta",
       "bio_placeholder": "Ex.: Servo em Cristo, aprendendo a orar.",
       "salvar_bio": "Salvar bio",

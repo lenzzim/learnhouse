@@ -7451,9 +7451,6 @@
     },
     "perfil": {
       "titulo": "Your profile",
-      "aparecer": "Show me on the People page",
-      "visivel_descricao": "Signed-in members see your name, photo, bio and public posts. Your email never shows.",
-      "oculto_descricao": "Off: you don't appear on the People page and no one can follow you.",
       "bio": "Short bio",
       "bio_placeholder": "E.g.: Servant of Christ, learning to pray.",
       "salvar_bio": "Save bio",

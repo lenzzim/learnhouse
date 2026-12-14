@@ -7456,9 +7456,6 @@
     },
     "perfil": {
       "titulo": "Tu perfil",
-      "aparecer": "Aparecer en la página Personas",
-      "visivel_descricao": "Los miembros con sesión ven tu nombre, foto, bio y publicaciones públicas. Tu correo nunca aparece.",
-      "oculto_descricao": "Apagado: no apareces en la página Personas y nadie puede seguirte.",
       "bio": "Bio corta",
       "bio_placeholder": "Ej.: Siervo de Cristo, aprendiendo a orar.",
       "salvar_bio": "Guardar bio",

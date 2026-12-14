@@ -68,3 +68,22 @@ test('test_i18n_keys_for_consent_exist_in_pt_en_es', () => {
     }
   }
 })
+
+const LINGUAS = ['ar','bn','de','en','es','fa','fr','hi','id','it','ja','ko','nl','pl','pt','ru','sk','th','tr','uk','vi','zh']
+const carregar = (l) => JSON.parse(readFileSync(new URL(`../locales/${l}.json`, import.meta.url), 'utf8'))
+const NOVOS = ['social.perfil.privacidade', 'social.pessoas.descricao', 'social.pessoas.vazio']
+const MORTAS = ['social.perfil.aparecer', 'social.perfil.visivel_descricao', 'social.perfil.oculto_descricao']
+
+test('chaves com texto antigo e falso ficam só em pt/en/es; nas outras línguas cai no fallback pt', () => {
+  const pt = carregar('pt')
+  for (const l of LINGUAS) {
+    const json = carregar(l)
+    for (const k of NOVOS) {
+      const v = buscar(json, k)
+      if (['pt', 'en', 'es'].includes(l)) assert.equal(typeof v, 'string', `${l}: falta ${k}`)
+      else assert.equal(v, undefined, `${l}: ${k} deveria cair no fallback`)
+    }
+    for (const k of MORTAS) assert.equal(buscar(json, k), undefined, `${l}: chave morta ${k}`)
+  }
+  assert.doesNotMatch(buscar(pt, 'social.perfil.privacidade'), /Só você vê/)
+})

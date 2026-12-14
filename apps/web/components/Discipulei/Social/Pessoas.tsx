@@ -9,7 +9,7 @@
  * - Seguir só serve para filtrar o que você já lê; não dá acesso a nada.
  */
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -18,6 +18,7 @@ import { MagnifyingGlass, UsersThree } from '@phosphor-icons/react'
 import { useDadosNav } from '@components/Discipulei/Navegacao/useDadosNav'
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, FOCO, SERIF } from '@components/Discipulei/Navegacao/estilos'
 import {
+  ABRIR_AVISO_ACEITE,
   aceitarAceite,
   chaveAceite,
   deixarDeSeguir,
@@ -33,7 +34,6 @@ import {
   type Pessoa,
 } from '@services/communities/social'
 import { AvatarPessoa, PAINEL, rotaPessoa } from './comum'
-import { ABRIR_AVISO_ACEITE } from './AvisoAceite'
 import { PessoasBloqueadas } from '@components/Discipulei/Moderacao/PessoasBloqueadas'
 
 const BIO_MAX = 280
@@ -106,6 +106,18 @@ function CartaoMeuPerfil({ orgId, token }: { orgId: number; token?: string }) {
     staleTime: 5 * 60 * 1000,
   })
   const [confirmando, setConfirmando] = useState(false)
+  const botaoRetirar = useRef<HTMLButtonElement>(null)
+  const botaoCancelar = useRef<HTMLButtonElement>(null)
+  const botaoAceitar = useRef<HTMLButtonElement>(null)
+  const voltarFoco = useRef(false)
+  // Foco: "Cancelar" (padrão seguro) ao abrir a confirmação; de volta a "Retirar" ao fechá-la.
+  useEffect(() => {
+    if (confirmando) botaoCancelar.current?.focus()
+    else if (voltarFoco.current) {
+      voltarFoco.current = false
+      botaoRetirar.current?.focus()
+    }
+  }, [confirmando])
 
   // Aceitar de novo não pergunta a idade outra vez: o servidor já a guarda.
   const mudarAceite = async (acao: 'aceitar' | 'retirar') => {
@@ -114,6 +126,8 @@ function CartaoMeuPerfil({ orgId, token }: { orgId: number; token?: string }) {
       const nova = acao === 'aceitar' ? await aceitarAceite(orgId, null, token) : await retirarAceite(orgId, token)
       queryClient.setQueryData(chaveAceite(orgId), nova)
       queryClient.invalidateQueries({ queryKey: ['social'] })
+      // O botão pressionado sai de cena; o foco vai para o botão que o substitui.
+      window.setTimeout(() => (acao === 'retirar' ? botaoAceitar : botaoRetirar).current?.focus(), 0)
       toast.success(t(acao === 'aceitar' ? 'social.aceite.aceito_toast' : 'social.aceite.retirado_toast'))
     } catch {
       toast.error(t('social.aceite.erro'))
@@ -163,6 +177,7 @@ function CartaoMeuPerfil({ orgId, token }: { orgId: number; token?: string }) {
           {estado === 'accepted' && !confirmando && (
             <button
               type="button"
+              ref={botaoRetirar}
               disabled={salvando}
               onClick={() => setConfirmando(true)}
               className={`${BOTAO_SECUNDARIO} min-h-11 px-4 text-sm disabled:opacity-60`}
@@ -173,6 +188,7 @@ function CartaoMeuPerfil({ orgId, token }: { orgId: number; token?: string }) {
           {estado === 'revoked' && (
             <button
               type="button"
+              ref={botaoAceitar}
               disabled={salvando}
               onClick={() => mudarAceite('aceitar')}
               className={`${BOTAO_PRIMARIO} min-h-11 px-4 text-sm disabled:opacity-60`}
@@ -204,7 +220,11 @@ function CartaoMeuPerfil({ orgId, token }: { orgId: number; token?: string }) {
               </button>
               <button
                 type="button"
-                onClick={() => setConfirmando(false)}
+                ref={botaoCancelar}
+                onClick={() => {
+                  voltarFoco.current = true
+                  setConfirmando(false)
+                }}
                 className={`${BOTAO_SECUNDARIO} min-h-11 px-4 text-sm`}
               >
                 {t('social.aceite.cancelar')}

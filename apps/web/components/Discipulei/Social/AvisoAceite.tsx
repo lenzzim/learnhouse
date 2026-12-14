@@ -14,11 +14,8 @@ import toast from 'react-hot-toast'
 import { FolhaInferior } from '@components/Discipulei/Navegacao/FolhaInferior'
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, FOCO } from '@components/Discipulei/Navegacao/estilos'
 import { useDadosNav } from '@components/Discipulei/Navegacao/useDadosNav'
-import { aceitarAceite, chaveAceite, obterAceite, type AceiteSituacao } from '@services/communities/social'
+import { ABRIR_AVISO_ACEITE, aceitarAceite, chaveAceite, obterAceite, type AceiteSituacao } from '@services/communities/social'
 import { CONSENT_TEXT_IS_DRAFT, eMaiorDeIdade, mesesDeNascimento } from '@/lib/discipulei/consentimento'
-
-/** Evento que o cartão "Seu perfil" dispara para reabrir este aviso. */
-export const ABRIR_AVISO_ACEITE = 'discipulei:abrir-aviso-aceite'
 
 export function AvisoAceite() {
   const { t } = useTranslation()
