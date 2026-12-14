@@ -213,3 +213,26 @@ export function marcarRespostaUtil(discussionUuid: string, commentUuid: string |
     token
   )
 }
+
+// Aceite do perfil visível (N55) ------------------------------------------------
+
+export type EstadoAceite = 'needs_age' | 'underage' | 'pending' | 'accepted' | 'revoked'
+
+export interface AceiteSituacao {
+  state: EstadoAceite
+  version: number
+  /** "AAAA-MM", ou null se ainda não informou. */
+  birth_month: string | null
+}
+
+export function obterAceite(orgId: number, token?: string) {
+  return chamar<AceiteSituacao>(`${base()}/consent?org_id=${orgId}`, 'GET', null, token)
+}
+
+export function aceitarAceite(orgId: number, birthMonth: string | null, token?: string) {
+  return chamar<AceiteSituacao>(`${base()}/consent?org_id=${orgId}`, 'POST', { birth_month: birthMonth }, token)
+}
+
+export function retirarAceite(orgId: number, token?: string) {
+  return chamar<AceiteSituacao>(`${base()}/consent?org_id=${orgId}`, 'DELETE', null, token)
+}

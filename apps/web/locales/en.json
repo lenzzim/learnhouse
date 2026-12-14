@@ -7394,6 +7394,19 @@
     "erro_publicar_restrito": "You can't post in this space: only the authors group posts here. Pick another space."
   },
   "social": {
+    "aceite": {
+      "titulo": "Your profile will appear in the community",
+      "corpo": "To make the community livelier, everyone now has a profile visible to other logged-in members: photo, name, bio and how many people follow you. Taking part in a Christian community can reveal your religion, which is sensitive personal data. That is why we ask for your consent. You can withdraw it whenever you want, in People.",
+      "rotulo": "Month and year of birth",
+      "ajuda": "People under 18 do not appear in the people list.",
+      "menor": "You keep using the community as usual, but you do not appear in the people list.",
+      "aceitar": "Accept and appear",
+      "agora": "Not now",
+      "provisorio": "draft text",
+      "escolha": "Choose the month and year",
+      "erro": "Could not save. Please try again.",
+      "fechar": "Got it"
+    },
     "autor": {
       "rotulo": "Author",
       "todos": "All authors",

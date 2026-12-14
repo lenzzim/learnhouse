@@ -7399,6 +7399,19 @@
     "erro_publicar_restrito": "No puedes publicar en este espacio: solo el grupo de autores publica aquí. Elige otro espacio."
   },
   "social": {
+    "aceite": {
+      "titulo": "Tu perfil aparecerá en la comunidad",
+      "corpo": "Para que la comunidad esté más viva, todas las personas pasan a tener un perfil visible para los demás miembros con sesión iniciada: foto, nombre, biografía y cuántas personas te siguen. Participar en una comunidad cristiana puede revelar tu religión, que es un dato personal sensible. Por eso pedimos tu consentimiento. Puedes retirarlo cuando quieras, en Personas.",
+      "rotulo": "Mes y año de nacimiento",
+      "ajuda": "Las personas menores de 18 años no aparecen en la lista de personas.",
+      "menor": "Sigues usando la comunidad con normalidad, pero no apareces en la lista de personas.",
+      "aceitar": "Aceptar y aparecer",
+      "agora": "Ahora no",
+      "provisorio": "texto provisorio",
+      "escolha": "Elige el mes y el año",
+      "erro": "No se pudo guardar. Inténtalo de nuevo.",
+      "fechar": "Entendido"
+    },
     "autor": {
       "rotulo": "Autor",
       "todos": "Todos los autores",

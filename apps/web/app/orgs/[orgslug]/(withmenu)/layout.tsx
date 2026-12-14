@@ -18,6 +18,7 @@ import { getGoogleFontUrl, DEFAULT_FONT } from '@/lib/fonts'
 import ConviteInstalar from '@components/Discipulei/ConviteInstalar'
 import ConvitesEstudoGlobais from '@components/Discipulei/ConvitesEstudoGlobais'
 import PassoWhatsapp from '@components/Discipulei/WhatsApp/PassoWhatsapp'
+import AvisoAceite from '@components/Discipulei/Social/AvisoAceite'
 // Discipulei: shell de app (barra lateral / barra de abas) no lugar do OrgMenu.
 import ShellDiscipulei from '@components/Discipulei/Navegacao/ShellDiscipulei'
 import useAdminStatus from '@components/Hooks/useAdminStatus'
@@ -160,6 +161,8 @@ function LayoutContent({ children, orgslug }: { children: ReactNode; orgslug: st
       {!chromeless && <ConvitesEstudoGlobais />}
       {/* Discipulei (N42): passo único do grupo do WhatsApp na primeira entrada. */}
       {!chromeless && <PassoWhatsapp />}
+      {/* Discipulei (N55): aviso de aceite do perfil visível; não bloqueia o uso. */}
+      {!chromeless && <AvisoAceite />}
     </div>
   )
 }
