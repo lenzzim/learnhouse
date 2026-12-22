@@ -226,7 +226,9 @@ async def agendar_post(
         publish_at=publish_at,
         title=data.title or "",
         content=data.content or "",
-        label=validate_label(data.label or ""),
+        # Post de texto: só rótulos válidos. Nota: guarda como veio (vazio fica
+        # vazio) e ``publish_note`` escolhe o padrão ("devocional" no Tempo com Deus).
+        label=validate_label(data.label or "") if source == SOURCE_TEXTO else (data.label or ""),
         emoji=data.emoji or None,
         source=source,
         note_id=note_id,
@@ -301,7 +303,7 @@ async def editar_programado(
         row.publish_at = novo_horario
     row.title = novo_titulo
     if data.label is not None:
-        row.label = validate_label(data.label)
+        row.label = validate_label(data.label) if texto else data.label
     if data.content is not None:
         row.content = data.content
         if vira_texto:

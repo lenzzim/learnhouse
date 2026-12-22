@@ -50,6 +50,7 @@ from src.security.rbac.constants import ADMIN_OR_MAINTAINER_ROLE_IDS
 from src.services.communities.bloqueios import relation_ids
 from src.services.communities.discussions import create_discussion, pin_discussion
 from src.services.communities.publicacao import eh_lider_do_espaco
+from src.services.mcp.imagens import materializar_imagens_do_programado
 from src.services.notes.notes import publish_note
 
 logger = logging.getLogger(__name__)
@@ -171,6 +172,14 @@ async def _publicar(
         discussion = (await db.execute(select(Discussion).where(Discussion.id == read.id))).scalars().first()
     if discussion is None:  # pragma: no cover - acabou de ser criada
         raise _Falha(FALHA_SEM_PERMISSAO)
+    # Imagens enviadas por assistente (MCP): viram anexos do post, no fim do
+    # conteúdo, pelo mesmo caminho das cópias de ``publish_note``. O post já
+    # está no ar: falha aqui só custa as imagens, nunca o post.
+    try:
+        await materializar_imagens_do_programado(db, sp, discussion)
+    except Exception:
+        logger.exception("Programado %s saiu sem as imagens", sp.scheduled_uuid)
+        await db.rollback()
     return discussion
 
 

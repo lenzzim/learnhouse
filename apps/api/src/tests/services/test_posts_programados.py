@@ -875,3 +875,24 @@ async def test_f4_leitura_traz_o_conteudo_para_editar(db, mundo):
     assert r.content == _doc("Olá")
     lista = await programados.listar_meus_programados(db, m["membro"], m["org"].id)
     assert lista[0].content == _doc("Olá")
+
+
+async def test_agendar_tcd_sem_label_sai_como_devocional(db, mundo, sem_efeitos_externos):
+    m, org = mundo, mundo["org"]
+    membro = m["membro"]
+    db.add(Note(note_uuid="note_tcd_sem_label", user_id=membro.id, org_id=org.id, title="Tempo com Deus",
+                content_json=_doc("hoje"), content_text="hoje", kind="tcd",
+                created_at=_now(), updated_at=_now()))
+    db.add(Note(note_uuid="note_comum_sem_label", user_id=membro.id, org_id=org.id, title="Nota",
+                content_json=_doc("outra"), content_text="outra", created_at=_now(), updated_at=_now()))
+    await db.commit()
+    vazio = dict(title="", content="", label="")
+    tcd = await _agendar(db, membro, "community_geral", _novo(**vazio), note_uuid="note_tcd_sem_label")
+    comum = await _agendar(db, membro, "community_geral", _novo(**vazio), note_uuid="note_comum_sem_label")
+    assert (await _row(db, tcd.scheduled_uuid)).label == ""  # guardado como veio
+    sp = await publicador.publicar_programado(db, await _row(db, tcd.scheduled_uuid))
+    sp2 = await publicador.publicar_programado(db, await _row(db, comum.scheduled_uuid))
+    d = (await db.exec(select(Discussion).where(Discussion.id == sp.discussion_id))).one()
+    d2 = (await db.exec(select(Discussion).where(Discussion.id == sp2.discussion_id))).one()
+    assert d.label == "devocional"
+    assert d2.label == "general"

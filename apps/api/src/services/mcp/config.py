@@ -24,6 +24,8 @@ LIMITE_IMAGENS_DIA = 10
 # Em memória: produção roda um container só.
 LIMITE_CHAMADAS_MINUTO = 60
 IMAGEM_MAX_BYTES = 5 * 1024 * 1024
+# Corpo de uma chamada MCP: 5 MB de imagem em base64 (~6,7 MB) cabem com folga; o padrão do SDK é 4 MiB.
+CORPO_MAX_BYTES = 8 * 1024 * 1024
 
 # Texto da tela de conectar é rascunho até revisão jurídica
 # (molde de ``CONSENT_TEXT_IS_DRAFT``).

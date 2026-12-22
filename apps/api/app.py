@@ -171,7 +171,7 @@ app.include_router(v1_router)
 # Servidor MCP dos assistentes (N58): desligado por padrão. O SDK `mcp` só é
 # importado quando ligado, então a API sobe sem ele.
 if mcp_ligado():
-    from src.services.mcp import ferramentas_leitura  # noqa: F401  (registra as ferramentas)
+    from src.services.mcp import ferramentas_escrita, ferramentas_leitura  # noqa: F401  (registra as ferramentas)
     from src.services.mcp.servidor import montar as montar_mcp
 
     montar_mcp(app)

@@ -76,6 +76,7 @@ from src.services.mcp.config import (
     ESCOPO_CADERNO,
     ESCOPO_POSTS_MEUS,
     ESCOPO_PUBLICAR,
+    CORPO_MAX_BYTES,
     ESCOPOS,
     LIMITE_CHAMADAS_MINUTO,
     url_publica,
@@ -337,7 +338,9 @@ class PontoMcp:
     def _construir(self) -> None:
         self._servidor.settings.auth = _configuracao_auth()
         self.app = self._servidor.streamable_http_app(
-            streamable_http_path="/mcp", transport_security=_seguranca_transporte()
+            streamable_http_path="/mcp",
+            transport_security=_seguranca_transporte(),
+            max_request_body_size=CORPO_MAX_BYTES,
         )
         self._gerente = self._servidor.session_manager
         self._usado = False
