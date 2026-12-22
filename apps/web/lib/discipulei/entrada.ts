@@ -38,6 +38,46 @@ export function situacaoSessao(
   return 'logado'
 }
 
+/** Renovações pedidas pela tela de espera antes de oferecer "Entrar". */
+export const MAX_TENTATIVAS_RENOVACAO = 2
+/** Tempo máximo na tela de espera, aconteça o que acontecer. */
+export const LIMITE_RENOVACAO_MS = 15_000
+/** Quanto esperar a rota recarregada sair desta tela antes de tentar de novo. */
+export const ESPERA_RECARGA_MS = 4_000
+
+export interface EstadoRenovacao {
+  /** Status do AuthContext no cliente. */
+  status: 'loading' | 'authenticated' | 'unauthenticated'
+  /** Renovações já pedidas por esta tela. */
+  tentativas: number
+  /** Há uma renovação em curso. */
+  emAndamento: boolean
+  /** Já recarregou a rota e ainda está dentro da espera de ESPERA_RECARGA_MS. */
+  aguardandoRecarga: boolean
+  /** Token devolvido pela última renovação desta tela (null = não veio token). */
+  tokenNovo: string | null
+  /** Token com que a rota foi recarregada da última vez. */
+  recarregadoCom: string | null
+  decorridoMs: number
+}
+
+export type AcaoRenovacao = 'esperar' | 'renovar' | 'recarregar' | 'entrar'
+
+/**
+ * Próximo passo da tela de espera do membro com o token vencido
+ * (RenovarSessao). Recarrega a rota só com um token que esta tela acabou de
+ * obter e só uma vez por token; renova no máximo MAX_TENTATIVAS_RENOVACAO
+ * vezes; passado LIMITE_RENOVACAO_MS, oferece "Entrar". Nunca laço.
+ */
+export function proximaAcaoRenovacao(e: EstadoRenovacao): AcaoRenovacao {
+  if (e.decorridoMs >= LIMITE_RENOVACAO_MS) return 'entrar'
+  if (e.emAndamento || e.aguardandoRecarga) return 'esperar'
+  if (e.tokenNovo && e.tokenNovo !== e.recarregadoCom) return 'recarregar'
+  if (e.status === 'loading') return 'esperar'
+  if (e.tentativas >= MAX_TENTATIVAS_RENOVACAO) return 'entrar'
+  return 'renovar'
+}
+
 /** Uma área da vitrine: só metadados, nunca conteúdo (Task 3, §6.2). */
 export interface AreaVitrine {
   community_uuid: string

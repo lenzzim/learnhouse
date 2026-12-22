@@ -8043,6 +8043,8 @@
     "criar_conta": "Create account",
     "areas_titulo": "Community areas",
     "areas_descricao": "Each area has its own topic. Sign in to see the conversations.",
-    "convite_fim": "Ready to join in?"
+    "convite_fim": "Ready to join in?",
+    "sessao_titulo": "We couldn't renew your session",
+    "sessao_descricao": "Sign in again to pick up where you left off."
   }
 }

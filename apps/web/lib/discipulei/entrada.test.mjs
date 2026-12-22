@@ -1,7 +1,15 @@
 // node --test lib/discipulei/entrada.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { destinoLogin, fonteOg, lerVitrine, situacaoSessao } from './entrada.ts'
+import {
+  destinoLogin,
+  fonteOg,
+  lerVitrine,
+  situacaoSessao,
+  proximaAcaoRenovacao,
+  MAX_TENTATIVAS_RENOVACAO,
+  LIMITE_RENOVACAO_MS,
+} from './entrada.ts'
 
 const resposta = (status, corpo) => ({
   ok: status >= 200 && status < 300,
@@ -87,4 +95,43 @@ test('situacaoSessao: cookie de refresh sem access token é membro renovando (nu
 
 test('situacaoSessao: access token válido é membro logado', () => {
   assert.equal(situacaoSessao({ user: { id: 1 }, tokens: { access_token: 'tok' } }), 'logado')
+})
+
+// RenovarSessao: decisão do próximo passo (fix round 1).
+const base = {
+  status: 'authenticated',
+  tentativas: 0,
+  emAndamento: false,
+  aguardandoRecarga: false,
+  tokenNovo: null,
+  recarregadoCom: null,
+  decorridoMs: 0,
+}
+
+test('proximaAcaoRenovacao: autenticado na montagem com servidor velho -> renova, depois recarrega uma vez', () => {
+  assert.equal(proximaAcaoRenovacao(base), 'renovar')
+  assert.equal(proximaAcaoRenovacao({ ...base, tentativas: 1, emAndamento: true }), 'esperar')
+  assert.equal(proximaAcaoRenovacao({ ...base, tentativas: 1, tokenNovo: 't1' }), 'recarregar')
+  // Recarregou com t1 e a página continua aqui: não recarrega de novo com o mesmo token.
+  assert.equal(proximaAcaoRenovacao({ ...base, tentativas: 1, tokenNovo: 't1', recarregadoCom: 't1', aguardandoRecarga: true }), 'esperar')
+  assert.notEqual(proximaAcaoRenovacao({ ...base, tentativas: 1, tokenNovo: 't1', recarregadoCom: 't1' }), 'recarregar')
+})
+
+test('proximaAcaoRenovacao: token renovado -> recarrega a rota', () => {
+  assert.equal(proximaAcaoRenovacao({ ...base, status: 'unauthenticated', tentativas: 1, tokenNovo: 'novo' }), 'recarregar')
+})
+
+test('proximaAcaoRenovacao: sem progresso, depois do limite mostra Entrar', () => {
+  const semProgresso = { ...base, status: 'unauthenticated', tentativas: MAX_TENTATIVAS_RENOVACAO }
+  assert.equal(proximaAcaoRenovacao(semProgresso), 'entrar')
+  assert.equal(proximaAcaoRenovacao({ ...base, status: 'unauthenticated', decorridoMs: LIMITE_RENOVACAO_MS }), 'entrar')
+  // Mesmo com algo em andamento, o tempo-limite vence.
+  assert.equal(proximaAcaoRenovacao({ ...base, emAndamento: true, decorridoMs: LIMITE_RENOVACAO_MS + 1 }), 'entrar')
+})
+
+test('proximaAcaoRenovacao: o mesmo estado repetido nunca vira laço', () => {
+  const parado = { ...base, tentativas: MAX_TENTATIVAS_RENOVACAO, tokenNovo: 't', recarregadoCom: 't' }
+  for (let i = 0; i < 5; i++) assert.equal(proximaAcaoRenovacao(parado), 'entrar')
+  // Enquanto o AuthContext ainda carrega, espera (não dispara renovação em paralelo).
+  assert.equal(proximaAcaoRenovacao({ ...base, status: 'loading' }), 'esperar')
 })

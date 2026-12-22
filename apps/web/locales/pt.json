@@ -8043,6 +8043,8 @@
     "criar_conta": "Criar conta",
     "areas_titulo": "Áreas da comunidade",
     "areas_descricao": "Cada área tem um assunto. Entre para ver as conversas.",
-    "convite_fim": "Pronto para participar?"
+    "convite_fim": "Pronto para participar?",
+    "sessao_titulo": "Não foi possível renovar sua sessão",
+    "sessao_descricao": "Entre de novo para continuar de onde parou."
   }
 }
