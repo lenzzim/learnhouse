@@ -46,6 +46,7 @@ from src.db.communities.social import (
     FAITH_REACTIONS,
     NOTIFICATION_MENTION,
     NOTIFICATION_MODERATION_WARNING,
+    NOTIFICATION_PROGRAMADO_FALHOU,
     PROFILE_BIO_MAX,
     CommunityNotification,
     CommunityProfile,
@@ -60,6 +61,8 @@ from src.db.communities.social import (
     UserFollow,
 )
 from src.db.communities.discussion_votes import DiscussionVote
+from src.db.communities.programados import ScheduledPost
+from src.db.notes import Note
 from src.db.organizations import Organization
 from src.db.user_organizations import UserOrganization
 from src.db.usergroup_resources import UserGroupResource
@@ -824,6 +827,13 @@ async def _notifications_query(request, db, current_user, org_id):
             CommunityNotification.event_id.is_not(None),  # type: ignore[union-attr]
             # Aviso da moderação (N53, A6): não aponta para post nenhum.
             CommunityNotification.kind == NOTIFICATION_MODERATION_WARNING,
+            # Falha de post programado (N58): só do próprio autor.
+            and_(
+                CommunityNotification.kind == NOTIFICATION_PROGRAMADO_FALHOU,
+                CommunityNotification.scheduled_post_id.in_(  # type: ignore[union-attr]
+                    select(ScheduledPost.id).where(ScheduledPost.author_id == viewer_id)
+                ),
+            ),
         ),
     )
     return viewer_id, base
@@ -858,8 +868,31 @@ async def list_notifications(request, db, current_user, org_id: int, limit: int 
     comments = dict((await db.execute(
         select(DiscussionComment.id, DiscussionComment.comment_uuid).where(DiscussionComment.id.in_(comment_ids))  # type: ignore[attr-defined]
     )).all()) if comment_ids else {}
+    scheduled_ids = {n.scheduled_post_id for n in rows if n.scheduled_post_id}
+    scheduled = {
+        sp.id: (sp, note_title) for sp, note_title in (await db.execute(
+            select(ScheduledPost, Note.title)
+            .outerjoin(Note, Note.id == ScheduledPost.note_id)
+            .where(ScheduledPost.id.in_(scheduled_ids))  # type: ignore[union-attr]
+        )).all()
+    } if scheduled_ids else {}
     out = []
     for n in rows:
+        if n.kind == NOTIFICATION_PROGRAMADO_FALHOU:
+            pair = scheduled.get(n.scheduled_post_id)
+            if not pair:
+                continue
+            sp, note_title = pair
+            out.append(NotificationRead(
+                notification_uuid=n.notification_uuid,
+                kind=n.kind,
+                creation_date=n.creation_date,
+                read=n.read_at is not None,
+                scheduled_uuid=sp.scheduled_uuid,
+                # Programado de nota guarda o título vazio: vale o da nota.
+                scheduled_title=sp.title or note_title or "",
+            ))
+            continue
         if n.event_id:
             ev = events.get(n.event_id)
             if not ev:

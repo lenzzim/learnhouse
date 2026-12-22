@@ -1,8 +1,9 @@
 """Agendar, listar, editar e cancelar posts e avisos (N58, parte 1).
 
-O publicador que de fato publica na hora marcada vem na Task 3. Aqui vive só o
-agendamento: fuso (Brasília), janela de antecedência, limite de avisos por
-espaço/dia e a regra de que só o autor mexe no seu agendamento.
+Aqui vive o agendamento: fuso (Brasília), janela de antecedência, limite de
+avisos por espaço/dia e a regra de que só o autor mexe no seu agendamento. Quem
+publica de fato é ``services/communities/publicador.py`` (na hora marcada, pelo
+agendador; ou na hora, com ``imediato=True``).
 """
 
 from __future__ import annotations
@@ -38,7 +39,9 @@ from src.db.communities.programados import (
 )
 from src.db.notes import Note
 from src.security.rbac import AccessAction, authorization_verify_if_user_is_anon, check_resource_access
+from src.security.org_auth import is_org_member
 from src.services.communities.publicacao import eh_lider_do_espaco, ensure_can_post  # noqa: F401
+from src.services.communities.publicador import publicar_programado
 
 _TZ = ZoneInfo(FUSO)
 _FMT_LOCAL = "%Y-%m-%dT%H:%M"
@@ -161,6 +164,8 @@ async def agendar_post(
     agora: Optional[datetime] = None,
 ) -> ScheduledPostRead:
     await authorization_verify_if_user_is_anon(current_user.id)
+    if not note_uuid and (not (data.title or "").strip() or not (data.content or "").strip()):
+        raise HTTPException(status_code=422, detail="Título e texto são obrigatórios")
     await check_resource_access(request, db, current_user, community_uuid, AccessAction.READ)
 
     community = (await db.execute(
@@ -168,6 +173,9 @@ async def agendar_post(
     )).scalars().first()
     if not community:
         raise HTTPException(status_code=404, detail="Community not found")
+    # Membro da org, como o publicador vai exigir na hora de sair.
+    if not await is_org_member(current_user.id, community.org_id, db):
+        raise HTTPException(status_code=403, detail="Only members of this organization can post here")
 
     await ensure_can_post(db, current_user.id, community)
 
@@ -201,10 +209,6 @@ async def agendar_post(
             raise HTTPException(status_code=404, detail="Note not found")
         source, note_id = SOURCE_NOTA, note.id
 
-    if imediato:
-        # O publicador entra na Task 3 (publicar_programado).
-        raise NotImplementedError("publicação imediata chega com o publicador")
-
     stamp = _texto_agora()
     row = ScheduledPost(
         scheduled_uuid=f"scheduled_{uuid4()}",
@@ -218,7 +222,8 @@ async def agendar_post(
         source=source,
         note_id=note_id,
         is_aviso=bool(data.is_aviso),
-        status=STATUS_PENDENTE,
+        # Imediato já nasce "publicando": o agendador nunca o pega.
+        status=STATUS_PUBLICANDO if imediato else STATUS_PENDENTE,
         created_via=created_via,
         connection_id=connection_id,
         created_at=stamp,
@@ -227,6 +232,9 @@ async def agendar_post(
     db.add(row)
     await db.commit()
     await db.refresh(row)
+    if imediato:
+        # Na mesma requisição; falha vira ``falhou`` (com motivo) na resposta.
+        row = await publicar_programado(db, row, request=request)
     return await _para_leitura(db, row)
 
 

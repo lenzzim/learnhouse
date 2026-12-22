@@ -282,3 +282,322 @@ def test_conversao_de_fuso():
     with pytest.raises(HTTPException) as exc:
         programados.local_para_utc("22/12/2026 07:00")
     assert exc.value.status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# Publicador e aviso (Task 3)
+# ---------------------------------------------------------------------------
+
+import json  # noqa: E402
+
+from src.db.communities.discussions import Discussion  # noqa: E402
+from src.db.communities.moderacao import UserBlock  # noqa: E402
+from src.db.communities.programados import STATUS_FALHOU, STATUS_PUBLICANDO  # noqa: E402
+from src.db.courses.courses import Course  # noqa: E402
+from src.db.notes import NoteAttachment  # noqa: E402
+from src.db.trail_runs import TrailRun  # noqa: E402
+from src.db.trails import Trail  # noqa: E402
+from src.db.usergroup_resources import UserGroupResource  # noqa: E402
+from src.db.usergroup_user import UserGroupUser  # noqa: E402
+from src.services.communities import publicador, social  # noqa: E402
+from src.services.communities.discussions import (  # noqa: E402
+    create_discussion,
+    get_discussions_by_community,
+    pin_discussion,
+)
+
+
+@pytest.fixture
+def sem_efeitos_externos():
+    with patch("src.services.communities.discussions.track", new_callable=AsyncMock), \
+         patch("src.services.communities.discussions.dispatch_webhooks", new_callable=AsyncMock), \
+         patch("src.services.communities.visibility.track", new_callable=AsyncMock), \
+         patch("src.services.communities.visibility.dispatch_webhooks", new_callable=AsyncMock):
+        yield
+
+
+def _doc(texto: str, anexo: str = "") -> str:
+    content = [{"type": "paragraph", "content": [{"type": "text", "text": texto}]}]
+    if anexo:
+        content.append({"type": "image", "attrs": {"anexo": anexo}})
+    return json.dumps({"type": "doc", "content": content})
+
+
+async def _row(db, scheduled_uuid: str) -> ScheduledPost:
+    return (await db.exec(select(ScheduledPost).where(ScheduledPost.scheduled_uuid == scheduled_uuid))).one()
+
+
+async def _avisados(db) -> list:
+    rows = (await db.exec(select(CommunityNotification).where(CommunityNotification.kind == NOTIFICATION_AVISO))).all()
+    return sorted(n.user_id for n in rows)
+
+
+async def _falhas(db) -> list:
+    return list((await db.exec(
+        select(CommunityNotification).where(CommunityNotification.kind == NOTIFICATION_PROGRAMADO_FALHOU)
+    )).all())
+
+
+async def _grupo(db, org, *, id, name, resources, members):
+    g = UserGroup(id=id, org_id=org.id, name=name, description="",
+                  usergroup_uuid=f"usergroup_{name.lower()}", creation_date=_now(), update_date=_now())
+    db.add(g)
+    await db.commit()
+    for uuid in resources:
+        db.add(UserGroupResource(usergroup_id=g.id, resource_uuid=uuid, org_id=org.id,
+                                 creation_date=_now(), update_date=_now()))
+    for user in members:
+        db.add(UserGroupUser(usergroup_id=g.id, user_id=user.id, org_id=org.id,
+                             creation_date=_now(), update_date=_now()))
+    await db.commit()
+
+
+async def test_request_de_sistema_serve_para_criar_e_fixar(db, mundo, sem_efeitos_externos):
+    m = mundo
+    d = await create_discussion(publicador.request_de_sistema(), "community_geral", "Oi", "Corpo",
+                                "general", m["mantenedor"], db)
+    fixado = await pin_discussion(publicador.request_de_sistema(), d.discussion_uuid, True, m["mantenedor"], db)
+    assert fixado.is_pinned is True
+
+
+async def test_texto_vazio_sem_nota_da_422(db, mundo):
+    m = mundo
+    for kw in (dict(title=""), dict(content="   "), dict(title="  ", content="")):
+        with pytest.raises(HTTPException) as exc:
+            await _agendar(db, m["membro"], "community_geral", _novo(**kw))
+        assert exc.value.status_code == 422
+        assert exc.value.detail == "Título e texto são obrigatórios"
+    assert (await db.exec(select(ScheduledPost))).all() == []
+
+
+async def test_publica_no_horario_e_so_entao_aparece_no_espaco(db, mundo, sem_efeitos_externos):
+    m = mundo
+    r = await _agendar(db, m["membro"], "community_geral", _novo(title="Programado", content="Corpo"))
+
+    for leitor in (m["outra"], m["membro"]):
+        antes = await get_discussions_by_community(_req(), "community_geral", leitor, db)
+        assert "Programado" not in [d.title for d in antes]
+
+    sp = await _row(db, r.scheduled_uuid)
+    sp.status = STATUS_PUBLICANDO
+    db.add(sp)
+    await db.commit()
+    sp = await publicador.publicar_programado(db, sp)
+    assert sp.status == STATUS_PUBLICADO and sp.discussion_id and sp.failure_reason is None
+
+    depois = await get_discussions_by_community(_req(), "community_geral", m["outra"], db)
+    post = next(d for d in depois if d.title == "Programado")
+    assert post.author_id == m["membro"].id and post.id == sp.discussion_id
+    assert post.visibility == "public" and post.is_pinned is False
+    lista = await programados.listar_meus_programados(db, m["membro"], m["org"].id, incluir_encerrados=True)
+    assert lista[0].status == STATUS_PUBLICADO and lista[0].discussion_uuid == post.discussion_uuid
+
+
+async def test_aviso_imediato_fixa_e_notifica_membros(db, mundo, sem_efeitos_externos):
+    m = mundo
+    r = await _agendar(db, m["mantenedor"], "community_geral", _novo(None, title="Culto", is_aviso=True),
+                       imediato=True)
+    assert r.status == STATUS_PUBLICADO and r.discussion_uuid
+    d = (await db.exec(select(Discussion).where(Discussion.discussion_uuid == r.discussion_uuid))).one()
+    assert d.is_pinned is True and d.author_id == m["mantenedor"].id
+    assert await _avisados(db) == sorted([m["admin"].id, m["membro"].id, m["outra"].id])
+    rows = (await db.exec(select(CommunityNotification))).all()
+    assert all(n.actor_id == m["mantenedor"].id and n.discussion_id == d.id for n in rows)
+    assert await _falhas(db) == []
+
+
+async def test_aviso_respeita_bloqueio_e_espaco_restrito(db, mundo, user_role, sem_efeitos_externos):
+    m, org = mundo, mundo["org"]
+    maria = await _pessoa(db, org, id=7, username="maria", role_id=user_role.id)
+    ana = await _pessoa(db, org, id=8, username="ana", role_id=user_role.id)
+    joao = await _pessoa(db, org, id=9, username="joao", role_id=user_role.id)
+    # Menor de idade: membro sem aceite do perfil social; recebe aviso igual.
+    menor = await _pessoa(db, org, id=12, username="menor", role_id=user_role.id)
+    inscrito = await _pessoa(db, org, id=13, username="inscrito", role_id=user_role.id)
+    restrita = await _espaco(db, org, id=20, uuid="community_mulheres")
+    restrita.public = False
+    db.add(restrita)
+    await db.commit()
+    await _grupo(db, org, id=1, name="Mulheres", resources=["community_mulheres"], members=[maria, ana, menor])
+
+    db.add(Course(id=30, name="Desafio", description="", public=False, published=True,
+                  open_to_contributors=False, org_id=org.id, course_uuid="course_desafio",
+                  creation_date=_now(), update_date=_now()))
+    await db.commit()
+    desafio = await _espaco(db, org, id=21, uuid="community_desafio")
+    desafio.course_id = 30
+    db.add(desafio)
+    db.add(Trail(id=100, org_id=org.id, user_id=inscrito.id, trail_uuid="trail_inscrito",
+                 creation_date=_now(), update_date=_now()))
+    await db.commit()
+    db.add(TrailRun(trail_id=100, course_id=30, org_id=org.id, user_id=inscrito.id,
+                    creation_date=_now(), update_date=_now()))
+    # Bloqueio nos dois sentidos: maria bloqueou o autor; o autor bloqueou joao.
+    autor = m["mantenedor"]
+    db.add(UserBlock(blocker_id=maria.id, blocked_id=autor.id, org_id=org.id, creation_date=_now()))
+    db.add(UserBlock(blocker_id=autor.id, blocked_id=joao.id, org_id=org.id, creation_date=_now()))
+    await db.commit()
+
+    geral = await publicador.destinatarios_do_aviso(db, m["geral"], autor.id)
+    assert geral == sorted([m["admin"].id, m["membro"].id, m["outra"].id, ana.id, menor.id, inscrito.id])
+    so_grupo = await publicador.destinatarios_do_aviso(db, restrita, autor.id)
+    assert so_grupo == sorted([m["admin"].id, ana.id, menor.id])
+    so_inscritos = await publicador.destinatarios_do_aviso(db, desafio, autor.id)
+    assert so_inscritos == sorted([m["admin"].id, inscrito.id])
+
+    # Espelho da regra de leitura: quem não está bloqueado recebe se e só se lê o espaço.
+    bloqueados = {maria.id, joao.id, autor.id}
+    membros = (await db.exec(select(User).join(UserOrganization, UserOrganization.user_id == User.id)
+                             .where(UserOrganization.org_id == org.id))).all()
+    for espaco, dest in ((m["geral"], geral), (restrita, so_grupo), (desafio, so_inscritos)):
+        for u in membros:
+            if u.id in bloqueados:
+                continue
+            assert (u.id in dest) == await social.user_can_read_community(_req(), db, u, espaco), (espaco.name, u.username)
+
+    # De ponta a ponta no espaço restrito.
+    r = await _agendar(db, autor, "community_mulheres", _novo(None, is_aviso=True), imediato=True)
+    assert r.status == STATUS_PUBLICADO
+    assert await _avisados(db) == so_grupo
+
+
+async def _perder_org(db, m):
+    uo = (await db.exec(select(UserOrganization).where(UserOrganization.user_id == m["membro"].id))).one()
+    await db.delete(uo)
+    await db.commit()
+
+
+async def _espaco_vira_grupo(db, m):
+    db.add(UserGroup(id=3, org_id=m["org"].id, name="Autores", description="",
+                     usergroup_uuid="usergroup_autores", creation_date=_now(), update_date=_now()))
+    geral = m["geral"]
+    geral.moderation_settings = {"post_policy": "group", "post_usergroup_uuid": "usergroup_autores"}
+    db.add(geral)
+    await db.commit()
+
+
+async def _deixa_de_ser_lider(db, m):
+    uo = (await db.exec(select(UserOrganization).where(UserOrganization.user_id == m["mantenedor"].id))).one()
+    uo.role_id = 4
+    db.add(uo)
+    await db.commit()
+
+
+async def _moderacao_recusa(db, m):
+    geral = m["geral"]
+    geral.moderation_words = ["proibido"]
+    db.add(geral)
+    await db.commit()
+
+
+@pytest.mark.parametrize("autor, aviso, mudar, motivo", [
+    pytest.param("membro", False, _perder_org, "sem permissão para publicar neste espaço", id="saiu_da_org"),
+    pytest.param("membro", False, _espaco_vira_grupo, "sem permissão para publicar neste espaço",
+                 id="espaco_virou_grupo"),
+    pytest.param("mantenedor", True, _deixa_de_ser_lider, "você não é mais líder deste espaço",
+                 id="deixou_de_ser_lider"),
+    pytest.param("membro", False, _moderacao_recusa, "conteúdo recusado pela moderação", id="moderacao"),
+])
+async def test_falha_se_perdeu_permissao(db, mundo, sem_efeitos_externos, autor, aviso, mudar, motivo):
+    m = mundo
+    r = await _agendar(db, m[autor], "community_geral",
+                       _novo(title="Algo proibido", content="Corpo", is_aviso=aviso))
+    await mudar(db, m)
+    sp = await publicador.publicar_programado(db, await _row(db, r.scheduled_uuid))
+    assert sp.status == STATUS_FALHOU
+    assert sp.failure_reason == motivo
+    assert sp.discussion_id is None
+    assert (await db.exec(select(Discussion))).all() == []
+    falhas = await _falhas(db)
+    assert len(falhas) == 1
+    assert falhas[0].user_id == m[autor].id and falhas[0].scheduled_post_id == sp.id
+    assert falhas[0].discussion_id is None
+    assert await _avisados(db) == []
+
+
+async def test_nota_programada_usa_conteudo_atual_e_copia_imagens(db, mundo, sem_efeitos_externos):
+    m, org = mundo, mundo["org"]
+    membro = m["membro"]
+    anexo = "noteatt_00000000-0000-0000-0000-000000000001"
+    db.add(Note(note_uuid="note_tcd", user_id=membro.id, org_id=org.id, title="Tempo com Deus",
+                content_json=_doc("versão antiga"), content_text="versão antiga",
+                created_at=_now(), updated_at=_now()))
+    db.add(Note(note_uuid="note_vai_pro_lixo", user_id=membro.id, org_id=org.id, title="Lixo",
+                content_json=_doc("x"), content_text="x", created_at=_now(), updated_at=_now()))
+    await db.commit()
+    vazio = dict(title="", content="", label="devocional")
+    r = await _agendar(db, membro, "community_geral", _novo(**vazio), note_uuid="note_tcd")
+    r_lixo = await _agendar(db, membro, "community_geral", _novo(**vazio), note_uuid="note_vai_pro_lixo")
+
+    # Depois de agendar: a nota é editada e ganha uma imagem; a outra vai para a lixeira.
+    nota = (await db.exec(select(Note).where(Note.note_uuid == "note_tcd"))).one()
+    db.add(NoteAttachment(attachment_uuid=anexo, user_id=membro.id, org_id=org.id, scope="note",
+                          note_id=nota.id, storage_key="1/2/imagem.png", mime="image/png", size=3,
+                          created_at=_now()))
+    nota.content_json = _doc("versão nova", anexo)
+    nota.title = "Tempo com Deus de hoje"
+    db.add(nota)
+    lixo = (await db.exec(select(Note).where(Note.note_uuid == "note_vai_pro_lixo"))).one()
+    lixo.deleted_at = _now()
+    db.add(lixo)
+    await db.commit()
+
+    with patch("src.services.notes.attachments.load_bytes", new=AsyncMock(return_value=b"png")), \
+         patch("src.services.notes.attachments.store_bytes", new=AsyncMock()) as guardar:
+        sp = await publicador.publicar_programado(db, await _row(db, r.scheduled_uuid))
+    assert sp.status == STATUS_PUBLICADO
+    d = (await db.exec(select(Discussion).where(Discussion.id == sp.discussion_id))).one()
+    assert d.title == "Tempo com Deus de hoje" and d.label == "devocional"
+    assert "versão nova" in d.content and "versão antiga" not in d.content
+    assert anexo not in d.content
+    copia = (await db.exec(select(NoteAttachment).where(NoteAttachment.discussion_id == d.id))).one()
+    assert copia.scope == "discussion" and copia.attachment_uuid in d.content
+    guardar.assert_awaited_once()
+
+    sp_lixo = await publicador.publicar_programado(db, await _row(db, r_lixo.scheduled_uuid))
+    assert sp_lixo.status == STATUS_FALHOU and sp_lixo.failure_reason == "nota não encontrada"
+    assert len(await _falhas(db)) == 1
+
+
+async def test_notificacoes_listam_aviso_e_falha(db, mundo, sem_efeitos_externos):
+    m = mundo
+    # Falha faz rollback da sessão (objetos ORM carregados expiram): guarda o id.
+    org_id = m["org"].id
+    r = await _agendar(db, m["mantenedor"], "community_geral", _novo(None, title="Aviso", is_aviso=True),
+                       imediato=True)
+    notas = await social.list_notifications(_req(), db, m["membro"], org_id)
+    aviso = next(n for n in notas if n.kind == NOTIFICATION_AVISO)
+    assert aviso.discussion_uuid == r.discussion_uuid
+    assert aviso.community_uuid == "community_geral"
+    assert aviso.actor and aviso.actor.user_uuid == m["mantenedor"].user_uuid
+
+    futuro = await _agendar(db, m["mantenedor"], "community_geral", _novo(title="Reunião", is_aviso=True))
+    await _deixa_de_ser_lider(db, m)
+    await publicador.publicar_programado(db, await _row(db, futuro.scheduled_uuid))
+    notas = await social.list_notifications(_req(), db, m["mantenedor"], org_id)
+    falha = next(n for n in notas if n.kind == NOTIFICATION_PROGRAMADO_FALHOU)
+    assert falha.scheduled_uuid == futuro.scheduled_uuid
+    assert falha.scheduled_title == "Reunião"
+    assert falha.actor is None and falha.discussion_uuid == ""
+    # Ninguém mais vê a falha de outra pessoa.
+    outras = await social.list_notifications(_req(), db, m["membro"], org_id)
+    assert [n.kind for n in outras] == [NOTIFICATION_AVISO]
+
+
+async def test_erro_depois_do_post_no_ar_nao_vira_falha(db, mundo, sem_efeitos_externos):
+    m, org = mundo, mundo["org"]
+    membro = m["membro"]
+    anexo = "noteatt_00000000-0000-0000-0000-000000000002"
+    db.add(Note(note_uuid="note_img", user_id=membro.id, org_id=org.id, title="Com imagem",
+                content_json=_doc("texto", anexo), content_text="texto", created_at=_now(), updated_at=_now()))
+    db.add(NoteAttachment(attachment_uuid=anexo, user_id=membro.id, org_id=org.id, scope="note",
+                          storage_key="1/2/img.png", mime="image/png", size=3, created_at=_now()))
+    await db.commit()
+    r = await _agendar(db, membro, "community_geral", _novo(title="", content=""), note_uuid="note_img")
+    # O post já saiu quando a cópia da imagem quebra: não pode virar "falhou".
+    with patch("src.services.notes.attachments.load_bytes", new=AsyncMock(return_value=b"png")), \
+         patch("src.services.notes.attachments.store_bytes", new=AsyncMock(side_effect=OSError("disco"))):
+        sp = await publicador.publicar_programado(db, await _row(db, r.scheduled_uuid))
+    assert sp.status == STATUS_PUBLICADO and sp.discussion_id
+    assert (await db.exec(select(Discussion))).one().id == sp.discussion_id
+    assert await _falhas(db) == []
