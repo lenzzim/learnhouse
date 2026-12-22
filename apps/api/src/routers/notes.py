@@ -192,8 +192,16 @@ async def api_get_attachment(attachment_uuid: str, current_user=Depends(get_curr
 async def api_get_discussion_attachment(attachment_uuid: str, request: Request,
                                         current_user=Depends(get_current_user),
                                         db: AsyncSession = Depends(get_db_session)):
+    from src.db.users import AnonymousUser
+
     att = await att_svc.discussion_attachment(request, db, current_user, attachment_uuid)
     data = await att_svc.load_bytes(att.storage_key)
+    if isinstance(current_user, AnonymousUser):
+        # N59: visitante só chega aqui pela leitura completa do /p/. Nada de
+        # cópia guardada (o autor pode desligar a qualquer hora) nem índice.
+        headers = att_svc.image_headers(att, cache="no-store")
+        headers["X-Robots-Tag"] = "noindex"
+        return Response(content=data, headers=headers)
     return Response(content=data, headers=att_svc.image_headers(att, cache="private, max-age=300"))
 
 
