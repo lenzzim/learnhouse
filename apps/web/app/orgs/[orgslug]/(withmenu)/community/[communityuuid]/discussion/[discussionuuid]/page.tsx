@@ -2,7 +2,7 @@ import { getOrganizationContextInfo } from '@services/organizations/orgs'
 import { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import SemAcessoComunidade from '@components/Discipulei/Aprender/SemAcessoComunidade'
-import { exigirLogin } from '@/lib/discipulei/entrada.server'
+import { exigirLogin, tituloParaMembro } from '@/lib/discipulei/entrada.server'
 import RenovarSessao from '@components/Discipulei/Entrada/RenovarSessao'
 import { getCommunity } from '@services/communities/communities'
 import { getDiscussion } from '@services/communities/discussions'
@@ -27,6 +27,14 @@ export async function generateMetadata(props: MetadataProps): Promise<Metadata> 
   // /compartilhado, tipo=discussao); senão é a genérica.
   const title = `Conversa — ${org.name}`
   const description = `Uma conversa da comunidade ${org.name}.`
+  // Só a aba do membro logado ganha o título do post (lido com o token dele).
+  const tituloAba = await tituloParaMembro(
+    title,
+    async (token) =>
+      (await getDiscussion(`discussion_${params.discussionuuid}`, { revalidate: 120, tags: ['discussions'] }, token))
+        ?.title,
+    (nome) => `${nome} — ${org.name}`
+  )
   const og = await imagensOg(
     params.orgslug,
     {
@@ -38,7 +46,7 @@ export async function generateMetadata(props: MetadataProps): Promise<Metadata> 
   )
 
   return {
-    title,
+    title: tituloAba,
     description,
     robots: {
       index: false,

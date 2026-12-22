@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { getServerSession, type Session } from '@/lib/auth/server'
-import { destinoLogin, situacaoSessao } from './entrada'
+import { destinoLogin, situacaoSessao, tituloDaAba } from './entrada'
 
 export type Acesso =
   | { situacao: 'logado'; session: Session; token: string }
@@ -26,4 +26,20 @@ export async function exigirLogin(caminho: string): Promise<Acesso> {
   if (situacao === 'visitante') redirect(destinoLogin(caminho))
   if (situacao === 'renovando' || !session?.tokens?.access_token) return { situacao: 'renovando' }
   return { situacao: 'logado', session, token: session.tokens.access_token }
+}
+
+/**
+ * `tituloDaAba` com a sessão do servidor: o membro logado vê o nome real na
+ * aba (buscado com o token dele); visitante e sessão renovando ficam com o
+ * genérico, sem chamada à API. Só para `<title>`: OG, descrição e robots
+ * continuam genéricos.
+ */
+export async function tituloParaMembro(
+  generico: string,
+  buscarNome: (token: string) => Promise<string | null | undefined>,
+  formatar: (nome: string) => string
+): Promise<string> {
+  const session = await getServerSession()
+  const token = session?.tokens?.access_token || ''
+  return tituloDaAba(situacaoSessao(session), () => buscarNome(token), generico, formatar)
 }

@@ -177,3 +177,24 @@ export function cabecalhosDoVisitante(ler: (nome: string) => string | null | und
   }
   return saida
 }
+
+/**
+ * Título da aba das páginas só com login (comunidade, post, evento). Os
+ * metadados são genéricos para todos (prévia de link, buscadores); só o
+ * `<title>` do membro logado ganha o nome real, buscado com o token dele.
+ * Visitante e sessão renovando nem chamam a API. Erro ou nome vazio = genérico.
+ */
+export async function tituloDaAba(
+  situacao: SituacaoSessao,
+  buscarNome: () => Promise<string | null | undefined>,
+  generico: string,
+  formatar: (nome: string) => string
+): Promise<string> {
+  if (situacao !== 'logado') return generico
+  try {
+    const nome = await buscarNome()
+    return typeof nome === 'string' && nome.trim() ? formatar(nome.trim()) : generico
+  } catch {
+    return generico
+  }
+}

@@ -1,7 +1,7 @@
 import { getOrganizationContextInfo } from '@services/organizations/orgs'
 import { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { exigirLogin } from '@/lib/discipulei/entrada.server'
+import { exigirLogin, tituloParaMembro } from '@/lib/discipulei/entrada.server'
 import RenovarSessao from '@components/Discipulei/Entrada/RenovarSessao'
 import { getCommunity } from '@services/communities/communities'
 import { getDiscussions, DiscussionWithAuthor } from '@services/communities/discussions'
@@ -32,13 +32,19 @@ export async function generateMetadata(props: MetadataProps): Promise<Metadata> 
   // área se ela estiver na vitrine pública (/api/og, tipo=espaco).
   const title = buildPageTitle('Comunidade', org.name, seoConfig)
   const description = seoConfig.default_meta_description || `Conversas da comunidade ${org.name}`
+  // Só a aba do membro logado ganha o nome da área (lido com o token dele).
+  const tituloAba = await tituloParaMembro(
+    title,
+    async (token) => (await getCommunity(communityUuid, { revalidate: 120, tags: ['communities'] }, token))?.name,
+    (nome) => buildPageTitle(nome, org.name, seoConfig)
+  )
 
   const canonical = await getServerCanonicalUrl(params.orgslug, `/community/${params.communityuuid}`)
 
   const og = await imagensOg(params.orgslug, { tipo: 'espaco', comunidade: communityUuid }, org.name)
 
   return {
-    title,
+    title: tituloAba,
     description,
     robots: {
       index: false,

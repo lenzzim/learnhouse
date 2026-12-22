@@ -11,6 +11,7 @@ import {
   LIMITE_RENOVACAO_MS,
   resultadoCompartilhado,
   cabecalhosDoVisitante,
+  tituloDaAba,
 } from './entrada.ts'
 
 const resposta = (status, corpo) => ({
@@ -165,4 +166,25 @@ test('cabecalhosDoVisitante: repassa só X-Forwarded-For e X-Real-IP, como receb
   })
   assert.deepEqual(cabecalhosDoVisitante(() => null), {})
   assert.deepEqual(cabecalhosDoVisitante((n) => (n === 'x-real-ip' ? '  ' : null)), {})
+})
+
+test('tituloDaAba: só o membro logado busca o nome; visitante e renovando nem chamam a API', async () => {
+  let chamadas = 0
+  const buscar = async () => {
+    chamadas++
+    return 'Área A'
+  }
+  const formatar = (n) => `${n} — Org`
+  assert.equal(await tituloDaAba('visitante', buscar, 'Comunidade — Org', formatar), 'Comunidade — Org')
+  assert.equal(await tituloDaAba('renovando', buscar, 'Comunidade — Org', formatar), 'Comunidade — Org')
+  assert.equal(chamadas, 0)
+  assert.equal(await tituloDaAba('logado', buscar, 'Comunidade — Org', formatar), 'Área A — Org')
+  assert.equal(chamadas, 1)
+})
+
+test('tituloDaAba: sem nome ou com erro, fica o genérico', async () => {
+  const formatar = (n) => `${n} — Org`
+  assert.equal(await tituloDaAba('logado', async () => null, 'G', formatar), 'G')
+  assert.equal(await tituloDaAba('logado', async () => '   ', 'G', formatar), 'G')
+  assert.equal(await tituloDaAba('logado', async () => { throw new Error('403') }, 'G', formatar), 'G')
 })
