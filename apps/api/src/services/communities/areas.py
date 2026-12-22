@@ -16,6 +16,9 @@ SECOES = ("comunidade", "discipulos", "homens_mulheres", "desafios")
 ICONES = ("book-open", "heart-handshake", "message-circle-question", "sun", "users", "calendar", "pen-line", "church", "flame", "sprout", "compass", "library", "scroll-text", "mountain", "star", "trophy", "flag", "hand-heart", "lightbulb", "megaphone")
 CORES = ("areia", "oliva", "ceu", "terra", "vinho", "mel", "pedra", "musgo")
 FRASE_MAX = 90
+# Teto da ordem: o painel usa 0..9999; a API dá folga, mas nada que estoure o
+# inteiro do banco (Integer de 32 bits).
+ORDEM_MAX = 1_000_000
 
 _CHAVES = ("secao", "ordem", "frase", "icone", "cor")
 
@@ -37,6 +40,8 @@ def validar_campos_area(dados: dict) -> dict:
         if chave == "ordem":
             if valor is not None and (isinstance(valor, bool) or not isinstance(valor, int)):
                 raise _erro("Ordem inválida.")
+            if valor is not None and not 0 <= valor <= ORDEM_MAX:
+                raise _erro(f"A ordem vai de 0 a {ORDEM_MAX}.")
             saida[chave] = valor
             continue
         if valor is not None:

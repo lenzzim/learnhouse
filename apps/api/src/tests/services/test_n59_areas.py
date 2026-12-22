@@ -9,6 +9,7 @@ from src.db.communities.communities import Community, CommunityUpdate
 from src.services.communities.areas import (
     CORES,
     FRASE_MAX,
+    ORDEM_MAX,
     ICONES,
     SECOES,
     validar_campos_area,
@@ -17,6 +18,7 @@ from src.services.communities.communities import update_community
 
 
 def test_listas_fixas():
+    assert ORDEM_MAX == 1_000_000
     assert SECOES == ("comunidade", "discipulos", "homens_mulheres", "desafios")
     assert FRASE_MAX == 90
     assert len(ICONES) >= 15 and len(CORES) >= 6
@@ -68,3 +70,13 @@ async def test_update_community_grava_campos_novos(db, org, admin_user, mock_req
                 admin_user, db,
             )
         assert exc.value.status_code == 400
+
+
+def test_ordem_fica_entre_zero_e_um_milhao():
+    assert validar_campos_area({"ordem": 0})["ordem"] == 0
+    assert validar_campos_area({"ordem": ORDEM_MAX})["ordem"] == ORDEM_MAX
+    assert validar_campos_area({"ordem": None})["ordem"] is None
+    for ruim in (-1, ORDEM_MAX + 1, 2**63, True, "3"):
+        with pytest.raises(HTTPException) as exc:
+            validar_campos_area({"ordem": ruim})
+        assert exc.value.status_code == 400, ruim
