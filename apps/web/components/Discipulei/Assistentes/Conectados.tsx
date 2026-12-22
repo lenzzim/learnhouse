@@ -100,7 +100,7 @@ function Item({ item, token, aoMudar }: { item: ConexaoAssistente; token: string
   )
 }
 
-function ComoConectar() {
+function EnderecoCopiavel() {
   const { t } = useTranslation()
   const endereco = enderecoMcp(typeof window !== 'undefined' ? window.location.origin : '')
 
@@ -114,24 +114,41 @@ function ComoConectar() {
   }
 
   return (
+    <div className="flex w-full max-w-md flex-wrap items-center justify-center gap-2">
+      <code className="min-w-0 break-all rounded-lg bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)]" dir="ltr">
+        {endereco}
+      </code>
+      <button
+        type="button"
+        onClick={copiar}
+        aria-label={`${t('assistentes.lista.copiar')}: ${t('assistentes.lista.endereco')}`}
+        className={`${BOTAO_SECUNDARIO} min-h-11 px-4 text-sm`}
+      >
+        <Copy size={16} aria-hidden="true" />
+        {t('assistentes.lista.copiar')}
+      </button>
+    </div>
+  )
+}
+
+function ComoConectar() {
+  const { t } = useTranslation()
+  return (
     <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[var(--line-strong)] px-4 py-10 text-center">
       <Robot size={28} aria-hidden="true" className="text-[var(--text-3)]" />
       <p className="text-sm font-medium text-[var(--text)]">{t('assistentes.lista.vazio')}</p>
       <p className="max-w-md text-sm text-[var(--text-2)]">{t('assistentes.lista.como')}</p>
-      <div className="flex w-full max-w-md flex-wrap items-center justify-center gap-2">
-        <code className="min-w-0 break-all rounded-lg bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text)]" dir="ltr">
-          {endereco}
-        </code>
-        <button
-          type="button"
-          onClick={copiar}
-          aria-label={`${t('assistentes.lista.copiar')}: ${t('assistentes.lista.endereco')}`}
-          className={`${BOTAO_SECUNDARIO} min-h-11 px-4 text-sm`}
-        >
-          <Copy size={16} aria-hidden="true" />
-          {t('assistentes.lista.copiar')}
-        </button>
-      </div>
+      <EnderecoCopiavel />
+    </div>
+  )
+}
+
+function ConectarOutro() {
+  const { t } = useTranslation()
+  return (
+    <div className="mt-4 flex flex-col items-center gap-3 text-center">
+      <p className="text-sm text-[var(--text-2)]">{t('assistentes.lista.outro')}</p>
+      <EnderecoCopiavel />
     </div>
   )
 }
@@ -171,11 +188,14 @@ export default function Conectados() {
         ) : itens.length === 0 ? (
           <ComoConectar />
         ) : (
-          <ul className={`${PAINEL} divide-y divide-[var(--line)] overflow-hidden`}>
-            {itens.map((c) => (
-              <Item key={c.connection_uuid} item={c} token={token} aoMudar={atualizar} />
-            ))}
-          </ul>
+          <>
+            <ul className={`${PAINEL} divide-y divide-[var(--line)] overflow-hidden`}>
+              {itens.map((c) => (
+                <Item key={c.connection_uuid} item={c} token={token} aoMudar={atualizar} />
+              ))}
+            </ul>
+            <ConectarOutro />
+          </>
         )}
       </div>
     </main>

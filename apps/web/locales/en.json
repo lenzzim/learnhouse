@@ -8069,6 +8069,7 @@
     "lista": {
       "vazio": "No assistants connected yet.",
       "como": "To connect, open your AI assistant, add an MCP connector and paste this address:",
+      "outro": "To connect another assistant, use this address:",
       "endereco": "MCP address",
       "copiar": "Copy",
       "copiado": "Address copied",

@@ -8074,6 +8074,7 @@
     "lista": {
       "vazio": "Aún no hay asistentes conectados.",
       "como": "Para conectar, abre tu asistente de IA, añade un conector MCP y pega esta dirección:",
+      "outro": "Para conectar otro asistente, usa esta dirección:",
       "endereco": "Dirección de la MCP",
       "copiar": "Copiar",
       "copiado": "Dirección copiada",
