@@ -13,12 +13,13 @@ notificação ``programado_falhou``.
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
 from datetime import datetime
 from typing import List, Optional, Set
 from uuid import uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import func, insert
+from sqlalchemy import insert
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 from starlette.requests import Request
@@ -68,6 +69,15 @@ class _Falha(Exception):
         self.motivo = motivo
 
 
+@dataclass
+class _Producao:
+    """Id da discussion que ESTA publicação criou (preenchido assim que o
+    serviço de criação devolve). Nunca se adivinha por autor/espaço: um post
+    manual da mesma pessoa no mesmo intervalo não pode ser adotado."""
+
+    discussion_id: Optional[int] = None
+
+
 def _agora_texto() -> str:
     return str(datetime.now())
 
@@ -105,15 +115,17 @@ def _esquecer_caches_da_sessao(db: AsyncSession) -> None:
 
 
 def _motivo(exc: HTTPException) -> str:
-    detail = exc.detail
-    code = str(detail.get("code") or "") if isinstance(detail, dict) else ""
-    # Filtros de conteúdo e limites de publicação do espaço (moderation.py).
-    if code.startswith("MODERATION_") or exc.status_code == 400:
+    # 400 = conteúdo recusado (filtros). 403/429 (modo lento, limite diário,
+    # e-mail não verificado, conta nova) são limites de publicação, não
+    # moderação de conteúdo.
+    if exc.status_code == 400:
         return FALHA_MODERACAO
     return FALHA_SEM_PERMISSAO
 
 
-async def _publicar(request: Request, db: AsyncSession, sp: ScheduledPost) -> Discussion:
+async def _publicar(
+    request: Request, db: AsyncSession, sp: ScheduledPost, producao: _Producao
+) -> Discussion:
     user = (await db.execute(select(User).where(User.id == sp.author_id))).scalars().first()
     if not user:
         raise _Falha(FALHA_SEM_PERMISSAO)
@@ -139,9 +151,13 @@ async def _publicar(request: Request, db: AsyncSession, sp: ScheduledPost) -> Di
             raise _Falha(FALHA_NOTA)
         # Mesmo caminho do "publicar" do Caderno: conteúdo atual da nota,
         # cópia das imagens e a nota passa a apontar para o post.
+        def _registrar(criada: Discussion) -> None:
+            producao.discussion_id = criada.id
+
         result = await publish_note(
             request, db, autor, note.note_uuid,
             PublishRequest(community_uuid=community.community_uuid, label=sp.label or None),
+            on_discussion=_registrar,
         )
         discussion = (await db.execute(
             select(Discussion).where(Discussion.discussion_uuid == result.discussion_uuid)
@@ -151,28 +167,18 @@ async def _publicar(request: Request, db: AsyncSession, sp: ScheduledPost) -> Di
             request, community.community_uuid, sp.title, sp.content, sp.label or "general",
             autor, db, visibility=DISCUSSION_VISIBILITY_PUBLIC,
         )
+        producao.discussion_id = read.id
         discussion = (await db.execute(select(Discussion).where(Discussion.id == read.id))).scalars().first()
     if discussion is None:  # pragma: no cover - acabou de ser criada
         raise _Falha(FALHA_SEM_PERMISSAO)
     return discussion
 
 
-async def _ultimo_post_do_autor(db: AsyncSession, sp: ScheduledPost) -> int:
-    return int((await db.execute(
-        select(func.max(Discussion.id)).where(
-            Discussion.community_id == sp.community_id, Discussion.author_id == sp.author_id
-        )
-    )).scalar() or 0)
-
-
-async def _post_criado_desde(db: AsyncSession, sp: ScheduledPost, antes: int) -> Optional[Discussion]:
+async def _discussion_produzida(db: AsyncSession, producao: _Producao) -> Optional[Discussion]:
+    if producao.discussion_id is None:
+        return None
     return (await db.execute(
-        select(Discussion).where(
-            Discussion.community_id == sp.community_id,
-            Discussion.author_id == sp.author_id,
-            Discussion.id > antes,
-            Discussion.visibility == DISCUSSION_VISIBILITY_PUBLIC,
-        ).order_by(Discussion.id)
+        select(Discussion).where(Discussion.id == producao.discussion_id)
     )).scalars().first()
 
 
@@ -202,15 +208,53 @@ async def publicar_programado(
     """Publica agora, revalidando tudo. Nunca levanta exceção para quem chamou.
 
     Em falha a sessão sofre ``rollback`` (objetos ORM que quem chamou tinha
-    carregado ficam expirados; recarregue-os se precisar).
+    carregado ficam expirados; recarregue-os se precisar). Só
+    ``asyncio.CancelledError`` (que não é ``Exception``) atravessa.
     """
     if sp.status not in (STATUS_PENDENTE, STATUS_PUBLICANDO):
         return sp
-    request = request or request_de_sistema()
-    _esquecer_caches_da_sessao(db)
-    antes = await _ultimo_post_do_autor(db, sp)
+    scheduled_uuid = sp.scheduled_uuid
+    producao = _Producao()
     try:
-        discussion = await _publicar(request, db, sp)
+        return await _publicar_e_marcar(db, sp, request or request_de_sistema(), producao)
+    except Exception:
+        logger.exception("Falha ao concluir o programado %s", scheduled_uuid)
+        return await _encerrar_com_erro_interno(db, sp, producao, scheduled_uuid)
+
+
+async def _encerrar_com_erro_interno(
+    db: AsyncSession, sp: ScheduledPost, producao: _Producao, scheduled_uuid: str
+) -> ScheduledPost:
+    """Melhor esforço quando até o registro do resultado falhou (ex.: banco)."""
+    try:
+        await db.rollback()
+        await db.refresh(sp)
+        if sp.status in (STATUS_PENDENTE, STATUS_PUBLICANDO):
+            if producao.discussion_id is not None:
+                sp.status = STATUS_PUBLICADO
+                sp.discussion_id = producao.discussion_id
+                sp.failure_reason = None
+                sp.updated_at = _agora_texto()
+                db.add(sp)
+                await db.commit()
+                await db.refresh(sp)
+            else:
+                return await _marcar_falha(db, sp, FALHA_SEM_PERMISSAO)
+    except Exception:
+        logger.exception("Não foi possível registrar o resultado do programado %s", scheduled_uuid)
+        try:
+            await db.rollback()
+        except Exception:
+            logger.exception("Rollback falhou para o programado %s", scheduled_uuid)
+    return sp
+
+
+async def _publicar_e_marcar(
+    db: AsyncSession, sp: ScheduledPost, request: Request, producao: _Producao
+) -> ScheduledPost:
+    _esquecer_caches_da_sessao(db)
+    try:
+        discussion = await _publicar(request, db, sp, producao)
     except Exception as exc:
         if isinstance(exc, _Falha):
             motivo = exc.motivo
@@ -222,8 +266,9 @@ async def publicar_programado(
         await db.rollback()
         await db.refresh(sp)
         # Erro depois de o post já estar no ar (ex.: cópia de imagem da nota):
-        # não dá para dizer que falhou; segue como publicado.
-        discussion = await _post_criado_desde(db, sp, antes)
+        # não dá para dizer que falhou; segue como publicado. Só vale o post
+        # que esta publicação criou (id registrado), nunca um post alheio.
+        discussion = await _discussion_produzida(db, producao)
         if discussion is None:
             return await _marcar_falha(db, sp, motivo)
         logger.warning("Programado %s saiu, mas com erro depois de publicar", sp.scheduled_uuid)

@@ -695,3 +695,73 @@ async def test_desligado_sem_env(monkeypatch):
     finally:
         await agendador.stop_scheduler()
     assert agendador._task is None
+
+
+# ---------------------------------------------------------------------------
+# Publicador: casos de borda (Task 3b)
+# ---------------------------------------------------------------------------
+
+from src.db.communities.programados import STATUS_PENDENTE  # noqa: E402
+
+
+async def test_falha_nao_adota_post_manual_do_autor(db, mundo, sem_efeitos_externos):
+    m = mundo
+    autor_id = m["mantenedor"].id
+    r = await _agendar(db, m["mantenedor"], "community_geral", _novo(title="Aviso", content="Corpo", is_aviso=True))
+    original = publicador.create_discussion
+
+    async def manual_e_recusa(request, community_uuid, title, content, label, user, session, **kw):
+        # A pessoa publica um post por conta própria enquanto o programado sai...
+        await original(request, community_uuid, "Post manual", "Texto", "general", user, session)
+        # ...e o programado é recusado.
+        raise HTTPException(status_code=400, detail={"code": "MODERATION_BLOCKED_WORD"})
+
+    with patch.object(publicador, "create_discussion", new=manual_e_recusa):
+        sp = await publicador.publicar_programado(db, await _row(db, r.scheduled_uuid))
+    assert sp.status == STATUS_FALHOU
+    assert sp.discussion_id is None
+    assert sp.failure_reason == "conteúdo recusado pela moderação"
+    manual = (await db.exec(select(Discussion).where(Discussion.author_id == autor_id))).one()
+    assert manual.title == "Post manual" and not manual.is_pinned
+    assert await _avisados(db) == []
+    assert len(await _falhas(db)) == 1
+
+
+@pytest.mark.parametrize("status, esperado", [
+    pytest.param(403, "sem permissão para publicar neste espaço", id="403"),
+    pytest.param(429, "sem permissão para publicar neste espaço", id="429"),
+    pytest.param(400, "conteúdo recusado pela moderação", id="400"),
+])
+async def test_limite_de_postagem_nao_vira_motivo_de_moderacao(db, mundo, sem_efeitos_externos, status, esperado):
+    m = mundo
+    r = await _agendar(db, m["membro"], "community_geral", _novo(title="Oi", content="Corpo"))
+
+    async def recusa(*a, **kw):
+        raise HTTPException(status_code=status, detail={"code": "MODERATION_LIMIT"})
+
+    with patch.object(publicador, "create_discussion", new=recusa):
+        sp = await publicador.publicar_programado(db, await _row(db, r.scheduled_uuid))
+    assert sp.status == STATUS_FALHOU and sp.failure_reason == esperado
+
+
+async def test_publicar_programado_nao_levanta_em_erro_de_banco(db, mundo, sem_efeitos_externos):
+    m = mundo
+    r = await _agendar(db, m["membro"], "community_geral", _novo(title="Oi", content="Corpo"))
+    real = db.commit
+    estado = {"falhou": False}
+
+    async def commit_que_quebra_uma_vez():
+        # Quebra só ao gravar o resultado (programado já marcado como publicado).
+        if not estado["falhou"] and any(
+            isinstance(o, ScheduledPost) and o.status == STATUS_PUBLICADO for o in db.dirty
+        ):
+            estado["falhou"] = True
+            raise RuntimeError("banco indisponível")
+        await real()
+
+    with patch.object(db, "commit", new=commit_que_quebra_uma_vez):
+        sp = await publicador.publicar_programado(db, await _row(db, r.scheduled_uuid))
+    assert estado["falhou"]
+    # Nunca fica preso em pendente/publicando: o post saiu, então registra publicado.
+    assert sp.status == STATUS_PUBLICADO
+    assert sp.discussion_id == (await db.exec(select(Discussion))).one().id
