@@ -284,6 +284,17 @@ async def update_community(
         await validate_space_usergroup(db_session, community.org_id, incoming)
         community.moderation_settings = incoming
 
+    # N59: campos de apresentação da área, só os enviados.
+    from src.services.communities.areas import validar_campos_area
+
+    enviados = {
+        k: v
+        for k, v in community_object.model_dump(exclude_unset=True).items()
+        if k in ("secao", "ordem", "frase", "icone", "cor")
+    }
+    for chave, valor in validar_campos_area(enviados).items():
+        setattr(community, chave, valor)
+
     community.update_date = str(datetime.now())
 
     db_session.add(community)

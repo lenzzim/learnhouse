@@ -1,5 +1,5 @@
 from typing import Optional, List, Dict, Any
-from sqlalchemy import Column, ForeignKey, Index, Integer, Text, JSON
+from sqlalchemy import Column, ForeignKey, Index, Integer, String, Text, JSON
 from sqlmodel import Field, SQLModel
 
 
@@ -42,6 +42,12 @@ class Community(CommunityBase, table=True):
     moderation_settings: Optional[Dict[str, Any]] = Field(
         default=None, sa_column=Column(JSON, nullable=True)
     )
+    # N59: apresentação da área (seção, ordem, frase, ícone e cor), todos opcionais.
+    secao: Optional[str] = Field(default=None, sa_column=Column(String(20), nullable=True))
+    ordem: Optional[int] = Field(default=None, sa_column=Column(Integer, nullable=True))
+    frase: Optional[str] = Field(default=None, sa_column=Column(String(90), nullable=True))
+    icone: Optional[str] = Field(default=None, sa_column=Column(String(40), nullable=True))
+    cor: Optional[str] = Field(default=None, sa_column=Column(String(20), nullable=True))
     creation_date: str = ""
     update_date: str = ""
 
@@ -57,6 +63,11 @@ class CommunityUpdate(SQLModel):
     public: Optional[bool] = None
     moderation_words: Optional[List[str]] = None
     moderation_settings: Optional[Dict[str, Any]] = None
+    secao: Optional[str] = None
+    ordem: Optional[int] = None
+    frase: Optional[str] = None
+    icone: Optional[str] = None
+    cor: Optional[str] = None
 
 
 class CommunityAudience(SQLModel):
@@ -76,6 +87,11 @@ class CommunityRead(CommunityBase):
     community_uuid: str
     moderation_words: List[str] = []
     moderation_settings: Optional[Dict[str, Any]] = None
+    secao: Optional[str] = None
+    ordem: Optional[int] = None
+    frase: Optional[str] = None
+    icone: Optional[str] = None
+    cor: Optional[str] = None
     creation_date: str
     update_date: str
     audience: Optional[CommunityAudience] = None
