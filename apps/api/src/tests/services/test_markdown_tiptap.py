@@ -112,3 +112,43 @@ def test_ida_e_volta_preserva_texto():
     )
     volta = tiptap_to_markdown(markdown_para_tiptap(md))
     assert volta.strip() == md.strip()
+
+
+# --- entradas patologicas: sem RecursionError e em tempo linear ---
+
+import time
+
+_PATOLOGICAS = {
+    "negritos_repetidos": "**a** " * 8000,
+    "italicos_repetidos": "*a* " * 12000,
+    "asterisco_final": "a*" * 25000,
+    "asterisco_aberto": "*a " * 16000,
+    "colchetes": "[" * 49000,
+    "links_repetidos": "[a](https://exemplo.test) " * 1900,
+    "citacoes_aninhadas": "> " * 24000 + "x",
+    "citacoes_em_linhas": "\n".join("> " * i + "x" for i in range(1, 220)),
+    "listas_longas": "- a\n" * 12000,
+}
+
+
+@pytest.mark.parametrize("nome", list(_PATOLOGICAS))
+def test_entrada_patologica_nao_quebra_nem_demora(nome):
+    md = _PATOLOGICAS[nome]
+    assert len(md) <= 50_000
+    inicio = time.perf_counter()
+    doc = json.loads(markdown_para_tiptap(md))
+    assert time.perf_counter() - inicio < 1.0
+    assert doc["type"] == "doc" and doc["content"]
+
+
+def test_citacao_muito_aninhada_vira_texto():
+    raw = markdown_para_tiptap("> > > > > > x")
+    assert raw.count('"blockquote"') <= 3
+    assert "x" in raw
+
+
+def test_emphasis_mista_e_nao_fechada():
+    p = _blocos("a **b *c* d** e *solto")[0]
+    assert _texto(p) == "a b c d e *solto"
+    c = next(n for n in p["content"] if n["text"] == "c")
+    assert {m["type"] for m in c["marks"]} == {"bold", "italic"}

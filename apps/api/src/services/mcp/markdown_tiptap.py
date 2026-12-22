@@ -16,45 +16,138 @@ _ITEM_LISTA = re.compile(r"^[-*]\s+(.*)$")
 _ITEM_NUMERADO = re.compile(r"^\d+[.)]\s+(.*)$")
 _CITACAO = re.compile(r"^>\s?(.*)$")
 
-# link ([t](url), sem "!" antes), negrito e itálico; vale o que começa antes
-_LINK = re.compile(r"(?<!!)\[([^\[\]]+)\]\(([^()\s]+)\)")
-_NEGRITO = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*")
-_ITALICO = re.compile(r"(?<!\*)\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?!\*)")
+def _texto(texto: str, marcas: List[dict]) -> dict:
+    no = {"type": "text", "text": texto}
+    if marcas:
+        no["marks"] = marcas
+    return no
+
+
+_MAX_TEXTO_LINK = 500
+_MAX_URL_LINK = 2000
+_MAX_ANINHAMENTO_CITACAO = 3
 
 
 def _href_seguro(href: str) -> bool:
     return href.lower().startswith(("http://", "https://", "mailto:"))
 
 
-def _texto(texto: str, marcas: List[dict]) -> dict:
-    no = {"type": "text", "text": texto}
-    if marcas:
-        no["marks"] = [dict(m) for m in marcas]
-    return no
+def _achar_links(s: str):
+    """Links ``[t](url)`` (sem ``!`` antes), com buscas limitadas: tempo linear.
 
-
-def _inline(texto: str, marcas: Optional[List[dict]] = None) -> List[dict]:
-    marcas = marcas or []
-    achados = []
-    for tipo, regex in (("link", _LINK), ("bold", _NEGRITO), ("italic", _ITALICO)):
-        m = regex.search(texto)
-        if m:
-            achados.append((m.start(), tipo, m))
-    if not achados:
-        return [_texto(texto, marcas)] if texto else []
-    # o mais cedo; em empate, o mais longo (negrito antes de itálico)
-    achados.sort(key=lambda a: (a[0], -(a[2].end() - a[0])))
-    inicio, tipo, m = achados[0]
-    nos = _inline(texto[:inicio], marcas)
-    if tipo == "link":
-        if _href_seguro(m.group(2)):
-            marca = {"type": "link", "attrs": {"href": m.group(2)}}
-            nos += _inline(m.group(1), marcas + [marca])
+    Devolve (links seguros, intervalos literais). Link com esquema inseguro
+    fica como texto literal e não é interpretado por dentro.
+    """
+    links = []  # (inicio, fim_texto, fim_total, href)
+    literais = []  # (inicio, fim)
+    n = len(s)
+    i = 0
+    while i < n:
+        i = s.find("[", i)
+        if i < 0:
+            break
+        if i > 0 and s[i - 1] == "!":
+            i += 1
+            continue
+        j = s.find("]", i + 1, i + 2 + _MAX_TEXTO_LINK)
+        if j < 0 or j == i + 1 or s[j + 1:j + 2] != "(" or "[" in s[i + 1:j]:
+            i += 1
+            continue
+        k = s.find(")", j + 2, j + 3 + _MAX_URL_LINK)
+        url = s[j + 2:k] if k > 0 else ""
+        if k < 0 or not url or "(" in url or any(c.isspace() for c in url):
+            i += 1
+            continue
+        if _href_seguro(url):
+            links.append((i, j, k + 1, url))
         else:
-            nos.append(_texto(m.group(0), marcas))
-    else:
-        nos += _inline(m.group(1), marcas + [{"type": tipo}])
-    return nos + _inline(texto[m.end():], marcas)
+            literais.append((i, k + 1))
+        i = k + 1
+    return links, literais
+
+
+def _delimitadores(s: str, ignorar: List[tuple]) -> List[tuple]:
+    """Pares de ``**``/``*`` em uma passada (pilha por tipo): (inicio, tamanho, tipo)."""
+    n = len(s)
+    pilhas = {"bold": [], "italic": []}
+    pares = []
+    ign = iter(ignorar)
+    atual = next(ign, None)
+    i = 0
+    while i < n:
+        if atual and i >= atual[0]:
+            i = max(i, atual[1])
+            atual = next(ign, None)
+            continue
+        if s[i] != "*":
+            i += 1
+            continue
+        fim = i
+        while fim < n and s[fim] == "*":
+            fim += 1
+        abre = fim < n and not s[fim].isspace()
+        fecha = i > 0 and not s[i - 1].isspace()
+        pos = i
+        while pos < fim:
+            tam = 2 if fim - pos >= 2 else 1
+            tipo = "bold" if tam == 2 else "italic"
+            if fecha and pilhas[tipo]:
+                pares.append((pilhas[tipo].pop(), tam, tipo))
+                pares.append((pos, tam, tipo))
+            elif abre:
+                pilhas[tipo].append(pos)
+            pos += tam
+        i = fim
+    return pares
+
+
+def _inline(texto: str) -> List[dict]:
+    """Texto inline -> nós; uma passada, sem recursão."""
+    if not texto:
+        return []
+    links, literais = _achar_links(texto)
+    # delimitadores de link e intervalos que o ``*`` deve pular (links já tratados)
+    cortes = []  # (inicio, fim, acao)
+    for ini, fim_t, fim, href in links:
+        cortes.append((ini, ini + 1, ("abre_link", href)))
+        cortes.append((fim_t, fim, ("fecha_link", None)))
+    ignorar = sorted(
+        [(a, b) for a, b in literais]
+        + [(ini, ini + 1) for ini, _, _, _ in links]
+        + [(fim_t, fim) for _, fim_t, fim, _ in links]
+    )
+    for ini, tam, tipo in _delimitadores(texto, ignorar):
+        cortes.append((ini, ini + tam, ("alterna", tipo)))
+    cortes.sort(key=lambda c: c[0])
+
+    nos: List[dict] = []
+    ativo = {"bold": False, "italic": False}
+    href_atual = None
+
+    def emitir(trecho: str):
+        if not trecho:
+            return
+        marcas = []
+        if ativo["bold"]:
+            marcas.append({"type": "bold"})
+        if ativo["italic"]:
+            marcas.append({"type": "italic"})
+        if href_atual:
+            marcas.append({"type": "link", "attrs": {"href": href_atual}})
+        nos.append(_texto(trecho, marcas))
+
+    pos = 0
+    for ini, fim, (acao, valor) in cortes:
+        emitir(texto[pos:ini])
+        pos = fim
+        if acao == "alterna":
+            ativo[valor] = not ativo[valor]
+        elif acao == "abre_link":
+            href_atual = valor
+        else:
+            href_atual = None
+    emitir(texto[pos:])
+    return nos
 
 
 def _paragrafo(linhas: List[str]) -> dict:
@@ -66,7 +159,7 @@ def _paragrafo(linhas: List[str]) -> dict:
     return {"type": "paragraph", "content": nos} if nos else {"type": "paragraph"}
 
 
-def _blocos(linhas: List[str]) -> List[dict]:
+def _blocos(linhas: List[str], nivel: int = 0) -> List[dict]:
     blocos: List[dict] = []
     i = 0
     n = len(linhas)
@@ -84,12 +177,12 @@ def _blocos(linhas: List[str]) -> List[dict]:
             })
             i += 1
             continue
-        if _CITACAO.match(linha):
+        if nivel < _MAX_ANINHAMENTO_CITACAO and _CITACAO.match(linha):
             internas = []
             while i < n and _CITACAO.match(linhas[i]):
                 internas.append(_CITACAO.match(linhas[i]).group(1))
                 i += 1
-            blocos.append({"type": "blockquote", "content": _blocos(internas) or [{"type": "paragraph"}]})
+            blocos.append({"type": "blockquote", "content": _blocos(internas, nivel + 1) or [{"type": "paragraph"}]})
             continue
         for regex, tipo in ((_ITEM_LISTA, "bulletList"), (_ITEM_NUMERADO, "orderedList")):
             if regex.match(linha):
@@ -102,7 +195,8 @@ def _blocos(linhas: List[str]) -> List[dict]:
         else:
             para = []
             while i < n and linhas[i].strip() and not (
-                _TITULO.match(linhas[i]) or _CITACAO.match(linhas[i])
+                _TITULO.match(linhas[i])
+                or (nivel < _MAX_ANINHAMENTO_CITACAO and _CITACAO.match(linhas[i]))
                 or _ITEM_LISTA.match(linhas[i]) or _ITEM_NUMERADO.match(linhas[i])
             ):
                 para.append(linhas[i])
