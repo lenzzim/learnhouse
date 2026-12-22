@@ -285,6 +285,11 @@ async def _publicar_e_marcar(
 
     if sp.is_aviso:
         await _fixar_e_notificar(request, db, sp, discussion)
+        # O rollback de uma falha ao fixar/notificar expira ``sp``: devolve carregado.
+        try:
+            await db.refresh(sp)
+        except Exception:
+            logger.exception("Não consegui recarregar o programado %s após o aviso", sp.scheduled_uuid)
     return sp
 
 

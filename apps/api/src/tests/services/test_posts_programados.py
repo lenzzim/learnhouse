@@ -765,3 +765,16 @@ async def test_publicar_programado_nao_levanta_em_erro_de_banco(db, mundo, sem_e
     # Nunca fica preso em pendente/publicando: o post saiu, então registra publicado.
     assert sp.status == STATUS_PUBLICADO
     assert sp.discussion_id == (await db.exec(select(Discussion))).one().id
+
+
+async def test_tick_conta_aviso_publicado_mesmo_se_fixar_falha(db, mundo, fabrica, sem_efeitos_externos):
+    m = mundo
+    r = await _agendar(db, m["mantenedor"], "community_geral", _novo("2026-12-22T07:00", title="Aviso", is_aviso=True))
+
+    async def fixar_quebra(*a, **kw):
+        raise RuntimeError("falha ao fixar")
+
+    with patch.object(publicador, "pin_discussion", new=fixar_quebra):
+        assert await agendador.run_tick(DEPOIS, session_factory=fabrica) == 1
+    sp = await _row(db, r.scheduled_uuid)
+    assert sp.status == STATUS_PUBLICADO and sp.discussion_id

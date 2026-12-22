@@ -80,8 +80,17 @@ async def _publicar_um(session_factory, sp_id: int) -> bool:
         sp = (await db.execute(select(ScheduledPost).where(ScheduledPost.id == sp_id))).scalars().first()
         if sp is None:  # pragma: no cover - acabou de ser reivindicado
             return False
-        sp = await publicar_programado(db, sp)
-        return sp.status == STATUS_PUBLICADO
+        await publicar_programado(db, sp)
+        # ``sp`` pode voltar expirado (rollback): relê o status com select novo.
+        try:
+            await db.rollback()
+            status = (await db.execute(
+                select(ScheduledPost.status).where(ScheduledPost.id == sp_id)
+            )).scalar()
+        except Exception:
+            logger.exception("Não consegui reler o status do programado %s", sp_id)
+            return False
+        return status == STATUS_PUBLICADO
 
 
 async def run_tick(agora: Optional[datetime] = None, session_factory=None) -> int:
