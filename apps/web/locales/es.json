@@ -8031,5 +8031,15 @@
       "moderadores_ajuda": "Quien está en este grupo ve la cola, oculta contenido, avisa y quita personas. Los autores del blog no moderan por eso. Para agregar o quitar a alguien, edita el grupo en Usuarios › Grupos."
     },
     "interacao_indisponivel": "No es posible comentar ni reaccionar a este contenido."
+  },
+  "entrada": {
+    "rotulo": "Comunidad cristiana",
+    "titulo": "Discipulei es un lugar para leer la Biblia, escribir lo que Dios te habla y caminar junto a otros discípulos.",
+    "descricao": "Las conversaciones de la comunidad son para quien tiene cuenta. Entra o crea la tuya para leer, publicar y orar juntos.",
+    "entrar": "Entrar",
+    "criar_conta": "Crear cuenta",
+    "areas_titulo": "Áreas de la comunidad",
+    "areas_descricao": "Cada área tiene su tema. Entra para ver las conversaciones.",
+    "convite_fim": "¿Listo para participar?"
   }
 }

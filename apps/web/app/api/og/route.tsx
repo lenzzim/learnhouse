@@ -2,27 +2,33 @@
  * Imagem de prévia de link (Open Graph) da comunidade (Discipulei, item 3.4).
  *
  * P&B, tipográfica: marca, título e espaço. O título e o espaço NUNCA vêm da
- * URL: o servidor busca a discussão/espaço sem sessão (como um visitante). Se
- * não for público (espaço restrito, desafio só para inscritos, nota privada,
- * inexistente), a imagem é a genérica, sem título nem trecho. Assim ninguém
- * monta uma prévia com texto inventado e nada privado vai para o WhatsApp.
+ * URL nem da sessão. N59: o visitante não lê a comunidade, então a imagem só
+ * usa rotas públicas que não mostram conteúdo (ver `fonteOg`):
  *
- *   /api/og                          genérica
- *   /api/og?tipo=comunidades         lista de espaços
- *   /api/og?tipo=espaco&c=<id>       espaço público
- *   /api/og?tipo=discussao&d=<id>    discussão pública
+ *   /api/og                                  genérica
+ *   /api/og?tipo=comunidades                 frase fixa
+ *   /api/og?tipo=espaco&o=<org>&c=<id>       nome da área, se está na vitrine
+ *   /api/og?tipo=discussao&o=<org>&d=<id>    título do post, se o autor o
+ *                                            compartilhou (/compartilhado);
+ *                                            o espaço só se está na vitrine
+ *
+ * Qualquer outra coisa (área fora da vitrine, post não compartilhável,
+ * inexistente, org desconhecida, erro) cai na imagem genérica.
  */
 
 import { ImageResponse } from 'next/og'
 import type { NextRequest } from 'next/server'
-import { getCommunity } from '@services/communities/communities'
-import { getDiscussion } from '@services/communities/discussions'
+import { getOrganizationContextInfo } from '@services/organizations/orgs'
+import { obterPostCompartilhado } from '@services/communities/membros'
+import { obterVitrine } from '@services/communities/vitrine'
+import { fonteOg } from '@/lib/discipulei/entrada'
 
 export const dynamic = 'force-dynamic'
 
 const LARGURA = 1200
 const ALTURA = 630
 const ID_VALIDO = /^[A-Za-z0-9-]{8,64}$/
+const ORG_VALIDA = /^[A-Za-z0-9_-]{1,64}$/
 
 function cortar(texto: string, max: number): string {
   const t = texto.replace(/\s+/g, ' ').trim()
@@ -30,55 +36,46 @@ function cortar(texto: string, max: number): string {
   return t.length > max ? `${t.slice(0, max - 3).trimEnd()}...` : t
 }
 
-async function dadosPublicos(req: NextRequest): Promise<{ titulo: string | null; espaco: string | null }> {
+type Dados = { titulo: string | null; espaco: string | null }
+const NADA: Dados = { titulo: null, espaco: null }
+
+async function idDaOrg(slug: string | null): Promise<number | null> {
+  if (!slug || !ORG_VALIDA.test(slug)) return null
+  const org = await getOrganizationContextInfo(slug, { revalidate: 120, tags: ['organizations'] })
+  return Number.isInteger(org?.id) ? org.id : null
+}
+
+async function dadosPublicos(req: NextRequest): Promise<Dados> {
   const p = req.nextUrl.searchParams
-  const tipo = p.get('tipo')
+  const fonte = fonteOg(p.get('tipo'))
   try {
-    if (tipo === 'discussao') {
-      const id = p.get('d') || ''
-      if (!ID_VALIDO.test(id)) return { titulo: null, espaco: null }
-      // Sem token de propósito: só o que é público.
-      const d = await getDiscussion(`discussion_${id}`, null)
-      if (!d || d.visibility === 'private') return { titulo: null, espaco: null }
-      return { titulo: cortar(d.title || '', 110), espaco: null }
-    }
-    if (tipo === 'espaco') {
+    if (fonte === 'fixa') return { titulo: 'Espaços da comunidade', espaco: null }
+    if (fonte === 'vitrine') {
       const id = p.get('c') || ''
-      if (!ID_VALIDO.test(id)) return { titulo: null, espaco: null }
-      const c = await getCommunity(`community_${id}`, null)
-      if (!c?.public) return { titulo: null, espaco: null }
-      return { titulo: cortar(c.name || '', 80), espaco: null }
+      if (!ID_VALIDO.test(id)) return NADA
+      const orgId = await idDaOrg(p.get('o'))
+      if (!orgId) return NADA
+      const area = (await obterVitrine(orgId)).find((a) => a.community_uuid === `community_${id}`)
+      return area ? { titulo: cortar(area.name, 80), espaco: null } : NADA
     }
-    if (tipo === 'comunidades') return { titulo: 'Espaços da comunidade', espaco: null }
+    if (fonte === 'compartilhado') {
+      const id = p.get('d') || ''
+      if (!ID_VALIDO.test(id)) return NADA
+      const orgId = await idDaOrg(p.get('o'))
+      if (!orgId) return NADA
+      const post = await obterPostCompartilhado(orgId, `discussion_${id}`)
+      if (!post?.title) return NADA
+      const area = (await obterVitrine(orgId)).find((a) => a.community_uuid === post.community_uuid)
+      return { titulo: cortar(post.title, 110), espaco: area ? cortar(area.name, 60) : null }
+    }
   } catch {
-    // Negado ou inexistente para visitante: genérica.
+    // Negado, inexistente ou API fora: genérica.
   }
-  return { titulo: null, espaco: null }
+  return NADA
 }
 
 export async function GET(req: NextRequest) {
-  const { titulo: tituloBruto, espaco: espacoBruto } = await dadosPublicos(req)
-  let titulo = tituloBruto
-  let espaco = espacoBruto
-
-  // Discussão pública: o nome do espaço vem de `c`, mas só se o espaço também
-  // for público para visitantes e for mesmo o espaço da discussão.
-  const p = req.nextUrl.searchParams
-  if (p.get('tipo') === 'discussao' && titulo) {
-    const c = p.get('c') || ''
-    if (ID_VALIDO.test(c)) {
-      try {
-        const [comunidade, d] = await Promise.all([
-          getCommunity(`community_${c}`, null),
-          getDiscussion(`discussion_${p.get('d')}`, null),
-        ])
-        if (comunidade?.public && d?.community_id === comunidade.id) espaco = cortar(comunidade.name || '', 60)
-      } catch {
-        espaco = null
-      }
-    }
-  }
-  if (!titulo) espaco = null
+  const { titulo, espaco } = await dadosPublicos(req)
 
   return new ImageResponse(
     (

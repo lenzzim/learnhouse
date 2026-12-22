@@ -251,8 +251,8 @@ export function BarraLateral({
               </Link>
             </li>
           )}
-          {/* Agenda é aberta: aparece também para visitantes. */}
-          {(
+          {/* N59: a Agenda fecha junto com a comunidade; só para quem entrou. */}
+          {autenticado && (
             <li>
               <Link
                 href={getUriWithOrg(orgslug, '/agenda')}

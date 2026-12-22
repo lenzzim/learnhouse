@@ -1,6 +1,6 @@
 import { getOrganizationContextInfo } from '@services/organizations/orgs'
 import { Metadata } from 'next'
-import { getServerSession } from '@/lib/auth/server'
+import { exigirLogin } from '@/lib/discipulei/entrada.server'
 import { getCommunities } from '@services/communities/communities'
 import { getOrgSeoConfig, buildPageTitle, buildBreadcrumbJsonLd } from '@/lib/seo/utils'
 import { getServerCanonicalUrl } from '@/lib/seo/utils.server'
@@ -29,18 +29,15 @@ export async function generateMetadata(props: MetadataProps): Promise<Metadata> 
   // Prévia de link P&B gerada (item 3.4); o que não é público vira a genérica.
   const og = await imagensOg(params.orgslug, { tipo: 'comunidades' }, org.name)
 
+  // N59: a comunidade é só para quem tem login; fora dos buscadores.
   return {
     title,
     description,
     robots: {
-      index: !seoConfig.noindex_communities,
-      follow: true,
+      index: false,
+      follow: false,
       nocache: true,
-      googleBot: {
-        index: !seoConfig.noindex_communities,
-        follow: true,
-        'max-image-preview': 'large',
-      },
+      googleBot: { index: false, follow: false },
     },
     alternates: {
       canonical,
@@ -63,9 +60,10 @@ export async function generateMetadata(props: MetadataProps): Promise<Metadata> 
 }
 
 const CommunitiesPage = async (params: any) => {
-  const session = await getServerSession()
-  const access_token = session?.tokens?.access_token
   const orgslug = (await params.params).orgslug
+  // N59: visitante vai para o login e volta para cá.
+  const session = await exigirLogin('/communities')
+  const access_token = session?.tokens?.access_token
   const org = await getOrganizationContextInfo(orgslug, {
     revalidate: 120,
     tags: ['organizations'],

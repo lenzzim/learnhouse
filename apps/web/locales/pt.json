@@ -8026,5 +8026,15 @@
       "moderadores_ajuda": "Quem está neste grupo vê a fila, oculta conteúdo, avisa e remove pessoas. Os autores do blog não moderam por isso. Para incluir ou tirar alguém, edite o grupo em Usuários › Grupos."
     },
     "interacao_indisponivel": "Não é possível comentar ou reagir neste conteúdo."
+  },
+  "entrada": {
+    "rotulo": "Comunidade cristã",
+    "titulo": "O Discipulei é um lugar para ler a Bíblia, escrever o que Deus fala e caminhar junto com outros discípulos.",
+    "descricao": "As conversas da comunidade são para quem tem conta. Entre ou crie a sua para ler, publicar e orar junto.",
+    "entrar": "Entrar",
+    "criar_conta": "Criar conta",
+    "areas_titulo": "Áreas da comunidade",
+    "areas_descricao": "Cada área tem um assunto. Entre para ver as conversas.",
+    "convite_fim": "Pronto para participar?"
   }
 }

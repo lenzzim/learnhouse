@@ -8026,5 +8026,15 @@
       "moderadores_ajuda": "People in this group see the queue, hide content, warn and remove people. Blog authors do not moderate because of that. To add or remove someone, edit the group in Users › Groups."
     },
     "interacao_indisponivel": "You can't comment on or react to this content."
+  },
+  "entrada": {
+    "rotulo": "Christian community",
+    "titulo": "Discipulei is a place to read the Bible, write what God is saying and walk together with other disciples.",
+    "descricao": "Community conversations are for people with an account. Sign in or create yours to read, post and pray together.",
+    "entrar": "Sign in",
+    "criar_conta": "Create account",
+    "areas_titulo": "Community areas",
+    "areas_descricao": "Each area has its own topic. Sign in to see the conversations.",
+    "convite_fim": "Ready to join in?"
   }
 }
