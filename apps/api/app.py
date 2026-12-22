@@ -10,7 +10,7 @@
 #  ↳ Created and maintained by @swve © 2022–present
 
 import logging
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 
 import uvicorn
 import sentry_sdk
@@ -27,6 +27,7 @@ from src.core.middleware.cors import configure_cors
 from src.router import v1_router
 from src.routers.content_files import router as content_files_router
 from src.routers.local_content import router as local_content_router
+from src.services.mcp.config import mcp_ligado
 
 
 learnhouse_config: LearnHouseConfig = get_learnhouse_config()
@@ -133,7 +134,11 @@ if learnhouse_config.general_config.sentry_config.dsn:
 async def lifespan(application: FastAPI):
     await startup_app(application)()
     try:
-        yield
+        # MCP (N58): a app do SDK não roda o próprio lifespan; o gerenciador de
+        # sessões dela é ligado aqui quando o servidor foi montado.
+        ponto_mcp = getattr(application.state, "mcp", None)
+        async with (ponto_mcp.rodando() if ponto_mcp is not None else nullcontext()):
+            yield
     finally:
         await shutdown_app(application)()
 
@@ -162,6 +167,13 @@ else:
     app.include_router(local_content_router)
 
 app.include_router(v1_router)
+
+# Servidor MCP dos assistentes (N58): desligado por padrão. O SDK `mcp` só é
+# importado quando ligado, então a API sobe sem ele.
+if mcp_ligado():
+    from src.services.mcp.servidor import montar as montar_mcp
+
+    montar_mcp(app)
 
 
 @app.get("/")
