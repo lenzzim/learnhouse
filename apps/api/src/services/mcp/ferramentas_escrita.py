@@ -33,7 +33,7 @@ from src.db.communities.programados import (
     ScheduledPostUpdate,
     VIA_MCP,
 )
-from src.db.notes import Note
+from src.db.notes import Note, NoteAttachment
 from src.security.rbac import AccessAction, check_resource_access
 from src.services.communities import programados as servico_programados
 from src.services.communities.discussions import edicoes_restantes, update_discussion
@@ -195,6 +195,16 @@ async def _meu_programado(db, ctx: ContextoMcp, programado: str) -> ScheduledPos
     if linha is None or _escopo_do_programado(bool(linha.is_aviso)) not in ctx.escopos:
         raise RecusaMcp(MSG_PROGRAMADO)
     return linha
+
+
+async def _arquivo_em_uso(db, chave: str) -> bool:
+    """Se algum anexo gravado aponta para o arquivo ``chave`` (na dúvida, sim: melhor órfão que post quebrado)."""
+    try:
+        return (
+            await db.execute(select(NoteAttachment.id).where(NoteAttachment.storage_key == chave))
+        ).first() is not None
+    except Exception:
+        return True
 
 
 def _resposta(sp: ScheduledPostRead) -> dict[str, Any]:
@@ -471,7 +481,8 @@ async def editar_post(
                 )
         except BaseException as exc:
             await db.rollback()
-            if arquivo is not None:
+            # Se a edição já foi gravada (falha depois do commit), o anexo existe e o arquivo fica.
+            if arquivo is not None and not await _arquivo_em_uso(db, arquivo):
                 await imagens.apagar_arquivo(arquivo)
             if isinstance(exc, ValueError):
                 raise RecusaMcp(str(exc)) from None

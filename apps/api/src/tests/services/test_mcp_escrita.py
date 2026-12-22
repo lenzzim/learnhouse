@@ -737,3 +737,26 @@ async def test_editar_post_recusado_nao_deixa_arquivo(aplicacao, db, org, regula
     assert armazenamento == {}
     assert (await db.exec(select(NoteAttachment))).all() == []
     assert await _acoes(db) == []
+
+
+async def test_editar_post_falha_depois_de_gravar_mantem_o_arquivo(aplicacao, db, org, regular_user, armazenamento):
+    """Se a edição já foi gravada e algo falha depois, o arquivo do anexo gravado não é apagado."""
+    from src.services.mcp import ferramentas_escrita
+
+    espaco = await _preparar(db, org, regular_user)
+    await _post(db, espaco, regular_user.id, "discussion_meu")
+    original = ferramentas_escrita.update_discussion
+
+    async def grava_e_falha(*args, **kwargs):
+        await original(*args, **kwargs)
+        raise RuntimeError("falha depois do commit")
+
+    with patch.object(ferramentas_escrita, "update_discussion", new=grava_e_falha):
+        r = await chamar(aplicacao, org, ["posts.meus"], "editar_post", {
+            "post": "discussion_meu", "texto": "Texto novo", "imagem_base64": _b64(_png()), "tipo": "png"})
+    assert r.is_error
+    anexo = (await db.exec(select(NoteAttachment))).one()
+    d = (await db.exec(select(Discussion))).one()
+    await db.refresh(d)
+    assert anexo.attachment_uuid in d.content
+    assert list(armazenamento) == [anexo.storage_key]
