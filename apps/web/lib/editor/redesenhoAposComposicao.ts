@@ -9,11 +9,18 @@
  * (no Android ele adia o fim da composição enquanto há leitura pendente do
  * DOM) e o link só surgia ao reabrir a nota.
  *
+ * Pior: digitando junto de um link já desenhado, o próprio Chrome do Android
+ * desfaz o elemento <a> na tela, e o ProseMirror não percebe — continua
+ * achando que o link está lá e reaproveita esse desenho em todo redesenho
+ * (visto no celular: referência no estado, parágrafo sem <a>).
+ *
  * Este plugin guarda onde foi a última edição e, pouco depois do
- * `compositionend` (e ao sair do editor), põe uma decoração de nó nova no
- * parágrafo dessa edição. A decoração diferente obriga o ProseMirror a
- * redesenhar o parágrafo, que volta com os links das referências, [[ligações]]
- * e #tags. Nunca redesenha durante uma composição.
+ * `compositionend` (e ao sair do editor), põe uma decoração INLINE nova sobre
+ * todo o texto desse parágrafo. Como a decoração do texto muda, o ProseMirror
+ * não pode reaproveitar o desenho antigo e redesenha o texto do zero, com os
+ * links das referências, [[ligações]] e #tags. (Uma decoração de nó não basta:
+ * ela só redesenha o contorno do parágrafo.) Nunca redesenha durante uma
+ * composição.
  */
 import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
@@ -31,11 +38,15 @@ export const chaveRedesenho = new PluginKey<EstadoRedesenho>('redesenhoAposCompo
 /** O ProseMirror fecha a composição em ~20 ms (+20 ms de leitura no Android). */
 export const ESPERA_REDESENHO_MS = 80
 
-/** Faixa [de, ate) do bloco de texto que contém `pos`, ou null. */
-function blocoDeTexto(doc: PMNode, pos: number): [number, number] | null {
+/** Faixa [de, ate) do CONTEÚDO do bloco de texto que contém `pos`; null se vazio ou fora de um. */
+function textoDoBloco(doc: PMNode, pos: number): [number, number] | null {
   const $pos = doc.resolve(Math.max(0, Math.min(pos, doc.content.size)))
   for (let d = $pos.depth; d > 0; d--) {
-    if ($pos.node(d).isTextblock) return [$pos.before(d), $pos.after(d)]
+    if ($pos.node(d).isTextblock) {
+      const de = $pos.start(d)
+      const ate = $pos.end(d)
+      return ate > de ? [de, ate] : null
+    }
   }
   return null
 }
@@ -60,11 +71,11 @@ function aplicar(tr: Transaction, anterior: EstadoRedesenho): EstadoRedesenho {
     ultima = fimDaUltimaEdicao(tr) ?? (ultima == null ? null : tr.mapping.map(ultima))
   }
   if (tr.getMeta(chaveRedesenho)?.redesenhar) {
-    const bloco = ultima == null ? null : blocoDeTexto(tr.doc, ultima)
-    if (bloco) {
+    const texto = ultima == null ? null : textoDoBloco(tr.doc, ultima)
+    if (texto) {
       geracao += 1
       decos = DecorationSet.create(tr.doc, [
-        Decoration.node(bloco[0], bloco[1], { 'data-redesenho': String(geracao) }, { geracao }),
+        Decoration.inline(texto[0], texto[1], { 'data-redesenho': String(geracao) }, { geracao }),
       ])
     }
   }

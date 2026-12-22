@@ -67,9 +67,13 @@ test('redesenha o parágrafo da última edição, não o do cursor', () => {
   // o cursor vai para outro parágrafo antes de a composição terminar
   st = st.apply(st.tr.setSelection(st.selection.constructor.near(st.doc.resolve(2))))
   st = pedirRedesenho(st)
+  // decoração INLINE sobre todo o texto do 2º parágrafo: muda o desenho do
+  // próprio texto (uma decoração de nó deixava o ProseMirror reaproveitar o
+  // texto, e o link desfeito pelo Chrome no Android não voltava)
   const segundo = st.doc.child(0).nodeSize // início do 2º parágrafo
   const fim = segundo + st.doc.child(1).nodeSize
-  assert.deepEqual(decos(st), [[segundo, fim, 1]])
+  assert.deepEqual(decos(st), [[segundo + 1, fim - 1, 1]])
+  assert.equal(chaveRedesenho.getState(st).decos.find()[0].inline, true)
 })
 
 test('cada pedido gera decoração diferente (força o desenho de novo)', () => {
@@ -90,18 +94,25 @@ test('a decoração acompanha edições em outros parágrafos', () => {
   st = pedirRedesenho(st)
   st = st.apply(st.tr.insertText('xyz', 1)) // antes, no 1º parágrafo
   const inicio = st.doc.child(0).nodeSize
-  assert.deepEqual(decos(st), [[inicio, inicio + st.doc.child(1).nodeSize, 1]])
+  assert.deepEqual(decos(st), [[inicio + 1, inicio + st.doc.child(1).nodeSize - 1, 1]])
 })
 
 test('dentro de lista decora o parágrafo do item', () => {
   let st = estado([schema.node('bulletList', null, [schema.node('listItem', null, [p('Sl 23:')])])])
   st = st.apply(st.tr.insertText('1', depoisDe(st, 'Sl 23:')))
   st = pedirRedesenho(st)
-  // doc > bulletList(0) > listItem(1) > paragraph(2)
+  // doc > bulletList(0) > listItem(1) > paragraph(2): o texto começa em 3
   const [[de, ate]] = decos(st)
-  assert.equal(de, 2)
-  assert.equal(st.doc.nodeAt(de).type.name, 'paragraph')
-  assert.equal(ate, de + st.doc.nodeAt(de).nodeSize)
+  assert.equal(st.doc.nodeAt(2).type.name, 'paragraph')
+  assert.equal(de, 3)
+  assert.equal(ate, 2 + st.doc.nodeAt(2).nodeSize - 1)
+})
+
+test('parágrafo vazio não ganha decoração', () => {
+  let st = estado([p('x')])
+  st = st.apply(st.tr.delete(1, 2))
+  st = pedirRedesenho(st)
+  assert.deepEqual(decos(st), [])
 })
 
 test('sem edição anterior o pedido não decora nada', () => {
