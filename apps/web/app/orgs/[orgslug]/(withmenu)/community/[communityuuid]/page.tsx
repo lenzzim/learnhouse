@@ -2,6 +2,7 @@ import { getOrganizationContextInfo } from '@services/organizations/orgs'
 import { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { exigirLogin } from '@/lib/discipulei/entrada.server'
+import RenovarSessao from '@components/Discipulei/Entrada/RenovarSessao'
 import { getCommunity } from '@services/communities/communities'
 import { getDiscussions, DiscussionWithAuthor } from '@services/communities/discussions'
 import { getOrgSeoConfig, buildPageTitle, buildBreadcrumbJsonLd } from '@/lib/seo/utils'
@@ -68,8 +69,10 @@ export async function generateMetadata(props: MetadataProps): Promise<Metadata> 
 const CommunityPage = async (params: any) => {
   const { orgslug, communityuuid } = await params.params
   // N59: visitante vai para o login e volta para esta área.
-  const session = await exigirLogin(`/community/${encodeURIComponent(communityuuid)}`)
-  const access_token = session?.tokens?.access_token
+  const acesso = await exigirLogin(`/community/${encodeURIComponent(communityuuid)}`)
+  // Membro com o token vencido: renova no cliente e recarrega (nunca 404).
+  if (acesso.situacao === 'renovando') return <RenovarSessao />
+  const access_token = acesso.token
   const communityUuid = `community_${communityuuid}`
 
   const org = await getOrganizationContextInfo(orgslug, {

@@ -1,7 +1,7 @@
 // node --test lib/discipulei/entrada.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { destinoLogin, fonteOg, lerVitrine } from './entrada.ts'
+import { destinoLogin, fonteOg, lerVitrine, situacaoSessao } from './entrada.ts'
 
 const resposta = (status, corpo) => ({
   ok: status >= 200 && status < 300,
@@ -73,4 +73,18 @@ test('fonteOg: o resto nunca busca conteúdo', () => {
   for (const t of [null, undefined, '', 'generico', 'outro']) {
     assert.equal(fonteOg(t), 'generica')
   }
+})
+
+test('situacaoSessao: sem sessão nenhuma é visitante (vai ao login)', () => {
+  assert.equal(situacaoSessao(null), 'visitante')
+  assert.equal(situacaoSessao(undefined), 'visitante')
+})
+
+test('situacaoSessao: cookie de refresh sem access token é membro renovando (nunca login nem 404)', () => {
+  assert.equal(situacaoSessao({ user: undefined, roles: [], tokens: undefined, unresolved: true }), 'renovando')
+  assert.equal(situacaoSessao({ user: {}, tokens: {} }), 'renovando')
+})
+
+test('situacaoSessao: access token válido é membro logado', () => {
+  assert.equal(situacaoSessao({ user: { id: 1 }, tokens: { access_token: 'tok' } }), 'logado')
 })

@@ -19,6 +19,25 @@ export function destinoLogin(caminho: string | null | undefined): string {
   return `/login?next=${encodeURIComponent(seguro || '/')}`
 }
 
+export type SituacaoSessao = 'visitante' | 'renovando' | 'logado'
+
+/**
+ * Quem pede a página, pela sessão do servidor (`getServerSession`):
+ * - `visitante`: nenhuma sessão -> login com volta;
+ * - `renovando`: membro com o access token vencido e o cookie de refresh
+ *   ainda lá (`unresolved`). O servidor não pode renovar sem queimar o token
+ *   (ver lib/auth/server.ts); o cliente renova e recarrega a rota. Nunca
+ *   login nem 404 nem lista vazia;
+ * - `logado`: tem access token.
+ */
+export function situacaoSessao(
+  session: { unresolved?: boolean; tokens?: { access_token?: string } | null } | null | undefined
+): SituacaoSessao {
+  if (!session) return 'visitante'
+  if (session.unresolved || !session.tokens?.access_token) return 'renovando'
+  return 'logado'
+}
+
 /** Uma área da vitrine: só metadados, nunca conteúdo (Task 3, §6.2). */
 export interface AreaVitrine {
   community_uuid: string

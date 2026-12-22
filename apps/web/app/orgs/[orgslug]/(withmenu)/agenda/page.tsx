@@ -2,6 +2,7 @@ import React from 'react'
 import { Metadata } from 'next'
 import { getOrganizationContextInfo } from '@services/organizations/orgs'
 import { exigirLogin } from '@/lib/discipulei/entrada.server'
+import RenovarSessao from '@components/Discipulei/Entrada/RenovarSessao'
 import Agenda from '@components/Discipulei/Batepapos/Agenda'
 
 export const dynamic = 'force-dynamic'
@@ -24,6 +25,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 export default async function AgendaPage(props: Props) {
   const { orgslug } = await props.params
   // N59: visitante vai para o login e volta para a Agenda.
-  await exigirLogin('/agenda')
+  // Membro com o token vencido: renova no cliente e recarrega.
+  if ((await exigirLogin('/agenda')).situacao === 'renovando') return <RenovarSessao />
   return <Agenda orgslug={orgslug} />
 }

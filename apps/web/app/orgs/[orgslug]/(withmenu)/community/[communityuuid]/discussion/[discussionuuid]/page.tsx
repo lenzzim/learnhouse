@@ -3,6 +3,7 @@ import { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import SemAcessoComunidade from '@components/Discipulei/Aprender/SemAcessoComunidade'
 import { exigirLogin } from '@/lib/discipulei/entrada.server'
+import RenovarSessao from '@components/Discipulei/Entrada/RenovarSessao'
 import { getCommunity } from '@services/communities/communities'
 import { getDiscussion } from '@services/communities/discussions'
 import { imagensOg } from '@/lib/discipulei/og.server'
@@ -64,10 +65,12 @@ export async function generateMetadata(props: MetadataProps): Promise<Metadata> 
 const DiscussionPage = async (params: any) => {
   const { orgslug, communityuuid, discussionuuid } = await params.params
   // N59: visitante vai para o login e volta para este post.
-  const session = await exigirLogin(
+  const acesso = await exigirLogin(
     `/community/${encodeURIComponent(communityuuid)}/discussion/${encodeURIComponent(discussionuuid)}`
   )
-  const access_token = session?.tokens?.access_token
+  // Membro com o token vencido: renova no cliente e recarrega (nunca 404).
+  if (acesso.situacao === 'renovando') return <RenovarSessao />
+  const access_token = acesso.token
   const communityUuid = `community_${communityuuid}`
   const discussionUuid = `discussion_${discussionuuid}`
 
