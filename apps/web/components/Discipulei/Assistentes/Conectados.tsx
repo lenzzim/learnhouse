@@ -16,6 +16,7 @@ import {
   type ConexaoAssistente,
 } from '@services/assistentes'
 import { AREAS, enderecoMcp, rotuloDoEstado } from '@/lib/discipulei/assistentes'
+import { useAssistentesLigados } from './useAssistentesLigados'
 
 const chave = (orgId: number | undefined) => ['assistentes', 'conexoes', orgId ?? 0] as const
 
@@ -157,13 +158,21 @@ export default function Conectados() {
   const { t } = useTranslation()
   const { autenticado, orgId, token, status } = useDadosNav()
   const queryClient = useQueryClient()
+  const ligado = useAssistentesLigados()
 
   const lista = useQuery<ConexaoAssistente[]>({
     queryKey: chave(orgId),
     queryFn: () => listarAssistentesConectados(orgId as number, token as string),
-    enabled: autenticado && !!orgId && !!token,
+    enabled: ligado === true && autenticado && !!orgId && !!token,
   })
 
+  if (ligado === false) {
+    return (
+      <main className="mx-auto w-full max-w-3xl px-4 py-10">
+        <p className="text-[var(--text-2)]">{t('assistentes.indisponivel')}</p>
+      </main>
+    )
+  }
   if (status !== 'loading' && !autenticado) {
     return (
       <main className="mx-auto w-full max-w-3xl px-4 py-10">
@@ -181,7 +190,7 @@ export default function Conectados() {
         {t('assistentes.titulo')}
       </h1>
       <div className="mt-4" aria-live="polite">
-        {lista.isLoading ? (
+        {ligado === undefined || lista.isLoading ? (
           <div className={`${PAINEL} h-32 animate-pulse`} aria-hidden="true" />
         ) : lista.isError ? (
           <p className="text-sm text-[var(--text-2)]">{t('assistentes.lista.erro')}</p>

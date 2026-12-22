@@ -15,6 +15,11 @@ export function areasVisiveis(oferecidos: string[]): Area[] {
   return AREAS.filter((a) => oferecidos.includes(a.escopo))
 }
 
+/** Resposta de `GET /assistentes/estado`: só `{ ligado: true }` liga a função. */
+export function estaLigado(estado: unknown): boolean {
+  return typeof estado === 'object' && estado !== null && (estado as { ligado?: unknown }).ligado === true
+}
+
 /** Permitir só com ao menos uma área marcada. */
 export function podeEnviar(marcados: string[]): boolean {
   return marcados.length >= 1

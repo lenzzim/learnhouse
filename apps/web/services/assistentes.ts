@@ -37,6 +37,11 @@ async function chamar<T>(url: string, init: RequestInit): Promise<T> {
   return res.data as T
 }
 
+/** Se a função de assistentes está ligada no servidor (rota sempre disponível, sem dados da pessoa). */
+export function lerEstadoAssistentes(): Promise<{ ligado: boolean }> {
+  return chamar(`${getAPIUrl()}assistentes/estado`, { method: 'GET' })
+}
+
 export function lerPedidoAssistente(
   pedido: string,
   orgId: number,

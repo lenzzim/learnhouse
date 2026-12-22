@@ -8040,6 +8040,7 @@
   },
   "assistentes": {
     "titulo": "Asistentes conectados",
+    "indisponivel": "Los asistentes conectados no están disponibles en este momento.",
     "area": {
       "caderno": "Leer tu Cuaderno",
       "meus_posts": "Ver tus publicaciones",

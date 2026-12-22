@@ -8035,6 +8035,7 @@
   },
   "assistentes": {
     "titulo": "Connected assistants",
+    "indisponivel": "Connected assistants are not available right now.",
     "area": {
       "caderno": "Read your Notebook",
       "meus_posts": "See your posts",

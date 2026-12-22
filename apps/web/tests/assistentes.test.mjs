@@ -9,6 +9,7 @@ import {
   urlLoginComRetorno,
   rotuloDoEstado,
   destinoSeguro,
+  estaLigado,
 } from '../lib/discipulei/assistentes.ts'
 
 const TODOS = ['caderno.ler', 'posts.meus', 'posts.publicar', 'avisos.publicar']
@@ -164,4 +165,23 @@ test('Conectar só navega por destinoSeguro', () => {
   assert.ok(src.includes('destinoSeguro(r.redirect_url'))
   assert.equal(/location\.(assign|replace|href)[^\n]*redirect_url/.test(src), false)
   assert.equal(/location\s*=\s*r\./.test(src), false)
+})
+
+test('estaLigado: só {ligado: true} liga a função', () => {
+  assert.equal(estaLigado({ ligado: true }), true)
+  for (const v of [undefined, null, {}, { ligado: false }, { ligado: 'true' }, { ligado: 1 }, 'ligado', true]) {
+    assert.equal(estaLigado(v), false, JSON.stringify(v))
+  }
+})
+
+test('desligado: menu esconde a entrada e as telas dizem indisponível', () => {
+  assert.equal(typeof pt['assistentes.indisponivel'], 'string')
+  const menu = readFileSync(new URL('../components/Discipulei/Navegacao/MenuAvatar.tsx', import.meta.url), 'utf8')
+  assert.ok(menu.includes('useAssistentesLigados()'), 'MenuAvatar não consulta o estado')
+  assert.ok(/assistentesLigados\s*&&\s*\(\s*<DropdownMenuItem[^]*?ROTA_ASSISTENTES/.test(menu), 'entrada não depende do estado')
+  for (const a of ['Conectar', 'Conectados']) {
+    const src = readFileSync(new URL(`../components/Discipulei/Assistentes/${a}.tsx`, import.meta.url), 'utf8')
+    assert.ok(src.includes('useAssistentesLigados()'), `${a} não consulta o estado`)
+    assert.ok(src.includes("t('assistentes.indisponivel')"), `${a} não mostra indisponível`)
+  }
 })

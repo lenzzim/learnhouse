@@ -8035,6 +8035,7 @@
   },
   "assistentes": {
     "titulo": "Assistentes conectados",
+    "indisponivel": "Assistentes conectados não estão disponíveis no momento.",
     "area": {
       "caderno": "Ler o seu Caderno",
       "meus_posts": "Ver os seus posts",

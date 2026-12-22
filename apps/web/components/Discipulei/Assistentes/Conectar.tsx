@@ -20,6 +20,7 @@ import {
   type PedidoAssistente,
 } from '@services/assistentes'
 import { areasVisiveis, destinoSeguro, podeEnviar, urlLoginComRetorno } from '@/lib/discipulei/assistentes'
+import { useAssistentesLigados } from './useAssistentesLigados'
 
 const ESCOPO_CADERNO = 'caderno.ler'
 
@@ -29,6 +30,7 @@ export default function Conectar({ pedido }: { pedido: string | null }) {
   const [marcados, setMarcados] = useState<string[]>([])
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  const ligado = useAssistentesLigados()
 
   // Sem sessão: entra e volta para esta mesma URL.
   useEffect(() => {
@@ -40,7 +42,7 @@ export default function Conectar({ pedido }: { pedido: string | null }) {
   const consulta = useQuery<PedidoAssistente>({
     queryKey: ['assistentes', 'pedido', pedido, orgId ?? 0],
     queryFn: () => lerPedidoAssistente(pedido as string, orgId as number, token as string),
-    enabled: !!pedido && autenticado && !!orgId && !!token,
+    enabled: ligado === true && !!pedido && autenticado && !!orgId && !!token,
     retry: false,
     refetchOnWindowFocus: false,
   })
@@ -75,6 +77,9 @@ export default function Conectar({ pedido }: { pedido: string | null }) {
     <main className="mx-auto w-full max-w-xl px-4 pb-16 pt-6 sm:pt-10">{corpo}</main>
   )
 
+  if (ligado === false) {
+    return moldura(<p className="text-[var(--text-2)]">{t('assistentes.indisponivel')}</p>)
+  }
   if (!pedido) {
     return moldura(<p className="text-[var(--text-2)]">{t('assistentes.conectar.sem_pedido')}</p>)
   }

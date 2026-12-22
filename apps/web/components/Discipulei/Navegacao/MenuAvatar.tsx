@@ -44,6 +44,7 @@ import { ROTA_NOTIFICACOES, ROTA_PESSOAS, useNaoLidas } from '../Social/comum'
 import { abrirPassoWhatsapp, useMeuWhatsapp } from '../WhatsApp/comum'
 import { ROTA_MODERACAO, useModeracaoNav } from '../Moderacao/useModeracaoNav'
 import { mailtoDenuncia, useContatoModeracao } from '../Moderacao/ContatoModeracao'
+import { useAssistentesLigados } from '../Assistentes/useAssistentesLigados'
 
 /** Rotas da v5: salvos (N44) e Agenda (antes bate-papos, N45). */
 const ROTA_SALVOS = '/salvos'
@@ -65,6 +66,7 @@ export function MenuAvatar({ variante }: { variante: 'completa' | 'compacta' }) 
   const { t } = useTranslation()
   const idioma = useIdiomaDiscipulei()
   const { usuario, ehAdmin, orgId } = useDadosNav()
+  const assistentesLigados = useAssistentesLigados()
   const naoLidas = useNaoLidas()
   const whatsapp = useMeuWhatsapp()
   // Moderação (admins e Equipe) e o contato publicado para denúncias.
@@ -159,12 +161,14 @@ export function MenuAvatar({ variante }: { variante: 'completa' | 'compacta' }) 
             {t('programados.lista.titulo')}
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild className={ITEM}>
-          <Link href={ROTA_ASSISTENTES}>
-            <Robot size={18} aria-hidden="true" />
-            {t('assistentes.titulo')}
-          </Link>
-        </DropdownMenuItem>
+        {assistentesLigados && (
+          <DropdownMenuItem asChild className={ITEM}>
+            <Link href={ROTA_ASSISTENTES}>
+              <Robot size={18} aria-hidden="true" />
+              {t('assistentes.titulo')}
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem asChild className={ITEM}>
           <Link href={ROTA_BATEPAPOS}>
             <CalendarBlank size={18} aria-hidden="true" />
