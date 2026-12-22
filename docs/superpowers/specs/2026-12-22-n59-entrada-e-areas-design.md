@@ -195,5 +195,6 @@ A capa aparece no cartão da lista e na página de entrada. Com `thumbnail_image
 8. **Nomes nos testes.** Neutros ("Área A", "Área B"), nunca os nomes reais.
 9. Agenda (N45): fecha junto com a comunidade (decisão do dono 22/12) — visitante recebe lista vazia e 404 no evento/.ics; regiões e feed pessoal por token seguem como estão.
 10. Prévia de evento compartilhado fica genérica (dono, 22/12).
+11. **"Arquivados" dos desafios fica para depois** (registro pedido em §6.4 e §8). O curso não expõe data de fim (só `creation_date`/`update_date`) e o desafio não tem outro marcador de "encerrado", então não há como separar o desafio encerrado sem campo novo. Os desafios seguem na seção deles, na ordem de sempre. Entra quando o curso ganhar data de fim.
 
 Implementado em 22/12/2026; ver plano `docs/superpowers/plans/2026-12-22-n59-entrada-e-areas.md`.
