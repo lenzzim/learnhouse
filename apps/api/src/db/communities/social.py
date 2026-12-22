@@ -21,6 +21,8 @@ from sqlmodel import Field, SQLModel
 
 # A FK de ``community_notification.event_id`` precisa da tabela registrada.
 from src.db.communities import batepapos as _batepapos  # noqa: F401
+# A FK de ``community_notification.scheduled_post_id`` (N58) também.
+from src.db.communities import programados as _programados  # noqa: F401
 
 
 # Reações de fé, nos posts e nos comentários. "Obrigado" e "Me tocou" entraram
@@ -32,6 +34,9 @@ PROFILE_BIO_MAX = 280
 NOTIFICATION_MENTION = "mention"
 # Aviso da moderação (N53, A6): sem post, sem quem moderou, sem quem denunciou.
 NOTIFICATION_MODERATION_WARNING = "moderation_warning"
+# Aviso fixado no espaço e falha de um post programado (N58).
+NOTIFICATION_AVISO = "aviso"
+NOTIFICATION_PROGRAMADO_FALHOU = "programado_falhou"
 
 
 class CommunityProfile(SQLModel, table=True):
@@ -121,6 +126,11 @@ class CommunityNotification(SQLModel, table=True):
         default=None,
         sa_column=Column(Integer, ForeignKey("community_event.id", ondelete="CASCADE"), nullable=True),
     )
+    # Falha de post programado (N58): aponta para o programado.
+    scheduled_post_id: Optional[int] = Field(
+        default=None,
+        sa_column=Column(Integer, ForeignKey("scheduled_post.id", ondelete="CASCADE"), nullable=True),
+    )
     creation_date: str = ""
     read_at: Optional[str] = Field(default=None, sa_column=Column(String(40), nullable=True))
 
@@ -203,6 +213,9 @@ class NotificationRead(SQLModel):
     event_uuid: Optional[str] = None
     event_title: Optional[str] = None
     event_starts_at: Optional[str] = None
+    # Falha de post programado (N58).
+    scheduled_uuid: Optional[str] = None
+    scheduled_title: Optional[str] = None
 
 
 class FaithReactionState(SQLModel):
