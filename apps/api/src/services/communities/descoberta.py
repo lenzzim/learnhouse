@@ -23,6 +23,7 @@ from src.db.users import User
 from src.db.usergroup_resources import UserGroupResource
 from src.security.rbac import readable_communities_clause
 from src.services.communities.bloqueios import relation_ids
+from src.services.communities.consentimento import consented_user_ids
 from src.services.communities.social import (
     CurrentUser,
     _follower_counts,
@@ -132,11 +133,15 @@ async def suggest_people(
     viewer_id = await _require_member(db, current_user, org_id)  # primeiro: as fontes assumem membro
     limit = max(1, min(limit, SUGESTOES_LIMITE_MAX))
     org = await _get_org(db, org_id)
+    if viewer_id not in await consented_user_ids(db, org_id, [viewer_id]):
+        return []  # sem aceite vigente (menor, sem idade, nunca aceitou, revogou): sem sugestões
 
     seguindo = await _following_ids(db, viewer_id, org_id)
     bloqueios = await relation_ids(db, viewer_id, org_id)
     # Ponte só vale se for pessoa visível hoje (aceite vigente, perfil no ar) e sem bloqueio.
     meio = (seguindo & set(await _visible_profiles(db, org_id, seguindo))) - bloqueios
+    vis_meio = await _visibility_for(db, org_id, viewer_id, meio)  # ponte em grupo restrito alheio vaza a lista dela
+    meio = {b for b in meio if vis_meio.can_see(b)}
 
     por_motivo = (
         ("followed_by_following", await candidatos_seguidos_por_quem_sigo(db, org_id, viewer_id, meio)),

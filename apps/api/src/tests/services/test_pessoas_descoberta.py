@@ -520,3 +520,53 @@ async def test_rota_sugestoes_nao_colide_com_people_uuid(db, org, mundo_sugestoe
         assert (await c.get("/api/v1/social/people/suggestions", params={"org_id": org.id, "limit": 31})).status_code == 422
         assert (await c.get("/api/v1/social/people/suggestions", params={"org_id": org.id, "limit": 0})).status_code == 422
     app.dependency_overrides.clear()
+
+
+async def test_sugestoes_nao_usam_ponte_em_grupo_restrito_que_o_leitor_nao_ve(db, mundo_sugestoes):
+    m = mundo_sugestoes
+    org, viewer = m["org"], m["viewer"]
+    carol = await criar_adulto_visivel(db, org, m["role_id"], id=31, username="carol", first_name="Carol", last_name="Dias")
+    todos = [m[k] for k in ("maria_silva", "maria_souza", "joao", "bloqueado")] + [carol]
+    await _fixar_aceites(db, org, todos, 100)     # ninguém é "novo": só a ponte poderia trazer carol
+    ponte = m["maria_souza"]
+    await seguir(db, org, viewer, ponte)
+    await seguir(db, org, ponte, carol)
+    outra = await criar_comunidade(db, org, id=4, uuid="community_x")
+    await fechar_comunidade(db, org, outra, [ponte], id=2)   # o leitor não é deste grupo
+    res = await _sugerir(db, m)
+    assert "user_carol" not in [p.user_uuid for p in res]
+    # Controle: com o leitor no mesmo grupo, a ponte volta a valer.
+    db.add(UserGroupUser(usergroup_id=2, user_id=viewer.id, org_id=org.id,
+                         creation_date=_now(), update_date=_now()))
+    await db.commit()
+    res = await _sugerir(db, m)
+    assert [(p.user_uuid, p.reason) for p in res if p.user_uuid == "user_carol"] == [("user_carol", "followed_by_following")]
+
+
+async def _leitor_sem_aceite_vigente(db, org, role_id, caso):
+    if caso == "menor":
+        return await criar_menor(db, org, role_id, id=40, username="leitor", first_name="Leitor", last_name="X")
+    if caso == "sem_aceite":
+        return await criar_sem_aceite(db, org, role_id, id=40, username="leitor", first_name="Leitor", last_name="X")
+    if caso == "revogado":
+        return await criar_revogado(db, org, role_id, id=40, username="leitor", first_name="Leitor", last_name="X")
+    user = await criar_adulto_visivel(db, org, role_id, id=40, username="leitor", first_name="Leitor", last_name="X")
+    row = (await db.execute(select(User).where(User.id == user.id))).scalars().one()
+    row.birth_month = None                      # sem idade informada
+    db.add(row)
+    await db.commit()
+    return user
+
+
+@pytest.mark.parametrize("caso", ["menor", "sem_idade", "sem_aceite", "revogado"])
+async def test_sugestoes_vazias_para_leitor_sem_aceite_vigente(db, mundo_sugestoes, caso):
+    m = dict(mundo_sugestoes)
+    await _todos_novos(db, m)
+    m["viewer"] = await _leitor_sem_aceite_vigente(db, m["org"], m["role_id"], caso)
+    assert await _sugerir(db, m) == []
+
+
+async def test_sugestoes_leitor_adulto_com_aceite_ainda_recebe(db, mundo_sugestoes):
+    m = mundo_sugestoes
+    await _todos_novos(db, m)
+    assert uuids(await _sugerir(db, m)) != []

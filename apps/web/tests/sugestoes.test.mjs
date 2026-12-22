@@ -20,7 +20,7 @@ test('MOTIVOS tem exatamente três itens', () => {
 })
 
 test('chaves de i18n das sugeridas existem em pt, en e es, sem ranking', () => {
-  const chaves = ['titulo', ...MOTIVOS.map((m) => `motivo_${m}`), 'motivo_outro']
+  const chaves = ['titulo', 'regiao', ...MOTIVOS.map((m) => `motivo_${m}`), 'motivo_outro']
   for (const lingua of ['pt', 'en', 'es']) {
     const json = JSON.parse(readFileSync(new URL(`../locales/${lingua}.json`, import.meta.url), 'utf8'))
     for (const c of chaves) {

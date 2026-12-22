@@ -305,6 +305,7 @@ export default function PaginaPessoas() {
   const atualizarPessoa = (p: Pessoa) => {
     queryClient.setQueryData<Pessoa[]>(chave, (atual) => atual?.map((x) => (x.user_uuid === p.user_uuid ? p : x)))
     queryClient.invalidateQueries({ queryKey: ['social', 'feed-seguindo'] })
+    queryClient.invalidateQueries({ queryKey: ['social', 'sugeridas'] })
   }
 
   if (status !== 'loading' && !autenticado) {
