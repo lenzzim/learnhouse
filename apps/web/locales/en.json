@@ -7974,7 +7974,7 @@
       "moderadores_ajuda": "People in this group see the queue, hide content, warn and remove people. Blog authors do not moderate because of that. To add or remove someone, edit the group in Users › Groups."
     },
     "interacao_indisponivel": "You can't comment on or react to this content."
-  },
+  },
   "programados": {
     "opcao": "Schedule publication",
     "campo": "Publish at (Brasília time)",
@@ -7993,6 +7993,33 @@
       "cancelado": "Canceled",
       "falhou": "Failed",
       "outro": "Unknown"
+    },
+    "lista": {
+      "titulo": "Scheduled",
+      "vazio": "You have no scheduled posts. When you create a post, check “Schedule publication”, pick a time and it goes out by itself.",
+      "carregando": "Loading your scheduled posts…",
+      "erro": "Could not load your scheduled posts.",
+      "mostrar_encerrados": "Show finished",
+      "filtro_espaco": "Only from space: {{espaco}}",
+      "limpar_filtro": "See all",
+      "quando": "{{data}} at {{hora}}",
+      "aviso": "Announcement",
+      "sem_titulo": "Notebook post",
+      "motivo": "Reason: {{motivo}}",
+      "editar": "Edit",
+      "cancelar": "Cancel",
+      "confirmar_cancelar": "Cancel this scheduled post",
+      "confirmar_dica": "It will not be published. This cannot be undone.",
+      "voltar": "Go back",
+      "campo_titulo": "Title",
+      "campo_texto": "Text",
+      "dica_texto": "Leave blank to keep the current text.",
+      "salvar": "Save",
+      "salvo": "Scheduled post updated",
+      "cancelado": "Scheduled post cancelled",
+      "erro_editar": "Could not save the changes.",
+      "erro_cancelar": "Could not cancel.",
+      "meus": "My scheduled posts"
     }
   },
   "aviso": {
@@ -8000,5 +8027,10 @@
     "limite": "Up to 3 announcements per space per day.",
     "botao": "Publish announcement",
     "publicado": "Announcement published"
+  },
+  "notificacao": {
+    "aviso": "New announcement in {{espaco}}",
+    "aviso_generico": "New announcement in your space",
+    "programado_falhou": "Your scheduled post “{{titulo}}” was not published"
   }
 }

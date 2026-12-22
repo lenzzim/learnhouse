@@ -7979,7 +7979,7 @@
       "moderadores_ajuda": "Quien está en este grupo ve la cola, oculta contenido, avisa y quita personas. Los autores del blog no moderan por eso. Para agregar o quitar a alguien, edita el grupo en Usuarios › Grupos."
     },
     "interacao_indisponivel": "No es posible comentar ni reaccionar a este contenido."
-  },
+  },
   "programados": {
     "opcao": "Programar publicación",
     "campo": "Publicar el (hora de Brasilia)",
@@ -7998,6 +7998,33 @@
       "cancelado": "Cancelado",
       "falhou": "Falló",
       "outro": "Desconocido"
+    },
+    "lista": {
+      "titulo": "Programados",
+      "vazio": "No tienes publicaciones programadas. Al crear una publicación, marca “Programar publicación”, elige la hora y sale sola.",
+      "carregando": "Cargando tus programados…",
+      "erro": "No se pudieron cargar tus programados.",
+      "mostrar_encerrados": "Mostrar finalizados",
+      "filtro_espaco": "Solo del espacio: {{espaco}}",
+      "limpar_filtro": "Ver todos",
+      "quando": "{{data}} a las {{hora}}",
+      "aviso": "Aviso",
+      "sem_titulo": "Publicación del Cuaderno",
+      "motivo": "Motivo: {{motivo}}",
+      "editar": "Editar",
+      "cancelar": "Cancelar",
+      "confirmar_cancelar": "Cancelar esta publicación programada",
+      "confirmar_dica": "No se publicará. Esto no se puede deshacer.",
+      "voltar": "Volver",
+      "campo_titulo": "Título",
+      "campo_texto": "Texto",
+      "dica_texto": "Déjalo en blanco para mantener el texto actual.",
+      "salvar": "Guardar",
+      "salvo": "Programado actualizado",
+      "cancelado": "Programado cancelado",
+      "erro_editar": "No se pudieron guardar los cambios.",
+      "erro_cancelar": "No se pudo cancelar.",
+      "meus": "Mis programados"
     }
   },
   "aviso": {
@@ -8005,5 +8032,10 @@
     "limite": "Hasta 3 avisos por espacio al día.",
     "botao": "Publicar aviso",
     "publicado": "Aviso publicado"
+  },
+  "notificacao": {
+    "aviso": "Nuevo aviso en {{espaco}}",
+    "aviso_generico": "Nuevo aviso en tu espacio",
+    "programado_falhou": "Tu publicación programada “{{titulo}}” no se publicó"
   }
 }

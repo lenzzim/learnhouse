@@ -48,3 +48,14 @@ export function dataEHoraLocal(local: string): { data: string; hora: string } {
   const [a, m, dia] = d.split('-')
   return { data: `${dia}/${m}/${a}`, hora: h }
 }
+
+/** Texto simples → documento Tiptap mínimo (um parágrafo por linha; linha vazia = parágrafo vazio). */
+export function textoParaTiptap(texto: string): { type: 'doc'; content: any[] } {
+  const linhas = texto.replace(/\r\n?/g, '\n').split('\n')
+  return {
+    type: 'doc',
+    content: linhas.map((linha) =>
+      linha ? { type: 'paragraph', content: [{ type: 'text', text: linha }] } : { type: 'paragraph' }
+    ),
+  }
+}

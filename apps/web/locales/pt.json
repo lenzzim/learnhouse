@@ -7974,7 +7974,7 @@
       "moderadores_ajuda": "Quem está neste grupo vê a fila, oculta conteúdo, avisa e remove pessoas. Os autores do blog não moderam por isso. Para incluir ou tirar alguém, edite o grupo em Usuários › Grupos."
     },
     "interacao_indisponivel": "Não é possível comentar ou reagir neste conteúdo."
-  },
+  },
   "programados": {
     "opcao": "Programar publicação",
     "campo": "Publicar em (horário de Brasília)",
@@ -7993,6 +7993,33 @@
       "cancelado": "Cancelado",
       "falhou": "Falhou",
       "outro": "Desconhecido"
+    },
+    "lista": {
+      "titulo": "Programados",
+      "vazio": "Você não tem posts programados. Ao criar um post, marque “Programar publicação”, escolha o horário e ele sai sozinho.",
+      "carregando": "Carregando seus programados…",
+      "erro": "Não foi possível carregar seus programados.",
+      "mostrar_encerrados": "Mostrar encerrados",
+      "filtro_espaco": "Só do espaço: {{espaco}}",
+      "limpar_filtro": "Ver todos",
+      "quando": "{{data}} às {{hora}}",
+      "aviso": "Aviso",
+      "sem_titulo": "Post do Caderno",
+      "motivo": "Motivo: {{motivo}}",
+      "editar": "Editar",
+      "cancelar": "Cancelar",
+      "confirmar_cancelar": "Cancelar este programado",
+      "confirmar_dica": "Ele não será publicado. Isso não pode ser desfeito.",
+      "voltar": "Voltar",
+      "campo_titulo": "Título",
+      "campo_texto": "Texto",
+      "dica_texto": "Deixe em branco para manter o texto atual.",
+      "salvar": "Salvar",
+      "salvo": "Programado atualizado",
+      "cancelado": "Programado cancelado",
+      "erro_editar": "Não foi possível salvar as mudanças.",
+      "erro_cancelar": "Não foi possível cancelar.",
+      "meus": "Meus programados"
     }
   },
   "aviso": {
@@ -8000,5 +8027,10 @@
     "limite": "Até 3 avisos por espaço por dia.",
     "botao": "Publicar aviso",
     "publicado": "Aviso publicado"
+  },
+  "notificacao": {
+    "aviso": "Novo aviso em {{espaco}}",
+    "aviso_generico": "Novo aviso no seu espaço",
+    "programado_falhou": "Seu post programado “{{titulo}}” não foi publicado"
   }
 }

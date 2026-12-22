@@ -15,6 +15,7 @@ import { CreateDiscussionModal } from '@components/Objects/Modals/Communities/Cr
 import { Community } from '@services/communities/communities'
 import AudienciaSelo from '@components/Objects/Communities/AudienciaSelo'
 import { DiscussionWithAuthor } from '@services/communities/discussions'
+import LinkMeusProgramados from '@components/Discipulei/Programados/LinkMeusProgramados'
 import { useTrackView, AnalyticsEvent } from '@services/analytics'
 
 interface CommunityClientProps {
@@ -102,6 +103,8 @@ const CommunityClient = ({
                 </div>
               ) : null}
             </div>
+
+            <LinkMeusProgramados orgslug={orgslug} communityUuid={community.community_uuid} />
 
             {/* Discussions List */}
             <div className="bg-white nice-shadow rounded-lg overflow-hidden">

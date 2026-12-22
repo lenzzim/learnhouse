@@ -11,7 +11,7 @@ import React, { useEffect } from 'react'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { BellSimple, ChatsCircle, ShieldWarning } from '@phosphor-icons/react'
+import { BellSimple, ChatsCircle, Megaphone, ShieldWarning, WarningCircle } from '@phosphor-icons/react'
 import { useDadosNav } from '@components/Discipulei/Navegacao/useDadosNav'
 import { FOCO, SERIF, caminhoDiscussao } from '@components/Discipulei/Navegacao/estilos'
 import { getUriWithOrg } from '@services/config/config'
@@ -41,7 +41,7 @@ function textoLembrete(n: Notificacao, t: any, locale: string): string {
 export default function PaginaNotificacoes({ orgslug }: { orgslug: string }) {
   const { t, i18n } = useTranslation()
   const locale = localeDe(i18n.language)
-  const { autenticado, orgId, token, status } = useDadosNav()
+  const { autenticado, orgId, token, status, comunidades } = useDadosNav()
   const queryClient = useQueryClient()
 
   const lista = useQuery<Notificacao[]>({
@@ -110,6 +110,51 @@ export default function PaginaNotificacoes({ orgslug }: { orgslug: string }) {
                         )}
                       </span>
                     </span>
+                  </li>
+                )
+              }
+              if (n.kind === 'programado_falhou' || n.kind === 'aviso') {
+                const falhou = n.kind === 'programado_falhou'
+                const espaco = comunidades.find((c) => c.community_uuid === n.community_uuid)?.name
+                const destino = falhou
+                  ? getUriWithOrg(orgslug, '/programados')
+                  : getUriWithOrg(orgslug, caminhoDiscussao(n.community_uuid, n.discussion_uuid))
+                const Icone = falhou ? WarningCircle : Megaphone
+                return (
+                  <li key={n.notification_uuid}>
+                    <Link
+                      href={destino}
+                      className={`flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-[var(--surface)] ${FOCO} focus-visible:outline-offset-[-2px] ${
+                        n.read ? '' : 'bg-[var(--surface)]'
+                      }`}
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--line-strong)] text-[var(--text-2)]">
+                        <Icone size={18} weight="fill" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold leading-snug text-[var(--text)]" dir="auto">
+                          {falhou
+                            ? t('notificacao.programado_falhou', { titulo: n.scheduled_title || '' })
+                            : espaco
+                              ? t('notificacao.aviso', { espaco })
+                              : t('notificacao.aviso_generico')}
+                        </span>
+                        {!falhou && n.discussion_title && (
+                          <span className="mt-0.5 block truncate text-sm text-[var(--text-2)]" dir="auto">
+                            {n.discussion_title}
+                          </span>
+                        )}
+                        <span className="mt-0.5 block text-xs text-[var(--text-3)]">
+                          {parseApiDate(n.creation_date).fromNow()}
+                          {!n.read && (
+                            <>
+                              <span aria-hidden="true"> · </span>
+                              <span className="font-semibold text-[var(--text)]">{t('social.notificacoes.nova')}</span>
+                            </>
+                          )}
+                        </span>
+                      </span>
+                    </Link>
                   </li>
                 )
               }

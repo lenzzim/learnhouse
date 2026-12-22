@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { validarHorario, chaveDoStatus, dataEHoraLocal } from '../lib/discipulei/programados.ts'
+import { validarHorario, chaveDoStatus, dataEHoraLocal, textoParaTiptap } from '../lib/discipulei/programados.ts'
 
 // Agora = 2026-12-21 12:00 UTC = 09:00 em Brasília.
 const agora = new Date('2026-12-21T12:00:00Z')
@@ -36,6 +36,17 @@ test('dataEHoraLocal', () => {
   assert.deepEqual(dataEHoraLocal('2026-12-24T18:30'), { data: '24/12/2026', hora: '18:30' })
 })
 
+test('textoParaTiptap: um parágrafo por linha', () => {
+  assert.deepEqual(textoParaTiptap('a\n\nb'), {
+    type: 'doc',
+    content: [
+      { type: 'paragraph', content: [{ type: 'text', text: 'a' }] },
+      { type: 'paragraph' },
+      { type: 'paragraph', content: [{ type: 'text', text: 'b' }] },
+    ],
+  })
+})
+
 const CHAVES = [
   'programados.opcao',
   'programados.campo',
@@ -55,6 +66,34 @@ const CHAVES = [
   'aviso.limite',
   'aviso.botao',
   'aviso.publicado',
+  'programados.lista.titulo',
+  'programados.lista.vazio',
+  'programados.lista.carregando',
+  'programados.lista.erro',
+  'programados.lista.mostrar_encerrados',
+  'programados.lista.filtro_espaco',
+  'programados.lista.limpar_filtro',
+  'programados.lista.quando',
+  'programados.lista.aviso',
+  'programados.lista.sem_titulo',
+  'programados.lista.motivo',
+  'programados.lista.editar',
+  'programados.lista.cancelar',
+  'programados.lista.confirmar_cancelar',
+  'programados.lista.confirmar_dica',
+  'programados.lista.voltar',
+  'programados.lista.campo_titulo',
+  'programados.lista.campo_texto',
+  'programados.lista.dica_texto',
+  'programados.lista.salvar',
+  'programados.lista.salvo',
+  'programados.lista.cancelado',
+  'programados.lista.erro_editar',
+  'programados.lista.erro_cancelar',
+  'programados.lista.meus',
+  'notificacao.aviso',
+  'notificacao.aviso_generico',
+  'notificacao.programado_falhou',
 ]
 
 for (const lang of ['pt', 'en', 'es']) {

@@ -49,6 +49,10 @@ export type TipoNotificacao =
   | 'event_changed'
   /** Aviso da moderação (N53, A6): sem post e sem dizer quem moderou. */
   | 'moderation_warning'
+  /** Aviso fixado do espaço (N58): notifica todos os membros. */
+  | 'aviso'
+  /** Post programado que não saiu (N58). */
+  | 'programado_falhou'
 
 export interface Notificacao {
   notification_uuid: string
@@ -63,6 +67,9 @@ export interface Notificacao {
   event_uuid?: string | null
   event_title?: string | null
   event_starts_at?: string | null
+  /** programado_falhou (N58). */
+  scheduled_uuid?: string | null
+  scheduled_title?: string | null
 }
 
 export interface EstadoReacao {
