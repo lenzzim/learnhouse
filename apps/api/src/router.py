@@ -32,6 +32,7 @@ from src.routers.media import media as media_router_module
 from src.routers.courses import migration as migration_router_module
 from src.routers.communities import communities as communities_router_module
 from src.routers.communities import programados as programados_router_module
+from src.routers import assistentes as assistentes_router_module
 from src.routers.communities import discussions as discussions_router_module
 from src.routers.communities import social as social_router_module
 from src.routers.communities import membros as membros_router_module
@@ -243,6 +244,15 @@ v1_router.include_router(
     programados_router_module.router,
     prefix="/communities",
     tags=["communities"],
+    dependencies=[Depends(require_plan_for_community("standard", "Communities"))]
+)
+# Assistentes conectados (N58, parte 2): consentimento e lista da pessoa.
+# Mesma régua de plano das comunidades (publicam em espaços); a checagem lê
+# ``org_id`` da query e, quando vem no corpo, deixa passar como as demais.
+v1_router.include_router(
+    assistentes_router_module.router,
+    prefix="/assistentes",
+    tags=["assistentes"],
     dependencies=[Depends(require_plan_for_community("standard", "Communities"))]
 )
 v1_router.include_router(
