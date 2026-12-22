@@ -25,7 +25,7 @@ interface CommunitiesClientProps {
 }
 
 type Visualizacao = 'grade' | 'lista'
-type Ordem = 'recentes' | 'nome'
+type Ordem = 'ordem' | 'recentes' | 'nome'
 
 const CHAVE_VISUALIZACAO = 'lh_communities_view'
 
@@ -37,7 +37,7 @@ const CommunitiesClient = ({ communities, orgslug, org_id }: CommunitiesClientPr
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [editingCommunity, setEditingCommunity] = useState<Community | null>(null)
   const [busca, setBusca] = useState('')
-  const [ordem, setOrdem] = useState<Ordem>('recentes')
+  const [ordem, setOrdem] = useState<Ordem>('ordem')
   // Grade é o padrão do upstream; a escolha do visitante fica no navegador.
   const [visualizacao, setVisualizacao] = useState<Visualizacao>('grade')
 
@@ -65,6 +65,8 @@ const CommunitiesClient = ({ communities, orgslug, org_id }: CommunitiesClientPr
           (c.description || '').toLowerCase().includes(termo))
       : communities
     // Fixados sempre primeiro, em qualquer ordenação escolhida.
+    // Ordem das áreas (padrão): fixados, `ordem` e data; agruparEmSecoes ordena.
+    if (ordem === 'ordem') return filtradas
     return ordenarComFixados(filtradas, (a, b) => ordem === 'nome'
       ? a.name.localeCompare(b.name)
       : new Date(b.creation_date).getTime() - new Date(a.creation_date).getTime())
@@ -74,8 +76,8 @@ const CommunitiesClient = ({ communities, orgslug, org_id }: CommunitiesClientPr
   const secoes = useMemo(
     () => (busca.trim()
       ? [{ chave: 'busca', grupos: [] as string[], itens: visiveis }]
-      : agruparEmSecoes(visiveis)),
-    [visiveis, busca]
+      : agruparEmSecoes(visiveis, ordem === 'ordem')),
+    [visiveis, busca, ordem]
   )
 
   const botaoNova = (
@@ -141,6 +143,7 @@ const CommunitiesClient = ({ communities, orgslug, org_id }: CommunitiesClientPr
               aria-label={t('communities.sort_label', 'Ordenar por')}
               className="min-h-11 md:min-h-10 bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-gray-400 focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
             >
+              <option value="ordem">{t('communities.sort_ordem', 'Ordem das áreas')}</option>
               <option value="recentes">{t('communities.sort_recent', 'Mais recentes')}</option>
               <option value="nome">{t('communities.sort_name', 'Nome (A–Z)')}</option>
             </select>
@@ -182,7 +185,7 @@ const CommunitiesClient = ({ communities, orgslug, org_id }: CommunitiesClientPr
           >
             {secoes.length > 1 && (
               <h2 id={`secao-espacos-${i}`} className="text-base font-semibold text-gray-900">
-                {tituloSecao(secao.grupos, t, i18n.language)}
+                {tituloSecao(secao.grupos, t, i18n.language, secao.chave)}
               </h2>
             )}
 

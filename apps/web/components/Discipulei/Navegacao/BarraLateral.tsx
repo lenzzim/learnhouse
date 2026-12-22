@@ -202,7 +202,7 @@ export function BarraLateral({
                             id={`nav-secao-${i}`}
                             className="px-3 pb-0.5 pt-2 text-xs font-semibold text-[var(--text-3)]"
                           >
-                            {tituloSecao(secao.grupos, t, i18n.language)}
+                            {tituloSecao(secao.grupos, t, i18n.language, secao.chave)}
                           </p>
                         )}
                         <ul

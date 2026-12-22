@@ -968,7 +968,46 @@
     "sort_recent": "Most recent",
     "view_grid": "Grid view",
     "view_list": "List view",
-    "acoes_comunidade": "Community actions"
+    "acoes_comunidade": "Community actions",
+    "secoes": {
+      "comunidade": "Community",
+      "discipulos": "Disciples",
+      "homens_mulheres": "Men and Women",
+      "desafios": "Challenges"
+    },
+    "cores": {
+      "areia": "Sand",
+      "oliva": "Olive",
+      "ceu": "Sky",
+      "terra": "Earth",
+      "vinho": "Wine",
+      "mel": "Honey",
+      "pedra": "Stone",
+      "musgo": "Moss"
+    },
+    "icones": {
+      "book-open": "Open book",
+      "heart-handshake": "Heart and hands",
+      "message-circle-question": "Question",
+      "sun": "Sun",
+      "users": "People",
+      "calendar": "Calendar",
+      "pen-line": "Pen",
+      "church": "Church",
+      "flame": "Flame",
+      "sprout": "Sprout",
+      "compass": "Compass",
+      "library": "Library",
+      "scroll-text": "Scroll",
+      "mountain": "Mountain",
+      "star": "Star",
+      "trophy": "Trophy",
+      "flag": "Flag",
+      "hand-heart": "Hand and heart",
+      "lightbulb": "Light bulb",
+      "megaphone": "Megaphone"
+    },
+    "sort_ordem": "Area order"
   },
   "boards": {
     "boards": "Boards",
@@ -2794,7 +2833,20 @@
             "description_placeholder": "Describe what this community is about",
             "public_label": "Public Community",
             "public_description": "Make this community visible to everyone",
-            "characters_left": "{{count}} characters left"
+            "characters_left": "{{count}} characters left",
+            "area_title": "Area organization",
+            "area_description": "How the area appears in the community list and on the entry page.",
+            "secao_label": "Section",
+            "secao_auto": "Automatic (by access)",
+            "ordem_label": "Order",
+            "ordem_hint": "Lower comes first. Empty goes last.",
+            "frase_label": "Tagline",
+            "frase_placeholder": "One line that explains the area",
+            "icone_label": "Icon",
+            "cor_label": "Color",
+            "nenhum": "None",
+            "nenhuma": "None",
+            "capa_previa": "Default cover preview (used when no image is uploaded)"
           },
           "toasts": {
             "updating": "Updating community...",

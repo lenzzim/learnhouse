@@ -968,7 +968,46 @@
     "sort_recent": "Más recientes",
     "view_grid": "Ver en cuadrícula",
     "view_list": "Ver en lista",
-    "acoes_comunidade": "Acciones de la comunidad"
+    "acoes_comunidade": "Acciones de la comunidad",
+    "secoes": {
+      "comunidade": "Comunidad",
+      "discipulos": "Discípulos",
+      "homens_mulheres": "Hombres y Mujeres",
+      "desafios": "Desafíos"
+    },
+    "cores": {
+      "areia": "Arena",
+      "oliva": "Oliva",
+      "ceu": "Cielo",
+      "terra": "Tierra",
+      "vinho": "Vino",
+      "mel": "Miel",
+      "pedra": "Piedra",
+      "musgo": "Musgo"
+    },
+    "icones": {
+      "book-open": "Libro abierto",
+      "heart-handshake": "Corazón y manos",
+      "message-circle-question": "Pregunta",
+      "sun": "Sol",
+      "users": "Personas",
+      "calendar": "Calendario",
+      "pen-line": "Pluma",
+      "church": "Iglesia",
+      "flame": "Llama",
+      "sprout": "Brote",
+      "compass": "Brújula",
+      "library": "Biblioteca",
+      "scroll-text": "Pergamino",
+      "mountain": "Montaña",
+      "star": "Estrella",
+      "trophy": "Trofeo",
+      "flag": "Bandera",
+      "hand-heart": "Mano y corazón",
+      "lightbulb": "Bombilla",
+      "megaphone": "Megáfono"
+    },
+    "sort_ordem": "Orden de las áreas"
   },
   "podcasts": {
     "podcasts": "Podcasts",
@@ -2278,7 +2317,20 @@
             "description_placeholder": "Describe de qué trata esta comunidad",
             "public_label": "Comunidad pública",
             "public_description": "Hacer esta comunidad visible para todos",
-            "characters_left": "{{count}} caracteres restantes"
+            "characters_left": "{{count}} caracteres restantes",
+            "area_title": "Organización del área",
+            "area_description": "Cómo aparece el área en la lista de la comunidad y en la página de entrada.",
+            "secao_label": "Sección",
+            "secao_auto": "Automática (según el acceso)",
+            "ordem_label": "Orden",
+            "ordem_hint": "El menor va primero. En blanco va al final.",
+            "frase_label": "Frase",
+            "frase_placeholder": "Una línea que explica el área",
+            "icone_label": "Icono",
+            "cor_label": "Color",
+            "nenhum": "Ninguno",
+            "nenhuma": "Ninguno",
+            "capa_previa": "Vista previa de la portada predeterminada (se usa sin imagen subida)"
           },
           "toasts": {
             "updating": "Actualizando comunidad...",

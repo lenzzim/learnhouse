@@ -968,7 +968,46 @@
     "sort_recent": "Mais recentes",
     "view_grid": "Ver em grade",
     "view_list": "Ver em lista",
-    "acoes_comunidade": "Ações da comunidade"
+    "acoes_comunidade": "Ações da comunidade",
+    "secoes": {
+      "comunidade": "Comunidade",
+      "discipulos": "Discípulos",
+      "homens_mulheres": "Homens e Mulheres",
+      "desafios": "Desafios"
+    },
+    "cores": {
+      "areia": "Areia",
+      "oliva": "Oliva",
+      "ceu": "Céu",
+      "terra": "Terra",
+      "vinho": "Vinho",
+      "mel": "Mel",
+      "pedra": "Pedra",
+      "musgo": "Musgo"
+    },
+    "icones": {
+      "book-open": "Livro aberto",
+      "heart-handshake": "Coração e mãos",
+      "message-circle-question": "Pergunta",
+      "sun": "Sol",
+      "users": "Pessoas",
+      "calendar": "Calendário",
+      "pen-line": "Caneta",
+      "church": "Igreja",
+      "flame": "Chama",
+      "sprout": "Broto",
+      "compass": "Bússola",
+      "library": "Biblioteca",
+      "scroll-text": "Pergaminho",
+      "mountain": "Montanha",
+      "star": "Estrela",
+      "trophy": "Troféu",
+      "flag": "Bandeira",
+      "hand-heart": "Mão e coração",
+      "lightbulb": "Lâmpada",
+      "megaphone": "Megafone"
+    },
+    "sort_ordem": "Ordem das áreas"
   },
   "podcasts": {
     "podcasts": "Podcasts",
@@ -2278,7 +2317,20 @@
             "description_placeholder": "Descreva sobre o que é esta comunidade",
             "public_label": "Comunidade Pública",
             "public_description": "Tornar esta comunidade visível para todos",
-            "characters_left": "{{count}} caracteres restantes"
+            "characters_left": "{{count}} caracteres restantes",
+            "area_title": "Organização da área",
+            "area_description": "Como a área aparece na lista da comunidade e na página de entrada.",
+            "secao_label": "Seção",
+            "secao_auto": "Automática (pelo acesso)",
+            "ordem_label": "Ordem",
+            "ordem_hint": "Menor vem antes. Em branco vai para o fim.",
+            "frase_label": "Frase",
+            "frase_placeholder": "Uma linha que explica a área",
+            "icone_label": "Ícone",
+            "cor_label": "Cor",
+            "nenhum": "Nenhum",
+            "nenhuma": "Nenhuma",
+            "capa_previa": "Prévia da capa padrão (vale quando não há imagem enviada)"
           },
           "toasts": {
             "updating": "Atualizando comunidade...",

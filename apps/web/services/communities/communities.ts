@@ -42,6 +42,12 @@ export interface Community {
   update_date: string
   /** Para quem é o espaço, derivado do acesso real no servidor. */
   audience?: Audiencia | null
+  /** Organização da área (N59): seção, ordem, frase, ícone e cor da paleta. */
+  secao?: string | null
+  ordem?: number | null
+  frase?: string | null
+  icone?: string | null
+  cor?: string | null
 }
 
 export interface CommunityCreate {
@@ -57,6 +63,11 @@ export interface CommunityUpdate {
   public?: boolean
   moderation_words?: string[]
   moderation_settings?: CommunityModerationSettings
+  secao?: string | null
+  ordem?: number | null
+  frase?: string | null
+  icone?: string | null
+  cor?: string | null
 }
 
 export interface CommunityRights {
