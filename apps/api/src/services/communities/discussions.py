@@ -34,7 +34,7 @@ from src.services.communities.moderation import (
     enforce_posting_limits,
 )
 from src.services.communities.social import notify_mentions
-from src.services.communities.publicacao import ensure_can_post
+from src.services.communities.publicacao import ensure_can_post, eh_lider_do_espaco
 from src.services.communities.bloqueios import blocked_ids
 from src.services.communities import moderacao
 from src.services.communities.visibility import (
@@ -637,11 +637,7 @@ async def pin_discussion(
     if not community:
         raise HTTPException(status_code=404, detail="Community not found")
 
-    is_admin = await authorization_verify_based_on_org_admin_status(
-        request, acting_user_id, "update", community.community_uuid, db_session
-    )
-
-    if not is_admin:
+    if not await eh_lider_do_espaco(db_session, acting_user_id, community):
         raise HTTPException(status_code=403, detail="Only community moderators can pin discussions")
 
     discussion.is_pinned = is_pinned

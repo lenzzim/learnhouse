@@ -155,6 +155,18 @@ async def ensure_can_post(db: AsyncSession, user_id: int, community: Community) 
         )
 
 
+async def eh_lider_do_espaco(db: AsyncSession, user_id: int, community: Community) -> bool:
+    """Admin da org ou mantenedor do espaço (a regra de fixar post e de aviso)."""
+    if not user_id:
+        return False
+    from src.security.rbac import authorization_verify_based_on_org_admin_status
+
+    # O checador só usa o ``request`` para log; a regra olha usuário e org.
+    return bool(await authorization_verify_based_on_org_admin_status(
+        None, user_id, "update", community.community_uuid, db  # type: ignore[arg-type]
+    ))
+
+
 async def can_comment(db: AsyncSession, user_id: int, community: Community) -> bool:
     if not user_id:
         return False
