@@ -266,6 +266,9 @@ Parte 1 implementada em 2026-12-21 na branch mcp-posts-programados; aguardando b
 - Rodar a migration (upgrade e downgrade) uma vez em uma cópia do Postgres.
 - Conferir à mão, em um ambiente local, as telas de conectar e de assistentes: pessoa não elegível, líder, não líder, redirecionamento ao tocar em Permitir, lista de conexões e desconectar.
 - Definir as variáveis `DISCIPULEI_MCP=1` e `DISCIPULEI_PUBLIC_URL`.
+- nginx, antes de ligar a flag: `location = /api/v1/mcp` com `proxy_buffering off; proxy_http_version 1.1; proxy_set_header Connection "";`. O bloco já está em `docker/nginx.conf` (copiado para a imagem pelo `Dockerfile`); se a produção usar outro proxy na frente (Coolify/Traefik ou nginx próprio), aplicar o mesmo lá.
+- `DISCIPULEI_PUBLIC_URL` precisa ser só a origem https, sem caminho e sem barra no fim (ex.: `https://exemplo.test`).
+- O endereço da MCP só funciona no host de `DISCIPULEI_PUBLIC_URL` (um host só; outros domínios ou apelidos são recusados).
 - Revisão jurídica do texto da tela de conectar e da política de privacidade.
 
 Parte 2 implementada em 2026-12-22; ligar `DISCIPULEI_MCP=1` e `DISCIPULEI_PUBLIC_URL` no Coolify após backup; texto da tela de conectar aguarda jurídico.

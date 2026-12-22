@@ -1,7 +1,8 @@
 """Servidor MCP do Discipulei montado na API (N58, parte 2, Task 4).
 
-Só é importado por ``app.py`` quando :func:`mcp_ligado` é verdadeiro: a API
-sobe sem o pacote ``mcp`` e sem ``DISCIPULEI_MCP``/``DISCIPULEI_PUBLIC_URL``.
+``app.py`` só o monta quando :func:`mcp_ligado` é verdadeiro. O pacote ``mcp``
+é dependência da API (``pyproject.toml``); sem ``DISCIPULEI_MCP``/
+``DISCIPULEI_PUBLIC_URL`` a API sobe com o MCP desligado (nenhuma rota montada).
 
 Endereços (``BASE`` = ``DISCIPULEI_PUBLIC_URL``)
 -------------------------------------------------

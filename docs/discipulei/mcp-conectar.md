@@ -1,8 +1,8 @@
 # Conectar um assistente de IA ao Discipulei
 
-Você pode usar o Claude para consultar e preparar coisas no Discipulei, como ler a sua comunidade ou escrever rascunhos de publicações. Você decide o que o assistente pode fazer e pode desligar quando quiser.
+Você pode usar o Claude para consultar e preparar coisas no Discipulei: ler o seu Caderno (se você liberar), ver e editar os posts que você publicou, ver os seus agendamentos e escrever rascunhos de publicações. O assistente não lê os posts, comentários ou dados de outras pessoas da comunidade. Você decide o que o assistente pode fazer e pode desligar quando quiser.
 
-Só pessoas maiores de 18 anos podem conectar um assistente.
+Só pode conectar um assistente quem é maior de 18 anos, aceitou o termo da comunidade e é membro da comunidade.
 
 ## Como conectar
 
