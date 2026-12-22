@@ -2,6 +2,7 @@ import { Extension } from '@tiptap/core'
 import { PluginKey } from '@tiptap/pm/state'
 import { Decoration, type DecorationSet } from '@tiptap/pm/view'
 import { pluginDecoracoes } from '@/lib/editor/decoracoesIncrementais'
+import { pluginRedesenhoAposComposicao } from '@/lib/editor/redesenhoAposComposicao'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { codigoReferencia, encontrarReferencias } from '@/lib/biblia/referencias'
 import { hrefLeitor } from '@/lib/biblia/dados'
@@ -95,6 +96,8 @@ export const ReferenciasBiblicas = Extension.create({
   addProseMirrorPlugins() {
     return [
       pluginDecoracoes(chave, decorarReferencias),
+      // no Android o link não aparecia até reabrir a nota (ver o módulo)
+      pluginRedesenhoAposComposicao(),
     ]
   },
 })
