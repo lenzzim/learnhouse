@@ -601,3 +601,97 @@ async def test_erro_depois_do_post_no_ar_nao_vira_falha(db, mundo, sem_efeitos_e
     assert sp.status == STATUS_PUBLICADO and sp.discussion_id
     assert (await db.exec(select(Discussion))).one().id == sp.discussion_id
     assert await _falhas(db) == []
+
+
+# ---------------------------------------------------------------------------
+# Agendador (Task 4)
+# ---------------------------------------------------------------------------
+
+import asyncio  # noqa: E402
+
+from sqlalchemy.ext.asyncio import async_sessionmaker  # noqa: E402
+from sqlmodel.ext.asyncio.session import AsyncSession  # noqa: E402
+
+from src.services.communities import programados_scheduler as agendador  # noqa: E402
+
+DEPOIS = datetime(2026, 12, 22, 11, 0, tzinfo=timezone.utc)  # 08:00 em Brasília, depois das 07:00
+
+
+@pytest.fixture
+def fabrica(engine):
+    return async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+
+
+async def test_tick_publica_vencidos_em_ordem_e_ignora_futuros(db, mundo, fabrica, sem_efeitos_externos):
+    m = mundo
+    tarde = await _agendar(db, m["membro"], "community_geral", _novo("2026-12-22T07:00", title="Tarde"))
+    cedo = await _agendar(db, m["membro"], "community_geral", _novo("2026-12-22T06:00", title="Cedo"))
+    futuro = await _agendar(db, m["membro"], "community_geral", _novo("2026-12-23T07:00", title="Futuro"))
+
+    assert await agendador.run_tick(DEPOIS, session_factory=fabrica) == 2
+
+    discussoes = (await db.exec(select(Discussion).order_by(Discussion.id))).all()
+    assert [d.title for d in discussoes] == ["Cedo", "Tarde"]
+    assert (await _row(db, cedo.scheduled_uuid)).status == STATUS_PUBLICADO
+    assert (await _row(db, tarde.scheduled_uuid)).status == STATUS_PUBLICADO
+    assert (await _row(db, futuro.scheduled_uuid)).status == STATUS_PENDENTE
+    # Segundo tique: nada novo.
+    assert await agendador.run_tick(DEPOIS, session_factory=fabrica) == 0
+
+
+async def test_dois_ticks_concorrentes_publicam_uma_vez(db, mundo, fabrica, sem_efeitos_externos):
+    m = mundo
+    await _agendar(db, m["membro"], "community_geral", _novo("2026-12-22T07:00", title="Uma vez"))
+
+    resultados = await asyncio.gather(
+        agendador.run_tick(DEPOIS, session_factory=fabrica),
+        agendador.run_tick(DEPOIS, session_factory=fabrica),
+    )
+
+    assert sum(resultados) == 1
+    assert len((await db.exec(select(Discussion))).all()) == 1
+
+
+async def test_atrasado_publica_ao_voltar(db, mundo, fabrica, sem_efeitos_externos):
+    m = mundo
+    r = await _agendar(db, m["membro"], "community_geral", _novo("2026-12-22T07:00", title="Atrasado"))
+    tres_horas_depois = datetime(2026, 12, 22, 13, 0, tzinfo=timezone.utc)  # 3h depois das 10:00Z
+
+    assert await agendador.run_tick(tres_horas_depois, session_factory=fabrica) == 1
+    assert (await _row(db, r.scheduled_uuid)).status == STATUS_PUBLICADO
+
+
+async def test_publicando_preso_volta_para_pendente(db, mundo, fabrica, sem_efeitos_externos):
+    m = mundo
+    preso = await _agendar(db, m["membro"], "community_geral", _novo("2026-12-23T07:00", title="Preso"))
+    recente = await _agendar(db, m["membro"], "community_geral", _novo("2026-12-23T08:00", title="Recente"))
+    agora = datetime.now(timezone.utc)
+    for r, minutos in ((preso, 11), (recente, 5)):
+        sp = await _row(db, r.scheduled_uuid)
+        sp.status = STATUS_PUBLICANDO
+        sp.updated_at = str(datetime.now() - timedelta(minutes=minutos))
+        db.add(sp)
+    await db.commit()
+
+    # Ainda não vencidos: o tique só destrava, não publica.
+    assert await agendador.run_tick(agora, session_factory=fabrica) == 0
+    await db.rollback()
+    assert (await _row(db, preso.scheduled_uuid)).status == STATUS_PENDENTE
+    assert (await _row(db, recente.scheduled_uuid)).status == STATUS_PUBLICANDO
+
+
+async def test_desligado_sem_env(monkeypatch):
+    monkeypatch.delenv("DISCIPULEI_POSTS_PROGRAMADOS", raising=False)
+    monkeypatch.setattr(agendador, "_task", None)
+    assert agendador.posts_programados_ligado() is False
+    agendador.start_scheduler()
+    assert agendador._task is None
+
+    monkeypatch.setenv("DISCIPULEI_POSTS_PROGRAMADOS", "1")
+    assert agendador.posts_programados_ligado() is True
+    agendador.start_scheduler()
+    try:
+        assert agendador._task is not None
+    finally:
+        await agendador.stop_scheduler()
+    assert agendador._task is None
