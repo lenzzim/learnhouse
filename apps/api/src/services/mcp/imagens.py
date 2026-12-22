@@ -115,13 +115,12 @@ def acrescentar_imagens(conteudo: Optional[str], uuids: list[str]) -> str:
     return json.dumps(doc, ensure_ascii=False)
 
 
-async def anexar_imagem_ao_post(
+async def anexar_imagem_com_arquivo(
     db: AsyncSession, discussion: Discussion, dados: bytes, tipo: str, conteudo_base: Optional[str] = None
-) -> str:
-    """Cria o anexo da discussão (sem commit) e devolve o conteúdo com a imagem ao fim.
+) -> Tuple[str, str]:
+    """Como :func:`anexar_imagem_ao_post`, devolvendo também a chave do arquivo gravado.
 
-    ``conteudo_base`` (padrão: o conteúdo atual do post) é o texto que ganha a imagem ao fim.
-    Quem chama grava o conteúdo no post e faz o commit.
+    Quem chama apaga o arquivo com :func:`apagar_arquivo` se a edição não for adiante.
     """
     _normalizar_tipo(tipo)
     limpos, mime, ext, largura, altura = _limpar(dados)
@@ -134,7 +133,22 @@ async def anexar_imagem_ao_post(
         storage_key=chave, mime=mime, size=len(limpos), width=largura, height=altura, created_at=_agora(),
     ))
     await db.flush()
-    return acrescentar_imagens(discussion.content if conteudo_base is None else conteudo_base, [uuid])
+    return acrescentar_imagens(discussion.content if conteudo_base is None else conteudo_base, [uuid]), chave
+
+
+async def anexar_imagem_ao_post(
+    db: AsyncSession, discussion: Discussion, dados: bytes, tipo: str, conteudo_base: Optional[str] = None
+) -> str:
+    """Cria o anexo da discussão (sem commit) e devolve o conteúdo com a imagem ao fim.
+
+    ``conteudo_base`` (padrão: o conteúdo atual do post) é o texto que ganha a imagem ao fim.
+    Quem chama grava o conteúdo no post e faz o commit.
+    """
+    return (await anexar_imagem_com_arquivo(db, discussion, dados, tipo, conteudo_base))[0]
+
+
+async def apagar_arquivo(chave: str) -> None:
+    await anexos.remove_bytes(chave)
 
 
 async def materializar_imagens_do_programado(db: AsyncSession, sp: ScheduledPost, discussion: Discussion) -> int:

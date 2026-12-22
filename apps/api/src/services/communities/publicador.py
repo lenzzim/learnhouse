@@ -175,11 +175,17 @@ async def _publicar(
     # Imagens enviadas por assistente (MCP): viram anexos do post, no fim do
     # conteúdo, pelo mesmo caminho das cópias de ``publish_note``. O post já
     # está no ar: falha aqui só custa as imagens, nunca o post.
+    discussion_id, scheduled_uuid = discussion.id, sp.scheduled_uuid
     try:
         await materializar_imagens_do_programado(db, sp, discussion)
     except Exception:
-        logger.exception("Programado %s saiu sem as imagens", sp.scheduled_uuid)
+        logger.exception("Programado %s saiu sem as imagens", scheduled_uuid)
         await db.rollback()
+        # O rollback expira os objetos: recarrega o post (já gravado) para os
+        # passos seguintes (publicado, fixar e notificar o aviso) seguirem normais.
+        discussion = (await db.execute(select(Discussion).where(Discussion.id == discussion_id))).scalars().first()
+        if discussion is None:  # pragma: no cover - acabou de ser criada
+            raise _Falha(FALHA_SEM_PERMISSAO)
     return discussion
 
 

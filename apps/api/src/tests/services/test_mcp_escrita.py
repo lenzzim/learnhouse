@@ -315,6 +315,7 @@ async def test_editar_post_sem_edicoes_restantes(aplicacao, db, org, regular_use
     r = await chamar(aplicacao, org, ["posts.meus"], "editar_post",
                      {"post": "discussion_meu", "imagem_base64": _b64(_png()), "tipo": "png"})
     assert r.is_error and texto(r) == "Limite de edições deste post atingido"
+    assert armazenamento == {}
     assert (await db.exec(select(NoteAttachment))).all() == []
     assert await _acoes(db) == []
 
@@ -583,3 +584,51 @@ async def test_cada_escrita_registra_acao(aplicacao, db, org, regular_user):
     alvos = {a.action: a.target_uuid for a in (await db.exec(select(McpAction))).all()}
     assert alvos["editar_post"] == "discussion_meu" and alvos["agendar"] == futuro["programado"]
     assert agora["status"] == "publicado"
+
+
+# -- revisão: outra org, arquivos órfãos ---------------------------------------
+
+
+async def _segunda_org(db, user):
+    from src.db.organizations import Organization
+
+    outra = Organization(id=2, name="Outra Org", slug="outra-org", email="o@exemplo.test", org_uuid="org_outra",
+                         creation_date=_agora(), update_date=_agora())
+    db.add(outra)
+    await db.commit()
+    db.add(UserOrganization(user_id=user.id, org_id=2, role_id=4, creation_date=_agora(), update_date=_agora()))
+    await db.commit()
+    return await _espaco(db, 2, uuid="community_da_outra", nome="Da outra")
+
+
+async def test_nao_publica_em_espaco_de_outra_org(aplicacao, db, org, regular_user):
+    await _preparar(db, org, regular_user)
+    await _lider(db, org, regular_user)
+    await _nota(db, regular_user.id, org.id, "note_a")
+    await _segunda_org(db, regular_user)
+    chamadas = [
+        ("publicar_post", {"espaco": "community_da_outra", "titulo": "x", "texto": "y"}),
+        ("publicar_post", {"espaco": "community_da_outra", "titulo": "x", "texto": "y", "quando": _quando()}),
+        ("publicar_nota_do_caderno", {"nota": "note_a", "espaco": "community_da_outra"}),
+        ("publicar_aviso", {"espaco": "community_da_outra", "titulo": "x", "texto": "y"}),
+    ]
+    for ferramenta, args in chamadas:
+        r = await chamar(aplicacao, org, TUDO, ferramenta, args)
+        assert r.is_error and texto(r) == "Espaço não encontrado", (ferramenta, texto(r))
+    assert (await db.exec(select(ScheduledPost))).all() == []
+    assert (await db.exec(select(Discussion))).all() == []
+    assert await _acoes(db) == []
+
+
+async def test_editar_post_recusado_nao_deixa_arquivo(aplicacao, db, org, regular_user, armazenamento):
+    espaco = await _preparar(db, org, regular_user)
+    espaco.moderation_words = ["proibida"]
+    db.add(espaco)
+    await db.commit()
+    await _post(db, espaco, regular_user.id, "discussion_meu")
+    r = await chamar(aplicacao, org, ["posts.meus"], "editar_post", {
+        "post": "discussion_meu", "texto": "palavra proibida", "imagem_base64": _b64(_png()), "tipo": "png"})
+    assert r.is_error
+    assert armazenamento == {}
+    assert (await db.exec(select(NoteAttachment))).all() == []
+    assert await _acoes(db) == []

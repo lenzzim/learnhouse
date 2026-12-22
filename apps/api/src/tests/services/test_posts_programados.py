@@ -896,3 +896,28 @@ async def test_agendar_tcd_sem_label_sai_como_devocional(db, mundo, sem_efeitos_
     d2 = (await db.exec(select(Discussion).where(Discussion.id == sp2.discussion_id))).one()
     assert d.label == "devocional"
     assert d2.label == "general"
+
+
+async def test_i2_falha_ao_materializar_imagem_nao_tira_fixacao_nem_notificacao_do_aviso(
+    db, mundo, sem_efeitos_externos
+):
+    from src.db.mcp import ScheduledPostImage
+
+    m = mundo
+    sp = ScheduledPost(
+        scheduled_uuid="scheduled_img_falha", org_id=m["org"].id, author_id=m["mantenedor"].id,
+        community_id=m["geral"].id, publish_at="2026-12-21T12:00:00Z", title="Culto", content="",
+        is_aviso=True, status=STATUS_PUBLICANDO, created_at=_now(), updated_at=_now(),
+    )
+    db.add(sp)
+    await db.commit()
+    db.add(ScheduledPostImage(scheduled_post_id=sp.id, storage_key="1/1/x.png", mime="image/png", size=3,
+                              created_at=_now()))
+    await db.commit()
+    with patch("src.services.notes.attachments.load_bytes", new=AsyncMock(side_effect=RuntimeError("disco"))):
+        feito = await publicador.publicar_programado(db, sp)
+    assert feito.status == STATUS_PUBLICADO and feito.discussion_id
+    d = (await db.exec(select(Discussion).where(Discussion.id == feito.discussion_id))).one()
+    await db.refresh(d)
+    assert d.is_pinned is True
+    assert await _avisados(db) == sorted([m["admin"].id, m["membro"].id, m["outra"].id])

@@ -37,6 +37,7 @@ from src.db.notes import Note
 from src.security.rbac import AccessAction, check_resource_access
 from src.services.communities import programados as servico_programados
 from src.services.communities.discussions import edicoes_restantes, update_discussion
+from src.services.communities.moderation import validate_discussion_content
 from src.services.communities.publicacao import eh_lider_do_espaco, ensure_can_post
 from src.services.communities.publicador import request_de_sistema
 from src.services.mcp import imagens
@@ -201,6 +202,8 @@ async def _agendar(
     *,
     note_uuid: Optional[str] = None,
 ) -> dict[str, Any]:
+    # Só espaços da org desta conexão: de outra org é igual a um que não existe.
+    await _espaco(db, ctx, espaco)
     imediato = quando is None
     dados.publish_at_local = quando
     with _recusando(MSG_ESPACO):
@@ -426,20 +429,32 @@ async def editar_post(
             raise RecusaMcp(MSG_POST)
         if dados is not None:
             await _conferir_limite(db, ctx, ACOES_IMAGEM, LIMITE_IMAGENS_DIA)
+        # Antes de gravar qualquer arquivo: a edição precisa poder acontecer.
+        if edicoes_restantes(discussion, ctx.user_id) == 0:
+            raise RecusaMcp(MSG_LIMITE_EDICOES)
+        arquivo: Optional[str] = None
         try:
+            with _recusando(MSG_POST):
+                await validate_discussion_content(
+                    titulo if titulo is not None else discussion.title,
+                    conteudo if conteudo is not None else (discussion.content or ""),
+                    discussion.community_id,
+                    db,
+                )
             if dados is not None:
-                conteudo = await imagens.anexar_imagem_ao_post(db, discussion, dados, tipo or "", conteudo)
+                conteudo, arquivo = await imagens.anexar_imagem_com_arquivo(db, discussion, dados, tipo or "", conteudo)
             with _recusando(MSG_POST):
                 # Uma única chamada: título, texto e imagem contam como uma edição.
                 await update_discussion(
                     request_de_sistema(), post, DiscussionUpdate(title=titulo, content=conteudo), ctx.user, db
                 )
-        except (HTTPException, RecusaMcp):
+        except BaseException as exc:
             await db.rollback()
+            if arquivo is not None:
+                await imagens.apagar_arquivo(arquivo)
+            if isinstance(exc, ValueError):
+                raise RecusaMcp(str(exc)) from None
             raise
-        except ValueError as exc:
-            await db.rollback()
-            raise RecusaMcp(str(exc)) from None
         await registrar_acao(db, ctx, "editar_post", post)
         if dados is not None:
             await registrar_acao(db, ctx, "imagem", post)
