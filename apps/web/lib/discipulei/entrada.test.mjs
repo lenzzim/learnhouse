@@ -9,6 +9,8 @@ import {
   proximaAcaoRenovacao,
   MAX_TENTATIVAS_RENOVACAO,
   LIMITE_RENOVACAO_MS,
+  resultadoCompartilhado,
+  cabecalhosDoVisitante,
 } from './entrada.ts'
 
 const resposta = (status, corpo) => ({
@@ -134,4 +136,33 @@ test('proximaAcaoRenovacao: o mesmo estado repetido nunca vira laço', () => {
   for (let i = 0; i < 5; i++) assert.equal(proximaAcaoRenovacao(parado), 'entrar')
   // Enquanto o AuthContext ainda carrega, espera (não dispara renovação em paralelo).
   assert.equal(proximaAcaoRenovacao({ ...base, status: 'loading' }), 'esperar')
+})
+
+test('resultadoCompartilhado: limite e falha da API pedem nova tentativa, não 404', () => {
+  assert.equal(resultadoCompartilhado(200), 'ok')
+  assert.equal(resultadoCompartilhado(429), 'tente_de_novo')
+  assert.equal(resultadoCompartilhado(500), 'tente_de_novo')
+  assert.equal(resultadoCompartilhado(503), 'tente_de_novo')
+  // Sem resposta (API fora, rede): também nova tentativa.
+  assert.equal(resultadoCompartilhado(null), 'tente_de_novo')
+  // O que a API nega continua "não encontrado".
+  assert.equal(resultadoCompartilhado(404), 'nao_encontrado')
+  assert.equal(resultadoCompartilhado(403), 'nao_encontrado')
+  assert.equal(resultadoCompartilhado(400), 'nao_encontrado')
+  assert.equal(resultadoCompartilhado(422), 'nao_encontrado')
+})
+
+test('cabecalhosDoVisitante: repassa só X-Forwarded-For e X-Real-IP, como recebidos', () => {
+  const recebidos = new Map([
+    ['x-forwarded-for', '192.0.2.10, 10.0.0.1'],
+    ['x-real-ip', '192.0.2.10'],
+    ['cookie', 'sessao=segredo'],
+    ['authorization', 'Bearer x'],
+  ])
+  assert.deepEqual(cabecalhosDoVisitante((n) => recebidos.get(n) ?? null), {
+    'X-Forwarded-For': '192.0.2.10, 10.0.0.1',
+    'X-Real-IP': '192.0.2.10',
+  })
+  assert.deepEqual(cabecalhosDoVisitante(() => null), {})
+  assert.deepEqual(cabecalhosDoVisitante((n) => (n === 'x-real-ip' ? '  ' : null)), {})
 })

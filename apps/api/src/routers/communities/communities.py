@@ -160,9 +160,10 @@ async def api_get_vitrine(
     db_session: AsyncSession = Depends(get_db_session),
 ) -> List[AreaVitrine]:
     from src.services.communities import membros
+    from src.services.security.rate_limiting import get_client_ip
 
-    ip = request.client.host if request.client else "anon"
-    membros._throttle_or_429(f"vitrine:{ip}", 120, 60)
+    # Mesmo critério do /compartilhado: IP do visitante via get_client_ip.
+    membros._throttle_or_429(f"vitrine:{get_client_ip(request)}", 120, 60)
     return await listar_vitrine(db_session, org_id)
 
 

@@ -142,3 +142,38 @@ export function fonteOg(tipo: string | null | undefined): FonteOg {
   if (tipo === 'comunidades') return 'fixa'
   return 'generica'
 }
+
+export type ResultadoCompartilhado = 'ok' | 'nao_encontrado' | 'tente_de_novo'
+
+/**
+ * Como o /p/ trata a resposta de GET /social/compartilhado (status HTTP, ou
+ * null quando a API nem respondeu). Limite de ritmo (429) e falha da API
+ * (5xx, rede) pedem nova tentativa; só o que a API nega vira 404. Assim um
+ * pico de visitas não faz um link válido parecer apagado.
+ */
+export function resultadoCompartilhado(status: number | null | undefined): ResultadoCompartilhado {
+  if (typeof status !== 'number') return 'tente_de_novo'
+  if (status >= 200 && status < 300) return 'ok'
+  if (status === 429 || status >= 500) return 'tente_de_novo'
+  return 'nao_encontrado'
+}
+
+/**
+ * Cabeçalhos que identificam o visitante, repassados nas chamadas que o
+ * servidor Next faz à API em nome dele (/compartilhado, vitrine), para o
+ * limite por IP contar o visitante e não o servidor. Repassados como vieram,
+ * igual ao proxy de /api/auth: quem decide se confia neles é o
+ * get_client_ip da API (só quando a conexão vem de endereço local, o proxy).
+ * Nada de cookie nem token.
+ */
+export function cabecalhosDoVisitante(ler: (nome: string) => string | null | undefined): Record<string, string> {
+  const saida: Record<string, string> = {}
+  for (const [nome, chave] of [
+    ['x-forwarded-for', 'X-Forwarded-For'],
+    ['x-real-ip', 'X-Real-IP'],
+  ] as const) {
+    const valor = ler(nome)
+    if (typeof valor === 'string' && valor.trim()) saida[chave] = valor.trim()
+  }
+  return saida
+}

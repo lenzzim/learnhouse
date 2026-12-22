@@ -7743,7 +7743,10 @@
       "criar_conta": "Criar conta",
       "logado_titulo": "Você já está na sua conta.",
       "ler_completo": "Ler o post completo",
-      "convite_comentar": "Entre ou crie sua conta para comentar"
+      "convite_comentar": "Entre ou crie sua conta para comentar",
+      "indisponivel_titulo": "Não deu para abrir agora",
+      "indisponivel_texto": "Muita gente abrindo ao mesmo tempo ou uma falha rápida do nosso lado. Tente de novo em instantes.",
+      "tentar_de_novo": "Tentar de novo"
     }
   },
   "agenda": {

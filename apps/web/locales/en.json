@@ -7743,7 +7743,10 @@
       "criar_conta": "Create account",
       "logado_titulo": "You're already signed in.",
       "ler_completo": "Read the full post",
-      "convite_comentar": "Sign in or create your account to comment"
+      "convite_comentar": "Sign in or create your account to comment",
+      "indisponivel_titulo": "Couldn't open this right now",
+      "indisponivel_texto": "Lots of people opening it at once, or a brief hiccup on our side. Please try again in a moment.",
+      "tentar_de_novo": "Try again"
     }
   },
   "agenda": {

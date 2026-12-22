@@ -7748,7 +7748,10 @@
       "criar_conta": "Crear cuenta",
       "logado_titulo": "Ya iniciaste sesión.",
       "ler_completo": "Leer el post completo",
-      "convite_comentar": "Inicia sesión o crea tu cuenta para comentar"
+      "convite_comentar": "Inicia sesión o crea tu cuenta para comentar",
+      "indisponivel_titulo": "No se pudo abrir ahora",
+      "indisponivel_texto": "Mucha gente abriéndolo a la vez o una falla breve de nuestro lado. Inténtalo de nuevo en un momento.",
+      "tentar_de_novo": "Intentar de nuevo"
     }
   },
   "agenda": {

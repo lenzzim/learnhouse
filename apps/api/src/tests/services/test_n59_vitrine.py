@@ -108,3 +108,19 @@ async def test_vitrine_rota_sem_login_e_limitada(db, org, client):
         for _ in range(119):
             assert (await client.get(f"/api/v1/communities/org/{org.id}/vitrine")).status_code == 200
         assert (await client.get(f"/api/v1/communities/org/{org.id}/vitrine")).status_code == 429
+
+
+async def test_vitrine_limite_separado_por_ip_do_visitante(db, org, client):
+    await _salvar(db, _area(1, org.id, "Área A"))
+    chaves = []
+
+    def limitador(key, max_attempts, window):
+        chaves.append(key)
+        return True, 1, 0
+
+    url = f"/api/v1/communities/org/{org.id}/vitrine"
+    with patch("src.services.security.rate_limiting.check_rate_limit", side_effect=limitador):
+        assert (await client.get(url, headers={"X-Forwarded-For": "192.0.2.10"})).status_code == 200
+        assert (await client.get(url, headers={"X-Real-IP": "192.0.2.20"})).status_code == 200
+
+    assert chaves == ["vitrine:192.0.2.10", "vitrine:192.0.2.20"]

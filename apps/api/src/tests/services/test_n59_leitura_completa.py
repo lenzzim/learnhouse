@@ -329,3 +329,53 @@ async def test_logado_continua_igual_nas_imagens(db, mundo):
     await _post_com_anexo(db, m, ligar=False)
     att = await att_svc.discussion_attachment(_req(), db, m["membro"], ANEXO)
     assert att.attachment_uuid == ANEXO
+
+
+# ---------------------------------------------------------------------------
+# Limite por IP do visitante (o /p/ e o /api/og chamam a API pelo servidor
+# Next, que repassa o IP do visitante; a API lê com get_client_ip)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+async def cliente_api(db):
+    from fastapi import FastAPI
+    from httpx import ASGITransport, AsyncClient
+
+    from src.core.events.database import get_db_session
+
+    app = FastAPI()
+    app.include_router(membros_router, prefix="/api/v1/social")
+    app.dependency_overrides[get_db_session] = lambda: db
+    # Conexão direta de um endereço local (o servidor Next / o proxy).
+    transporte = ASGITransport(app=app, client=("127.0.0.1", 1))
+    async with AsyncClient(transport=transporte, base_url="http://test") as c:
+        yield c
+
+
+async def test_compartilhado_limite_separado_por_ip_do_visitante(db, mundo, cliente_api):
+    from unittest.mock import patch
+
+    m = mundo
+    await _discussion(db, m["area_a"], m["autora"].id, uuid="discussion_pub")
+    chaves: list[str] = []
+    contagem: dict[str, int] = {}
+
+    def limitador(key, max_attempts, window):
+        chaves.append(key)
+        contagem[key] = contagem.get(key, 0) + 1
+        return contagem[key] <= max_attempts, contagem[key], 0
+
+    url = f"/api/v1/social/compartilhado/discussion_pub?org_id={m['org'].id}"
+    visitante_a = {"X-Forwarded-For": "192.0.2.10"}
+    visitante_b = {"X-Forwarded-For": "192.0.2.20"}
+    with patch("src.services.security.rate_limiting.check_rate_limit", side_effect=limitador):
+        for _ in range(120):
+            assert (await cliente_api.get(url, headers=visitante_a)).status_code == 200
+        assert (await cliente_api.get(url, headers=visitante_a)).status_code == 429
+        # Outro visitante, mesmo servidor Next: balde próprio.
+        assert (await cliente_api.get(url, headers=visitante_b)).status_code == 200
+        # Sem cabeçalho repassado: cai no IP da conexão.
+        assert (await cliente_api.get(url)).status_code == 200
+
+    assert set(chaves) == {"shared_post:192.0.2.10", "shared_post:192.0.2.20", "shared_post:127.0.0.1"}

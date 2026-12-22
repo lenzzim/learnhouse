@@ -8,6 +8,7 @@
 import { getAPIUrl } from '@services/config/config'
 import { RequestBodyWithAuthHeader, errorHandling } from '@services/utils/ts/requests'
 import type { PostDoFeed } from '@services/communities/social'
+import { resultadoCompartilhado, type ResultadoCompartilhado } from '@/lib/discipulei/entrada'
 
 export type GrupoWhatsapp = 'homens' | 'mulheres'
 
@@ -181,14 +182,47 @@ export function definirLeituraCompleta(discussionUuid: string, ligado: boolean, 
   )
 }
 
-/** Prévia pública (sem login). Lança erro (404) para o que não pode sair. */
-export async function obterPostCompartilhado(orgId: number, discussionUuid: string): Promise<PostCompartilhado | null> {
-  const res = await fetch(
-    `${base()}/compartilhado/${encodeURIComponent(discussionUuid)}?org_id=${orgId}`,
-    { method: 'GET', headers: { 'Content-Type': 'application/json' }, cache: 'no-store' }
-  )
-  if (!res.ok) return null
-  return (await res.json()) as PostCompartilhado
+export type LeituraCompartilhado =
+  | { estado: 'ok'; post: PostCompartilhado }
+  | { estado: Exclude<ResultadoCompartilhado, 'ok'>; post: null }
+
+/**
+ * Prévia pública (sem login), chamada pelo servidor Next (/p/, /api/og).
+ * `visitante` = cabecalhosDoVisitante(...) da requisição original, para o
+ * limite por IP da API contar o visitante. Sem cache: desligou, sumiu.
+ * 429/5xx/rede = `tente_de_novo`; o resto que não é 2xx = `nao_encontrado`.
+ */
+export async function lerPostCompartilhado(
+  orgId: number,
+  discussionUuid: string,
+  visitante: Record<string, string> = {}
+): Promise<LeituraCompartilhado> {
+  let res: Response
+  try {
+    res = await fetch(`${base()}/compartilhado/${encodeURIComponent(discussionUuid)}?org_id=${orgId}`, {
+      method: 'GET',
+      headers: { ...visitante, 'Content-Type': 'application/json' },
+      cache: 'no-store',
+    })
+  } catch {
+    return { estado: 'tente_de_novo', post: null }
+  }
+  const estado = resultadoCompartilhado(res.status)
+  if (estado !== 'ok') return { estado, post: null }
+  try {
+    return { estado: 'ok', post: (await res.json()) as PostCompartilhado }
+  } catch {
+    return { estado: 'tente_de_novo', post: null }
+  }
+}
+
+/** Atalho: o post, ou null para qualquer coisa que não seja 2xx (imagem genérica no /api/og). */
+export async function obterPostCompartilhado(
+  orgId: number,
+  discussionUuid: string,
+  visitante: Record<string, string> = {}
+): Promise<PostCompartilhado | null> {
+  return (await lerPostCompartilhado(orgId, discussionUuid, visitante)).post
 }
 
 /** Caminho público do post compartilhado (sem o prefixo "discussion_"). */

@@ -26,6 +26,7 @@ from src.db.communities.membros import (
 from src.db.users import PublicUser
 from src.security.auth import get_current_user
 from src.services.communities import membros
+from src.services.security.rate_limiting import get_client_ip
 
 router = APIRouter()
 
@@ -157,6 +158,7 @@ async def api_shared_post(
     org_id: int = Query(...),
     db_session: AsyncSession = Depends(get_db_session),
 ):
-    ip = request.client.host if request.client else "anon"
-    membros._throttle_or_429(f"shared_post:{ip}", 120, 60)
+    # O /p/ e o /api/og chamam pelo servidor Next, que repassa o IP do
+    # visitante; get_client_ip só confia nele vindo de endereço local (proxy).
+    membros._throttle_or_429(f"shared_post:{get_client_ip(request)}", 120, 60)
     return await membros.get_shared_post(db_session, org_id, discussion_uuid)

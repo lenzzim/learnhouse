@@ -21,7 +21,7 @@ import type { NextRequest } from 'next/server'
 import { getOrganizationContextInfo } from '@services/organizations/orgs'
 import { obterPostCompartilhado } from '@services/communities/membros'
 import { obterVitrine } from '@services/communities/vitrine'
-import { fonteOg } from '@/lib/discipulei/entrada'
+import { cabecalhosDoVisitante, fonteOg } from '@/lib/discipulei/entrada'
 
 export const dynamic = 'force-dynamic'
 
@@ -48,6 +48,9 @@ async function idDaOrg(slug: string | null): Promise<number | null> {
 async function dadosPublicos(req: NextRequest): Promise<Dados> {
   const p = req.nextUrl.searchParams
   const fonte = fonteOg(p.get('tipo'))
+  // Limite por IP da API conta quem pediu a imagem, não este servidor. Limite
+  // estourado (429) ou API fora caem na imagem genérica, como o resto.
+  const visitante = cabecalhosDoVisitante((n) => req.headers.get(n))
   try {
     if (fonte === 'fixa') return { titulo: 'Espaços da comunidade', espaco: null }
     if (fonte === 'vitrine') {
@@ -55,7 +58,7 @@ async function dadosPublicos(req: NextRequest): Promise<Dados> {
       if (!ID_VALIDO.test(id)) return NADA
       const orgId = await idDaOrg(p.get('o'))
       if (!orgId) return NADA
-      const area = (await obterVitrine(orgId)).find((a) => a.community_uuid === `community_${id}`)
+      const area = (await obterVitrine(orgId, visitante)).find((a) => a.community_uuid === `community_${id}`)
       return area ? { titulo: cortar(area.name, 80), espaco: null } : NADA
     }
     if (fonte === 'compartilhado') {
@@ -63,9 +66,9 @@ async function dadosPublicos(req: NextRequest): Promise<Dados> {
       if (!ID_VALIDO.test(id)) return NADA
       const orgId = await idDaOrg(p.get('o'))
       if (!orgId) return NADA
-      const post = await obterPostCompartilhado(orgId, `discussion_${id}`)
+      const post = await obterPostCompartilhado(orgId, `discussion_${id}`, visitante)
       if (!post?.title) return NADA
-      const area = (await obterVitrine(orgId)).find((a) => a.community_uuid === post.community_uuid)
+      const area = (await obterVitrine(orgId, visitante)).find((a) => a.community_uuid === post.community_uuid)
       return { titulo: cortar(post.title, 110), espaco: area ? cortar(area.name, 60) : null }
     }
   } catch {
