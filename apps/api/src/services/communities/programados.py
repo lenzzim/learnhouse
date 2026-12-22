@@ -41,7 +41,9 @@ from src.db.notes import Note
 from src.security.rbac import AccessAction, authorization_verify_if_user_is_anon, check_resource_access
 from src.security.org_auth import is_org_member
 from src.services.communities.publicacao import eh_lider_do_espaco, ensure_can_post  # noqa: F401
-from src.services.communities.publicador import publicar_programado
+from src.services.communities.discussions import validate_label
+from src.services.communities.moderation import validate_discussion_content
+from src.services.communities.publicador import FALHA_MODERACAO, FALHA_SEM_PERMISSAO, publicar_programado
 
 _TZ = ZoneInfo(FUSO)
 _FMT_LOCAL = "%Y-%m-%dT%H:%M"
@@ -126,6 +128,7 @@ async def _para_leitura(db: AsyncSession, row: ScheduledPost) -> ScheduledPostRe
         community_uuid=community.community_uuid if community else "",
         community_name=community.name if community else "",
         title=row.title,
+        content=row.content,
         label=row.label,
         publish_at=row.publish_at,
         publish_at_local=utc_para_local(row.publish_at),
@@ -164,8 +167,9 @@ async def agendar_post(
     agora: Optional[datetime] = None,
 ) -> ScheduledPostRead:
     await authorization_verify_if_user_is_anon(current_user.id)
-    if not note_uuid and (not (data.title or "").strip() or not (data.content or "").strip()):
-        raise HTTPException(status_code=422, detail="Título e texto são obrigatórios")
+    # Só o título é obrigatório (como no composer normal); texto vazio vale.
+    if not note_uuid and not (data.title or "").strip():
+        raise HTTPException(status_code=422, detail="O título é obrigatório")
     await check_resource_access(request, db, current_user, community_uuid, AccessAction.READ)
 
     community = (await db.execute(
@@ -208,6 +212,10 @@ async def agendar_post(
         if not note:
             raise HTTPException(status_code=404, detail="Note not found")
         source, note_id = SOURCE_NOTA, note.id
+    else:
+        # Mesmas regras do composer normal (palavras, links, tamanho), já agora:
+        # o que ele recusaria na hora não pode virar "falhou" horas depois.
+        await validate_discussion_content(data.title, data.content, community.id, db)
 
     stamp = _texto_agora()
     row = ScheduledPost(
@@ -218,7 +226,8 @@ async def agendar_post(
         publish_at=publish_at,
         title=data.title or "",
         content=data.content or "",
-        label=data.label or "",
+        label=validate_label(data.label or ""),
+        emoji=data.emoji or None,
         source=source,
         note_id=note_id,
         is_aviso=bool(data.is_aviso),
@@ -233,8 +242,16 @@ async def agendar_post(
     await db.commit()
     await db.refresh(row)
     if imediato:
-        # Na mesma requisição; falha vira ``falhou`` (com motivo) na resposta.
-        row = await publicar_programado(db, row, request=request)
+        # Na mesma requisição, sem notificação de falha: quem pediu vê o erro.
+        row = await publicar_programado(db, row, request=request, notificar_falha=False)
+        if row.status == STATUS_FALHOU:
+            # Nunca foi agendado: não deixa um "falhou" na lista do autor.
+            motivo = row.failure_reason or FALHA_SEM_PERMISSAO
+            await db.delete(row)
+            await db.commit()
+            raise HTTPException(
+                status_code=400 if motivo == FALHA_MODERACAO else 403, detail=motivo
+            )
     return await _para_leitura(db, row)
 
 
@@ -263,20 +280,31 @@ async def editar_programado(
     if row.status != STATUS_PENDENTE:
         raise HTTPException(status_code=409, detail="Só dá para editar um agendamento pendente")
 
+    # Valida tudo antes de mexer na linha (erro não deixa edição pela metade).
+    vira_texto = row.source == SOURCE_NOTA and data.content is not None
+    texto = row.source == SOURCE_TEXTO or vira_texto
+    novo_titulo = row.title if data.title is None else data.title
+    novo_conteudo = row.content if data.content is None else data.content
+    if texto and data.title is not None and not data.title.strip():
+        raise HTTPException(status_code=422, detail="O título é obrigatório")
+    if texto and (data.title is not None or data.content is not None):
+        await validate_discussion_content(novo_titulo, novo_conteudo, row.community_id, db)
+    novo_horario = None
     if data.publish_at_local is not None:
         moment = local_para_utc(data.publish_at_local)
         _validar_janela(moment, _agora(agora))
-        novo = moment.strftime(_FMT_UTC)
+        novo_horario = moment.strftime(_FMT_UTC)
         if row.is_aviso:
-            await _garantir_limite_de_avisos(db, row.community_id, novo, excluir_id=row.id)
-        row.publish_at = novo
-    if data.title is not None:
-        row.title = data.title
+            await _garantir_limite_de_avisos(db, row.community_id, novo_horario, excluir_id=row.id)
+
+    if novo_horario is not None:
+        row.publish_at = novo_horario
+    row.title = novo_titulo
     if data.label is not None:
-        row.label = data.label
+        row.label = validate_label(data.label)
     if data.content is not None:
         row.content = data.content
-        if row.source == SOURCE_NOTA:
+        if vira_texto:
             row.source = SOURCE_TEXTO
             row.note_id = None
     row.updated_at = _texto_agora()

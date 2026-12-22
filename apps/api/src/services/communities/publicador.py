@@ -164,8 +164,8 @@ async def _publicar(
         )).scalars().first()
     else:
         read = await create_discussion(
-            request, community.community_uuid, sp.title, sp.content, sp.label or "general",
-            autor, db, visibility=DISCUSSION_VISIBILITY_PUBLIC,
+            request, community.community_uuid, sp.title, sp.content or None, sp.label or "general",
+            autor, db, emoji=sp.emoji, visibility=DISCUSSION_VISIBILITY_PUBLIC,
         )
         producao.discussion_id = read.id
         discussion = (await db.execute(select(Discussion).where(Discussion.id == read.id))).scalars().first()
@@ -182,30 +182,36 @@ async def _discussion_produzida(db: AsyncSession, producao: _Producao) -> Option
     )).scalars().first()
 
 
-async def _marcar_falha(db: AsyncSession, sp: ScheduledPost, motivo: str) -> ScheduledPost:
+async def _marcar_falha(
+    db: AsyncSession, sp: ScheduledPost, motivo: str, notificar: bool = True
+) -> ScheduledPost:
     sp.status = STATUS_FALHOU
     sp.failure_reason = motivo
     sp.discussion_id = None
     sp.updated_at = _agora_texto()
     db.add(sp)
-    db.add(CommunityNotification(
-        notification_uuid=f"notification_{uuid4()}",
-        user_id=sp.author_id,
-        org_id=sp.org_id,
-        actor_id=sp.author_id,
-        kind=NOTIFICATION_PROGRAMADO_FALHOU,
-        scheduled_post_id=sp.id,
-        creation_date=_agora_texto(),
-    ))
+    if notificar:
+        db.add(CommunityNotification(
+            notification_uuid=f"notification_{uuid4()}",
+            user_id=sp.author_id,
+            org_id=sp.org_id,
+            actor_id=sp.author_id,
+            kind=NOTIFICATION_PROGRAMADO_FALHOU,
+            scheduled_post_id=sp.id,
+            creation_date=_agora_texto(),
+        ))
     await db.commit()
     await db.refresh(sp)
     return sp
 
 
 async def publicar_programado(
-    db: AsyncSession, sp: ScheduledPost, *, request: Optional[Request] = None
+    db: AsyncSession, sp: ScheduledPost, *, request: Optional[Request] = None, notificar_falha: bool = True
 ) -> ScheduledPost:
     """Publica agora, revalidando tudo. Nunca levanta exceção para quem chamou.
+
+    ``notificar_falha=False`` (publicação imediata): quem chamou está na
+    requisição e mostra o erro na hora; não há sininho de "programado falhou".
 
     Em falha a sessão sofre ``rollback`` (objetos ORM que quem chamou tinha
     carregado ficam expirados; recarregue-os se precisar). Só
@@ -216,14 +222,14 @@ async def publicar_programado(
     scheduled_uuid = sp.scheduled_uuid
     producao = _Producao()
     try:
-        return await _publicar_e_marcar(db, sp, request or request_de_sistema(), producao)
+        return await _publicar_e_marcar(db, sp, request or request_de_sistema(), producao, notificar_falha)
     except Exception:
         logger.exception("Falha ao concluir o programado %s", scheduled_uuid)
-        return await _encerrar_com_erro_interno(db, sp, producao, scheduled_uuid)
+        return await _encerrar_com_erro_interno(db, sp, producao, scheduled_uuid, notificar_falha)
 
 
 async def _encerrar_com_erro_interno(
-    db: AsyncSession, sp: ScheduledPost, producao: _Producao, scheduled_uuid: str
+    db: AsyncSession, sp: ScheduledPost, producao: _Producao, scheduled_uuid: str, notificar_falha: bool = True
 ) -> ScheduledPost:
     """Melhor esforço quando até o registro do resultado falhou (ex.: banco)."""
     try:
@@ -239,7 +245,7 @@ async def _encerrar_com_erro_interno(
                 await db.commit()
                 await db.refresh(sp)
             else:
-                return await _marcar_falha(db, sp, FALHA_SEM_PERMISSAO)
+                return await _marcar_falha(db, sp, FALHA_SEM_PERMISSAO, notificar_falha)
     except Exception:
         logger.exception("Não foi possível registrar o resultado do programado %s", scheduled_uuid)
         try:
@@ -250,7 +256,7 @@ async def _encerrar_com_erro_interno(
 
 
 async def _publicar_e_marcar(
-    db: AsyncSession, sp: ScheduledPost, request: Request, producao: _Producao
+    db: AsyncSession, sp: ScheduledPost, request: Request, producao: _Producao, notificar_falha: bool = True
 ) -> ScheduledPost:
     _esquecer_caches_da_sessao(db)
     try:
@@ -270,7 +276,7 @@ async def _publicar_e_marcar(
         # que esta publicação criou (id registrado), nunca um post alheio.
         discussion = await _discussion_produzida(db, producao)
         if discussion is None:
-            return await _marcar_falha(db, sp, motivo)
+            return await _marcar_falha(db, sp, motivo, notificar_falha)
         logger.warning("Programado %s saiu, mas com erro depois de publicar", sp.scheduled_uuid)
 
     # O post já está no ar: daqui em diante nada desfaz o ``publicado``.

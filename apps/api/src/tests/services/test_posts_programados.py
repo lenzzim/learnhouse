@@ -360,13 +360,13 @@ async def test_request_de_sistema_serve_para_criar_e_fixar(db, mundo, sem_efeito
     assert fixado.is_pinned is True
 
 
-async def test_texto_vazio_sem_nota_da_422(db, mundo):
+async def test_titulo_vazio_sem_nota_da_422(db, mundo):
     m = mundo
-    for kw in (dict(title=""), dict(content="   "), dict(title="  ", content="")):
+    for kw in (dict(title=""), dict(title="  ", content="")):
         with pytest.raises(HTTPException) as exc:
             await _agendar(db, m["membro"], "community_geral", _novo(**kw))
         assert exc.value.status_code == 422
-        assert exc.value.detail == "Título e texto são obrigatórios"
+        assert exc.value.detail == "O título é obrigatório"
     assert (await db.exec(select(ScheduledPost))).all() == []
 
 
@@ -778,3 +778,100 @@ async def test_tick_conta_aviso_publicado_mesmo_se_fixar_falha(db, mundo, fabric
         assert await agendador.run_tick(DEPOIS, session_factory=fabrica) == 1
     sp = await _row(db, r.scheduled_uuid)
     assert sp.status == STATUS_PUBLICADO and sp.discussion_id
+
+
+# ---------------------------------------------------------------------------
+# Correções da revisão final (F1-F5)
+# ---------------------------------------------------------------------------
+
+
+async def test_f1_aviso_imediato_que_falha_devolve_erro_sem_notificar_falha(db, mundo, sem_efeitos_externos):
+    m = mundo
+
+    async def recusa(*a, **kw):
+        raise HTTPException(status_code=400, detail={"code": "MODERATION_LIMIT"})
+
+    with patch.object(publicador, "create_discussion", new=recusa):
+        with pytest.raises(HTTPException) as exc:
+            await _agendar(db, m["mantenedor"], "community_geral",
+                           _novo(None, title="Aviso", is_aviso=True), imediato=True)
+    assert exc.value.status_code == 400
+    assert exc.value.detail == "conteúdo recusado pela moderação"
+    assert await _falhas(db) == []
+    assert (await db.exec(select(Discussion))).all() == []
+    # Nada fica na lista de programados: a pessoa nunca agendou isso.
+    assert (await db.exec(select(ScheduledPost))).all() == []
+
+
+async def test_f1_post_imediato_sem_permissao_devolve_403(db, mundo, sem_efeitos_externos):
+    m = mundo
+
+    async def recusa(*a, **kw):
+        raise HTTPException(status_code=429, detail={"code": "SLOW_MODE"})
+
+    with patch.object(publicador, "create_discussion", new=recusa):
+        with pytest.raises(HTTPException) as exc:
+            await _agendar(db, m["membro"], "community_geral", _novo(None), imediato=True)
+    assert exc.value.status_code == 403
+    assert exc.value.detail == "sem permissão para publicar neste espaço"
+    assert await _falhas(db) == []
+
+
+async def test_f2_conteudo_vazio_agenda_e_publica(db, mundo, sem_efeitos_externos):
+    m = mundo
+    r = await _agendar(db, m["membro"], "community_geral", _novo(title="Só título", content=None))
+    assert r.status == STATUS_PENDENTE
+    sp = await publicador.publicar_programado(db, await _row(db, r.scheduled_uuid))
+    assert sp.status == STATUS_PUBLICADO
+    d = (await db.exec(select(Discussion))).one()
+    assert d.title == "Só título" and not d.content
+
+
+async def test_f2_modelo_aceita_content_ausente():
+    assert ScheduledPostCreate(title="x", label="general").content is None
+
+
+async def test_f3_link_bloqueado_recusa_ao_agendar_e_ao_editar(db, org, mundo):
+    m = mundo
+    await _espaco(db, org, id=11, uuid="community_sem_links", moderation_settings={"block_links": True})
+    with pytest.raises(HTTPException) as exc:
+        await _agendar(db, m["membro"], "community_sem_links", _novo(content="veja https://exemplo.com/x"))
+    assert exc.value.status_code == 400
+    assert exc.value.detail["code"] == "MODERATION_LINKS_BLOCKED"
+    assert (await db.exec(select(ScheduledPost))).all() == []
+
+    r = await _agendar(db, m["membro"], "community_sem_links", _novo(content="sem link"))
+    with pytest.raises(HTTPException) as exc:
+        await programados.editar_programado(
+            db, m["membro"], r.scheduled_uuid,
+            ScheduledPostUpdate(content="agora com https://exemplo.com/x"), agora=AGORA,
+        )
+    assert exc.value.status_code == 400
+    assert (await _row(db, r.scheduled_uuid)).content == "sem link"
+
+
+async def test_f3_palavra_bloqueada_no_titulo_recusa_ao_agendar(db, mundo):
+    m = mundo
+    geral = m["geral"]
+    geral.moderation_words = ["proibido"]
+    db.add(geral)
+    await db.commit()
+    with pytest.raises(HTTPException) as exc:
+        await _agendar(db, m["membro"], "community_geral", _novo(title="Algo proibido"))
+    assert exc.value.status_code == 400
+
+
+async def test_f5_emoji_vai_para_o_post_publicado(db, mundo, sem_efeitos_externos):
+    m = mundo
+    r = await _agendar(db, m["membro"], "community_geral", _novo(emoji="🙏"))
+    assert (await _row(db, r.scheduled_uuid)).emoji == "🙏"
+    await publicador.publicar_programado(db, await _row(db, r.scheduled_uuid))
+    assert (await db.exec(select(Discussion))).one().emoji == "🙏"
+
+
+async def test_f4_leitura_traz_o_conteudo_para_editar(db, mundo):
+    m = mundo
+    r = await _agendar(db, m["membro"], "community_geral", _novo(content=_doc("Olá")))
+    assert r.content == _doc("Olá")
+    lista = await programados.listar_meus_programados(db, m["membro"], m["org"].id)
+    assert lista[0].content == _doc("Olá")

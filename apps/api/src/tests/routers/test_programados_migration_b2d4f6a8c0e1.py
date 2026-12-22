@@ -54,6 +54,9 @@ def test_upgrade_cria_tabela_e_coluna():
         insp = sa.inspect(conn)
         assert "scheduled_post" in insp.get_table_names()
         assert "scheduled_post_id" in _notif_cols(conn)
+        cols = {c["name"]: c for c in insp.get_columns("scheduled_post")}
+        assert cols["emoji"]["nullable"] is True
+        assert cols["emoji"]["type"].length == 50
         idx = {i["name"] for i in insp.get_indexes("scheduled_post")}
         assert {
             "ix_scheduled_post_scheduled_uuid",

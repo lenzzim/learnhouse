@@ -45,6 +45,7 @@ def upgrade() -> None:
             sa.Column('publish_at', sa.String(40), nullable=False),
             sa.Column('title', sa.String(300), nullable=False, server_default=''),
             sa.Column('content', sa.Text(), nullable=False, server_default=''),
+            sa.Column('emoji', sa.String(50), nullable=True),
             sa.Column('label', sa.String(50), nullable=False, server_default=''),
             sa.Column('source', sa.String(10), nullable=False, server_default='texto'),
             sa.Column('note_id', sa.Integer(), sa.ForeignKey('note.id', ondelete='SET NULL'), nullable=True),

@@ -56,6 +56,8 @@ class ScheduledPost(SQLModel, table=True):
     publish_at: str = Field(sa_column=Column(String(40), nullable=False))
     title: str = Field(default="", sa_column=Column(String(300), nullable=False, default=""))
     content: str = Field(default="", sa_column=Column(Text, nullable=False, default=""))
+    # Mesmo tipo do emoji da discussão (String(50)).
+    emoji: Optional[str] = Field(default=None, sa_column=Column(String(50), nullable=True))
     label: str = Field(default="", sa_column=Column(String(50), nullable=False, default=""))
     source: str = Field(default=SOURCE_TEXTO, sa_column=Column(String(10), nullable=False, default=SOURCE_TEXTO))
     note_id: Optional[int] = Field(
@@ -80,8 +82,10 @@ class ScheduledPost(SQLModel, table=True):
 
 class ScheduledPostCreate(SQLModel):
     title: str
-    content: str
+    # Só o título é obrigatório (como no composer normal): texto vazio vale.
+    content: Optional[str] = None
     label: str
+    emoji: Optional[str] = None
     # ``AAAA-MM-DDTHH:MM`` em Brasília; None = publicar agora.
     publish_at_local: Optional[str] = None
     is_aviso: bool = False
@@ -99,6 +103,8 @@ class ScheduledPostRead(SQLModel):
     community_uuid: str
     community_name: str
     title: str
+    # Conteúdo atual (JSON do editor); só o autor lista, então é seguro devolver.
+    content: Optional[str] = None
     label: str
     publish_at: str
     publish_at_local: str
