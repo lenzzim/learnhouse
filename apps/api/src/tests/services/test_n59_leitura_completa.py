@@ -28,7 +28,7 @@ from src.db.usergroup_resources import UserGroupResource
 from src.db.usergroups import UserGroup
 from src.db.users import AnonymousUser, PublicUser, User
 from src.routers.communities.membros import router as membros_router
-from src.services.communities import membros
+from src.services.communities import membros, social
 from src.services.notes import attachments as att_svc
 
 
@@ -242,6 +242,22 @@ async def test_previa_continua_igual_sem_a_opcao(db, mundo):
     assert p.author_name == "Autora Teste"
     assert p.truncated is True and len(p.excerpt) <= 281
     assert TEXTO.strip() not in p.excerpt
+
+
+async def test_autor_ve_o_estado_da_opcao_e_os_outros_nao(db, mundo):
+    m = mundo
+    await _discussion(db, m["area_a"], m["autora"].id, uuid="discussion_pub")
+
+    async def estado(quem):
+        return (await social.get_faith_reactions(_req(), db, quem, "discussion_pub")).share.leitura_completa
+
+    assert await estado(m["autora"]) is False
+    await membros.set_leitura_completa(db, m["autora"], "discussion_pub", True)
+    assert await estado(m["autora"]) is True
+    # Outro membro logado nunca recebe o valor real.
+    assert await estado(m["membro"]) is False
+    await membros.set_leitura_completa(db, m["autora"], "discussion_pub", False)
+    assert await estado(m["autora"]) is False
 
 
 def test_rota_put_leitura_completa_existe():

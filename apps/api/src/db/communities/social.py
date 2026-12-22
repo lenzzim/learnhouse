@@ -215,6 +215,9 @@ class FaithShareState(SQLModel):
     eligible: bool = False
     disabled_by_author: bool = False
     can_toggle: bool = False
+    # N59: a opção "leitura completa" ligada. Valor real só para o autor do
+    # post; para qualquer outra pessoa é sempre ``False``.
+    leitura_completa: bool = False
 
 
 class FaithReactionsRead(SQLModel):

@@ -1006,10 +1006,13 @@ async def get_faith_reactions(request, db, current_user, discussion_uuid: str) -
     from src.services.communities.membros import is_saved
     from src.services.communities.publicacao import discussion_share_eligible
 
+    is_author = bool(viewer_id) and viewer_id == d.author_id
     share = FaithShareState(
         eligible=await discussion_share_eligible(db, d, _c),
         disabled_by_author=bool(d.share_disabled),
-        can_toggle=bool(viewer_id) and viewer_id == d.author_id,
+        can_toggle=is_author,
+        # N59: só o autor vê se liberou a leitura completa.
+        leitura_completa=is_author and bool(d.leitura_completa_publica),
     )
     return FaithReactionsRead(
         discussion=disc,
