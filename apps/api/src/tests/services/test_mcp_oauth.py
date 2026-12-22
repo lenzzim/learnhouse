@@ -183,6 +183,8 @@ async def test_renovacao_rotaciona_e_reuso_revoga_conexao(db, provedor, cliente,
     rt2 = await provedor.load_refresh_token(cliente, novo.refresh_token)
     with pytest.raises(TokenError):
         await provedor.exchange_refresh_token(cliente, rt2, ["avisos.publicar"])
+    # A recusa por escopo não consome a renovação.
+    assert await provedor.load_refresh_token(cliente, novo.refresh_token) is not None
 
     # Reuso da renovação antiga: nega e derruba tudo.
     assert await provedor.load_refresh_token(cliente, tk.refresh_token) is None
@@ -190,6 +192,35 @@ async def test_renovacao_rotaciona_e_reuso_revoga_conexao(db, provedor, cliente,
     assert conexao.revoked_at is not None and conexao.revoked_reason == REVOGADO_REUSO
     assert await provedor.load_access_token(novo.access_token) is None
     assert await provedor.load_refresh_token(cliente, novo.refresh_token) is None
+
+
+async def test_load_refresh_token_limita_escopos_aos_da_conexao(db, provedor, cliente, org, regular_user):
+    conexao, tk = await _tokens(db, provedor, cliente, org, regular_user)
+    conexao.scopes = ["posts.meus"]
+    db.add(conexao)
+    await db.commit()
+    rt = await provedor.load_refresh_token(cliente, tk.refresh_token)
+    assert rt.scopes == ["posts.meus"]
+
+
+async def test_recurso_padrao_quando_cliente_nao_envia(db, provedor, cliente, org, regular_user):
+    from src.services.mcp.config import url_recurso_mcp
+
+    assert url_recurso_mcp() == "https://app.exemplo.test/api/v1/mcp"
+    p = _params()
+    p.resource = None
+    url = await provedor.authorize(cliente, p)
+    pedido = (await db.exec(select(McpAuthRequest).where(McpAuthRequest.request_uuid == url.split("pedido=")[1]))).one()
+    conexao = await _conexao(db, org, regular_user)
+    codigo = await emitir_codigo(db, conexao, pedido)
+    ac = await provedor.load_authorization_code(cliente, codigo)
+    assert ac.resource == url_recurso_mcp()
+    tk = await provedor.exchange_authorization_code(cliente, ac)
+    at = await provedor.load_access_token(tk.access_token)
+    assert at.resource == url_recurso_mcp()
+    rt = await provedor.load_refresh_token(cliente, tk.refresh_token)
+    novo = await provedor.exchange_refresh_token(cliente, rt, rt.scopes)
+    assert (await provedor.load_access_token(novo.access_token)).resource == url_recurso_mcp()
 
 
 async def test_troca_concorrente_da_mesma_renovacao_cai_no_reuso(db, provedor, cliente, org, regular_user):

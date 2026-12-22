@@ -59,6 +59,7 @@ from src.services.mcp.config import (
     RENOVACAO_TTL,
     hash_token,
     url_publica,
+    url_recurso_mcp,
 )
 
 _FORMATO = "%Y-%m-%dT%H:%M:%SZ"
@@ -136,7 +137,8 @@ async def _emitir_tokens(db, conexao: McpConnection, client_id: str, scopes: lis
                 connection_id=conexao.id,
                 client_id=client_id,
                 scopes=list(scopes),
-                resource=resource,
+                # O SDK recusa token sem recurso quando valida o recurso.
+                resource=resource or url_recurso_mcp(),
                 expires_at=_texto(agora + timedelta(seconds=ttl)),
             )
         )
@@ -212,7 +214,7 @@ class DiscipuleiOAuthProvider(
                         "code_challenge": params.code_challenge,
                         # Sem escopos pedidos, a tela oferece todos.
                         "scopes": list(params.scopes) if params.scopes else list(ESCOPOS),
-                        "resource": params.resource,
+                        "resource": params.resource or url_recurso_mcp(),
                     },
                     expires_at=_texto(_agora() + timedelta(seconds=PEDIDO_TTL)),
                 )
@@ -242,7 +244,7 @@ class DiscipuleiOAuthProvider(
             code_challenge=row.code_challenge,
             redirect_uri=row.redirect_uri,
             redirect_uri_provided_explicitly=row.redirect_uri_provided_explicitly,
-            resource=row.resource,
+            resource=row.resource or url_recurso_mcp(),
             subject=conexao.connection_uuid,
         )
 
@@ -298,9 +300,10 @@ class DiscipuleiOAuthProvider(
         return RefreshToken(
             token=refresh_token,
             client_id=row.client_id,
-            scopes=list(row.scopes),
+            # Já limitado à conexão: o SDK recusa pedido mais largo antes de chegar à troca.
+            scopes=[s for s in row.scopes if s in (conexao.scopes or [])],
             expires_at=_epoch(row.expires_at),
-            resource=row.resource,
+            resource=row.resource or url_recurso_mcp(),
             subject=conexao.connection_uuid,
         )
 
@@ -313,6 +316,14 @@ class DiscipuleiOAuthProvider(
             ).first()
             if row is None:
                 raise TokenError(error="invalid_grant", error_description="Renovação inexistente.")
+            conexao = (await db.exec(select(McpConnection).where(McpConnection.id == row.connection_id))).first()
+            if conexao is None or conexao.revoked_at is not None:
+                raise TokenError(error="invalid_grant", error_description="Conexão desfeita.")
+            # Valida o escopo antes de consumir a renovação: erro de pedido não queima o token.
+            permitidos = set(row.scopes) & set(conexao.scopes or [])
+            pedidos = list(scopes) if scopes else [x for x in row.scopes if x in permitidos]
+            if any(x not in permitidos for x in pedidos):
+                raise TokenError(error="invalid_scope", error_description="Escopo fora do que foi autorizado.")
             # Revogação atômica: uma segunda troca concorrente cai no reuso.
             res = await db.execute(
                 update(McpToken)
@@ -323,13 +334,6 @@ class DiscipuleiOAuthProvider(
             if (res.rowcount or 0) != 1:
                 await _revogar_conexao(db, row.connection_id, REVOGADO_REUSO)
                 raise TokenError(error="invalid_grant", error_description="Renovação já usada.")
-            conexao = (await db.exec(select(McpConnection).where(McpConnection.id == row.connection_id))).first()
-            if conexao is None or conexao.revoked_at is not None:
-                raise TokenError(error="invalid_grant", error_description="Conexão desfeita.")
-            permitidos = set(row.scopes) & set(conexao.scopes or [])
-            pedidos = list(scopes) if scopes else list(row.scopes)
-            if any(s not in permitidos for s in pedidos):
-                raise TokenError(error="invalid_scope", error_description="Escopo fora do que foi autorizado.")
             return await _emitir_tokens(db, conexao, row.client_id, pedidos, row.resource)
 
     # -- acesso ----------------------------------------------------------

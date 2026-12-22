@@ -36,6 +36,12 @@ def url_publica() -> Optional[str]:
     return valor or None
 
 
+def url_recurso_mcp() -> Optional[str]:
+    """URL do recurso MCP (``resource`` dos tokens e ``resource_server_url``)."""
+    base = url_publica()
+    return f"{base}/api/v1/mcp" if base else None
+
+
 def mcp_ligado() -> bool:
     return os.environ.get("DISCIPULEI_MCP") == "1" and url_publica() is not None
 
