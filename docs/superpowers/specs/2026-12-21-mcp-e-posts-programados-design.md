@@ -260,3 +260,12 @@ de texto em Markdown (`tiptap_to_markdown`).
 - Atualizar política de privacidade mencionando assistentes conectados.
 - Backup do banco antes do deploy de cada parte (migrations novas).
 Parte 1 implementada em 2026-12-21 na branch mcp-posts-programados; aguardando backup e deploy; ligar `DISCIPULEI_POSTS_PROGRAMADOS=1` no Coolify.
+
+## Antes do deploy da Parte 2 [DONO]
+- Backup do banco antes da migration c3e5a7b9d1f2.
+- Rodar a migration (upgrade e downgrade) uma vez em uma cópia do Postgres.
+- Conferir à mão, em um ambiente local, as telas de conectar e de assistentes: pessoa não elegível, líder, não líder, redirecionamento ao tocar em Permitir, lista de conexões e desconectar.
+- Definir as variáveis `DISCIPULEI_MCP=1` e `DISCIPULEI_PUBLIC_URL`.
+- Revisão jurídica do texto da tela de conectar e da política de privacidade.
+
+Parte 2 implementada em 2026-12-22; ligar `DISCIPULEI_MCP=1` e `DISCIPULEI_PUBLIC_URL` no Coolify após backup; texto da tela de conectar aguarda jurídico.
