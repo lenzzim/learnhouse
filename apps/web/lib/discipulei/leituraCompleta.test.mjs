@@ -1,7 +1,7 @@
 // node --test lib/discipulei/leituraCompleta.test.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mensagemDoErro, mencoesComoTexto, lerConteudoCompartilhado, modoDoPost } from './leituraCompleta.ts'
+import { mensagemDoErro, mencoesComoTexto, lerConteudoCompartilhado, modoDoPost, opcaoLeitura } from './leituraCompleta.ts'
 
 test('mensagemDoErro: os dois códigos da API dão chaves de texto distintas', () => {
   const a = mensagemDoErro('AUTOR_NAO_ADULTO')
@@ -73,4 +73,23 @@ test('modoDoPost: decide por leitura_completa e content, nunca por truncated', (
   assert.equal(modoDoPost({ leitura_completa: true, content: null, truncated: false }), 'previa')
   assert.equal(modoDoPost({ leitura_completa: false, content: '{}', truncated: false }), 'previa')
   assert.equal(modoDoPost({ truncated: false }), 'previa')
+})
+
+test('opcaoLeitura: autor menor não vê a opção, vê o motivo (§10.5)', () => {
+  assert.deepEqual(opcaoLeitura({ leitura_completa: false, leitura_completa_bloqueio: null }), {
+    mostrarOpcao: true,
+    motivo: null,
+  })
+  assert.deepEqual(opcaoLeitura({ leitura_completa: false }), { mostrarOpcao: true, motivo: null })
+  assert.deepEqual(opcaoLeitura({ leitura_completa: false, leitura_completa_bloqueio: 'AUTOR_NAO_ADULTO' }), {
+    mostrarOpcao: false,
+    motivo: mensagemDoErro('AUTOR_NAO_ADULTO'),
+  })
+})
+
+test('opcaoLeitura: ligada e bloqueada continua desligável (desligar sempre funciona)', () => {
+  assert.deepEqual(opcaoLeitura({ leitura_completa: true, leitura_completa_bloqueio: 'AUTOR_NAO_ADULTO' }), {
+    mostrarOpcao: true,
+    motivo: mensagemDoErro('AUTOR_NAO_ADULTO'),
+  })
 })

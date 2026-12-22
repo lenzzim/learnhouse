@@ -23,7 +23,7 @@ import {
   definirLeituraCompleta,
   salvarPost,
 } from '@services/communities/membros'
-import { mensagemDoErro } from '@/lib/discipulei/leituraCompleta'
+import { mensagemDoErro, opcaoLeitura } from '@/lib/discipulei/leituraCompleta'
 import type { ReacoesFe as DadosReacoes } from '@services/communities/social'
 import { useReacoesFe } from './ReacoesFe'
 
@@ -66,6 +66,8 @@ export function AcoesPost({
   const mostraControleAutor = !!share?.eligible && !!share?.can_toggle
   // A leitura completa não vale sem o compartilhamento: some quando ele está desligado.
   const mostraLeitura = mostraControleAutor && !share!.disabled_by_author
+  // §10.5: autor menor não vê a opção (só para desligar, se já estava ligada) e lê o motivo.
+  const leitura = share ? opcaoLeitura(share) : { mostrarOpcao: false, motivo: null }
 
   const atualizar = (parcial: Partial<DadosReacoes>) =>
     queryClient.setQueryData<DadosReacoes>(chave(discussionUuid), (d) => (d ? { ...d, ...parcial } : d))
@@ -186,19 +188,24 @@ export function AcoesPost({
       )}
       {mostraLeitura && (
         <div className="flex flex-col gap-1">
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-[var(--text-2)]">
-            <input
-              type="checkbox"
-              className="h-5 w-5 accent-[var(--text)]"
-              checked={!!share!.leitura_completa}
-              disabled={ocupado}
-              onChange={alternarLeitura}
-            />
-            <span>
-              {t('compartilhar.leitura.titulo')}
-              <span className="block text-xs text-[var(--text-3)]">{t('compartilhar.leitura.ajuda')}</span>
-            </span>
-          </label>
+          {leitura.mostrarOpcao && (
+            <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-[var(--text-2)]">
+              <input
+                type="checkbox"
+                className="h-5 w-5 accent-[var(--text)]"
+                checked={!!share!.leitura_completa}
+                disabled={ocupado}
+                onChange={alternarLeitura}
+              />
+              <span>
+                {t('compartilhar.leitura.titulo')}
+                <span className="block text-xs text-[var(--text-3)]">{t('compartilhar.leitura.ajuda')}</span>
+              </span>
+            </label>
+          )}
+          {leitura.motivo && !erroLeitura && (
+            <p className="text-xs text-[var(--text-3)]">{t(leitura.motivo)}</p>
+          )}
           {erroLeitura && (
             <p role="alert" className="text-xs text-[var(--text-2)]">
               {t(erroLeitura)}

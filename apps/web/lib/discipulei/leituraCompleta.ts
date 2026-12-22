@@ -3,6 +3,7 @@
  *
  * - `mensagemDoErro`: chave de texto para o `detail` que a API devolve ao
  *   ligar a opção (AUTOR_NAO_ADULTO, POST_NAO_COMPARTILHAVEL).
+ * - `opcaoLeitura`: esconde a opção do autor menor e diz o motivo.
  * - `mencoesComoTexto`: o link é público, então menção não leva ao perfil.
  *   Cada nó de menção vira texto simples com o nome visível.
  * - `lerConteudoCompartilhado`: o `content` chega como string (JSON do editor
@@ -27,6 +28,20 @@ export function mensagemDoErro(detail: unknown): string {
         ? (detail as { detail: string }).detail
         : ''
   return CHAVES[codigo] ?? CHAVE_GENERICA
+}
+
+/**
+ * O que a tela do autor mostra para a leitura completa (§10.5). Com
+ * `leitura_completa_bloqueio` (só vem para o autor), a opção some e fica o
+ * motivo numa linha; se já estava ligada, continua à mostra para desligar.
+ */
+export function opcaoLeitura(share: {
+  leitura_completa?: boolean
+  leitura_completa_bloqueio?: string | null
+}): { mostrarOpcao: boolean; motivo: string | null } {
+  const bloqueio = share.leitura_completa_bloqueio
+  if (!bloqueio) return { mostrarOpcao: true, motivo: null }
+  return { mostrarOpcao: !!share.leitura_completa, motivo: mensagemDoErro(bloqueio) }
 }
 
 function nomeDaMencao(attrs: Record<string, unknown> | undefined): string {

@@ -379,3 +379,48 @@ async def test_compartilhado_limite_separado_por_ip_do_visitante(db, mundo, clie
         assert (await cliente_api.get(url)).status_code == 200
 
     assert set(chaves) == {"shared_post:192.0.2.10", "shared_post:192.0.2.20", "shared_post:127.0.0.1"}
+
+
+# ---------------------------------------------------------------------------
+# Motivo do bloqueio (só para o autor, §10.5) e autor menor com mês informado
+# ---------------------------------------------------------------------------
+
+
+def _mes_de_quem_tem_17_anos() -> str:
+    from datetime import date
+
+    hoje = date.today()
+    return f"{hoje.year - 17:04d}-{hoje.month:02d}"
+
+
+async def test_bloqueio_da_leitura_completa_so_para_o_autor(db, mundo, user_role):
+    m = mundo
+    menor = await _user(db, m["org"], id=7, username="menor", role_id=user_role.id,
+                        birth_month=_mes_de_quem_tem_17_anos())
+    await _discussion(db, m["area_a"], m["autora"].id, uuid="discussion_adulta")
+    await _discussion(db, m["area_a"], m["jovem"].id, uuid="discussion_sem_mes")
+    await _discussion(db, m["area_a"], menor.id, uuid="discussion_menor")
+
+    async def bloqueio(quem, uuid):
+        return (await social.get_faith_reactions(_req(), db, quem, uuid)).share.leitura_completa_bloqueio
+
+    assert await bloqueio(m["autora"], "discussion_adulta") is None
+    assert await bloqueio(m["jovem"], "discussion_sem_mes") == "AUTOR_NAO_ADULTO"
+    assert await bloqueio(menor, "discussion_menor") == "AUTOR_NAO_ADULTO"
+    # Quem não é o autor nunca recebe o motivo (não revela a idade de ninguém).
+    for quem in (m["membro"], m["autora"]):
+        assert await bloqueio(quem, "discussion_menor") is None
+    assert await bloqueio(m["membro"], "discussion_sem_mes") is None
+
+
+async def test_autor_menor_com_mes_informado_nao_liga(db, mundo, user_role):
+    m = mundo
+    menor = await _user(db, m["org"], id=7, username="menor", role_id=user_role.id,
+                        birth_month=_mes_de_quem_tem_17_anos())
+    await _discussion(db, m["area_a"], menor.id, uuid="discussion_menor")
+    with pytest.raises(HTTPException) as exc:
+        await membros.set_leitura_completa(db, menor, "discussion_menor", True)
+    assert exc.value.status_code == 400
+    assert exc.value.detail == "AUTOR_NAO_ADULTO"
+    d = await _recarregar(db, Discussion, discussion_uuid="discussion_menor")
+    assert d.leitura_completa_publica is False

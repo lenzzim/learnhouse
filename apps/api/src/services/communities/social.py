@@ -1004,15 +1004,21 @@ async def get_faith_reactions(request, db, current_user, discussion_uuid: str) -
     # v5: salvo por mim e compartilhamento (N44).
     from src.db.communities.social import FaithShareState
     from src.services.communities.membros import is_saved
-    from src.services.communities.publicacao import discussion_share_eligible
+    from src.services.communities.publicacao import author_is_adult, discussion_share_eligible
 
     is_author = bool(viewer_id) and viewer_id == d.author_id
+    # N59 (§10.5): a tela esconde a opção do autor menor e diz o motivo. Mesma
+    # regra do PUT /leitura-completa; nunca calculado para quem não é o autor.
+    bloqueio = None
+    if is_author and not await author_is_adult(db, d):
+        bloqueio = "AUTOR_NAO_ADULTO"
     share = FaithShareState(
         eligible=await discussion_share_eligible(db, d, _c),
         disabled_by_author=bool(d.share_disabled),
         can_toggle=is_author,
         # N59: só o autor vê se liberou a leitura completa.
         leitura_completa=is_author and bool(d.leitura_completa_publica),
+        leitura_completa_bloqueio=bloqueio,
     )
     return FaithReactionsRead(
         discussion=disc,
