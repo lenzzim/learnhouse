@@ -191,3 +191,4 @@ A capa aparece no cartão da lista e na página de entrada. Com `thumbnail_image
 6. **Valores reais das áreas.** A migração não preenche nada: nomes reais não entram no repositório público. Até o dono preencher, a ordem usa o cálculo de hoje (fixadas, depois data de criação). O dono preenche no painel logo depois do deploy (§9).
 7. **Limitador da vitrine.** Reaproveita o limitador do `/compartilhado`. Se ele não puder ser reaproveitado, usa o mesmo molde, em memória, por IP. Produção roda um processo só.
 8. **Nomes nos testes.** Neutros ("Área A", "Área B"), nunca os nomes reais.
+9. Agenda (N45): fecha junto com a comunidade (decisão do dono 22/12) — visitante recebe lista vazia e 404 no evento/.ics; regiões e feed pessoal por token seguem como estão.

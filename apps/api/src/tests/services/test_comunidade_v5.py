@@ -583,7 +583,8 @@ async def test_batepapo_link_oculto_para_visitante(db, mundo):
     m, org = mundo, mundo["org"]
     ev = await batepapos.create_event(_req(), db, m["admin"], org.id, _evento())
 
-    for quem in (m["anon"], m["estranho"]):
+    # N59: o visitante não vê a agenda (ver test_n59_agenda_visitante).
+    for quem in (m["estranho"],):
         lista = await batepapos.list_events(db, quem, org.id)
         assert [e.event_uuid for e in lista] == [ev.event_uuid]
         assert lista[0].meeting_url is None

@@ -198,8 +198,8 @@ async def test_endereco_e_link_so_para_quem_vai(db, mundo):
     pres = await batepapos.create_event(_req(), db, m["disc"], org.id, _presencial())
     onl = await batepapos.create_event(_req(), db, m["disc"], org.id, _online())
 
-    # Visitante e outra org: veem o público, nunca endereço/link.
-    for quem in (m["anon"], m["estranho"]):
+    # Outra org (logada): vê o público, nunca endereço/link. Visitante: nada (N59).
+    for quem in (m["estranho"],):
         lista = await batepapos.list_events(db, quem, org.id)
         assert {e.event_uuid for e in lista} == {pres.event_uuid, onl.event_uuid}
         for e in lista:
@@ -301,7 +301,7 @@ async def test_cancelar_avisa_inscritos_uma_vez(db, mundo):
     # Cancelado: sem presença nova, continua na agenda, .ics marcado.
     with pytest.raises(HTTPException):
         await batepapos.set_rsvp(db, m["disc2"], ev.event_uuid, "vou")
-    assert ev.event_uuid in {e.event_uuid for e in await batepapos.list_events(db, m["anon"], org.id)}
+    assert ev.event_uuid in {e.event_uuid for e in await batepapos.list_events(db, m["membro"], org.id)}
     _n, ics = await batepapos.event_ics(db, m["membro"], ev.event_uuid)
     assert "STATUS:CANCELLED" in ics
     # Sem lembretes para evento cancelado.
@@ -351,7 +351,7 @@ async def test_filtro_por_regiao_tipo_e_intervalo(db, mundo):
     uuid_sp = next(r.region_uuid for r in regioes if r.slug == "sao-paulo")
 
     async def ids(**kw):
-        return {e.event_uuid for e in await batepapos.list_events(db, m["anon"], org.id, **kw)}
+        return {e.event_uuid for e in await batepapos.list_events(db, m["membro"], org.id, **kw)}
 
     assert await ids(region_uuid=uuid_sp) == {sp.event_uuid}
     assert await ids(region_uuid="campinas") == {camp.event_uuid}
@@ -361,7 +361,7 @@ async def test_filtro_por_regiao_tipo_e_intervalo(db, mundo):
     assert await ids(start=_em(2 * 24 * 60 - 60), end=_em(2 * 24 * 60 + 60)) == {onl.event_uuid}
     assert await ids(start=_em(0), end=_em(10 * 24 * 60)) == {camp.event_uuid, sp.event_uuid, onl.event_uuid}
     with pytest.raises(HTTPException):
-        await batepapos.list_events(db, m["anon"], org.id, kind="festa")
+        await batepapos.list_events(db, m["membro"], org.id, kind="festa")
 
 
 async def test_validacao_de_lugar(db, mundo):
@@ -483,7 +483,7 @@ async def test_evento_antigo_sem_regiao_continua_valendo(db, mundo):
         datetime.now(timezone.utc) + timedelta(days=1)), meeting_url="https://meet.google.com/abc-defg-hij",
         creation_date=_now(), update_date=_now()))
     await db.commit()
-    e = await batepapos.get_event(db, m["anon"], "event_antigo")
+    e = await batepapos.get_event(db, m["membro"], "event_antigo")
     assert e.kind == "bible_talk" and e.mode == "online" and e.meeting_url is None
 
 
