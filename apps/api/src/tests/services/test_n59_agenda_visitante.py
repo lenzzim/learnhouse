@@ -81,7 +81,7 @@ async def test_visitante_nao_ve_confirmados(db, cenario):
     c = cenario
     with pytest.raises(HTTPException) as exc:
         await batepapos.list_attendees(db, c["visitante"], c["ev"].event_uuid)
-    assert exc.value.status_code in (401, 403, 404)
+    assert exc.value.status_code == 401
 
 
 async def test_regioes_seguem_abertas_para_visitante(db, cenario):

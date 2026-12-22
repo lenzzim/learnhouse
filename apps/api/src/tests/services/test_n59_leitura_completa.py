@@ -152,7 +152,7 @@ async def test_nao_autor_recebe_403(db, mundo):
         assert exc.value.status_code == 403
     with pytest.raises(HTTPException) as exc:
         await membros.set_leitura_completa(db, m["anon"], "discussion_pub", True)
-    assert exc.value.status_code in (401, 403)
+    assert exc.value.status_code == 401
     d = await _recarregar(db, Discussion, discussion_uuid="discussion_pub")
     assert d.leitura_completa_publica is False
 
@@ -424,3 +424,22 @@ async def test_autor_menor_com_mes_informado_nao_liga(db, mundo, user_role):
     assert exc.value.detail == "AUTOR_NAO_ADULTO"
     d = await _recarregar(db, Discussion, discussion_uuid="discussion_menor")
     assert d.leitura_completa_publica is False
+
+
+async def test_area_vira_restrita_com_leitura_ligada_link_e_imagem_fecham(db, mundo):
+    """Leitura completa ligada e a área passa a ser de um grupo: o post deixa
+    de ser compartilhável, então o link dá 404 e a imagem é negada."""
+    m = mundo
+    await _post_com_anexo(db, m)
+    assert (await membros.get_shared_post(db, m["org"].id, "discussion_img")).content == CONTEUDO
+
+    db.add(UserGroupResource(usergroup_id=1, resource_uuid=AREA_A, org_id=m["org"].id,
+                             creation_date=_now(), update_date=_now()))
+    await db.commit()
+
+    with pytest.raises(HTTPException) as exc:
+        await membros.get_shared_post(db, m["org"].id, "discussion_img")
+    assert exc.value.status_code == 404
+    with pytest.raises(HTTPException) as exc:
+        await att_svc.discussion_attachment(_req(), db, m["anon"], ANEXO)
+    assert exc.value.status_code == 403
