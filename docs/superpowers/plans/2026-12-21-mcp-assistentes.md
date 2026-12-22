@@ -181,6 +181,7 @@
   - `publicar_aviso(espaco, titulo, texto, quando=None)` — `avisos.publicar`; `agendar_post(is_aviso=True, …)`; não líder → "Só líderes deste espaço publicam avisos".
 - Limites diários contados por `acoes_no_dia` no dia de Brasília **no momento da chamada**: `publicar`+`agendar`+`aviso` ≤ 20; `imagem` ≤ 10. Excedido → "Limite diário do assistente atingido; tente amanhã ou use o app".
 
+- [ ] **Step 0 (herdado da revisão final da Parte 1):** em `services/communities/programados.py` (`agendar_post`), aplicar `validate_label` só quando `source == SOURCE_TEXTO`; para `nota`, guardar o label como veio (vazio fica vazio), para `publish_note` escolher o padrão (`devocional` no TCD). Teste `test_agendar_tcd_sem_label_sai_como_devocional` (falha antes, passa depois).
 - [ ] **Step 1: Testes que falham**: `test_publicar_agora_e_programado`; `test_publicar_nota_exige_area_do_caderno` (só `posts.publicar` → erro de permissão); `test_editar_programado_de_nota_vira_texto_e_avisa`; `test_editar_post_texto_e_imagem_conta_uma_edicao`; `test_post_de_outro_autor_nao_encontrado`; `test_aviso_so_lider`; `test_limite_diario_20_e_imagens_10_por_dia_brasilia`; `test_imagem_invalida_ou_grande` (tipo trocado, > 5 MB, base64 quebrado); `test_imagem_de_programado_sai_no_post`; `test_cada_escrita_registra_acao`.
 - [ ] **Step 2:** FAIL. **Step 3:** Implementar. **Step 4:** PASS + `test_posts_programados.py`.
 - [ ] **Step 5:** Commit `feat(mcp): ferramentas de publicação, edição, avisos e imagens`.
