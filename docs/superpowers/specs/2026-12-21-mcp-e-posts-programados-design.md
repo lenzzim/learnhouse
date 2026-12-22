@@ -259,3 +259,4 @@ de texto em Markdown (`tiptap_to_markdown`).
 - Texto da tela "Conectar assistente", especialmente o aviso do Caderno: revisão jurídica.
 - Atualizar política de privacidade mencionando assistentes conectados.
 - Backup do banco antes do deploy de cada parte (migrations novas).
+Parte 1 implementada em 2026-12-21 na branch mcp-posts-programados; aguardando backup e deploy; ligar `DISCIPULEI_POSTS_PROGRAMADOS=1` no Coolify.
