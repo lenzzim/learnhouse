@@ -22,8 +22,20 @@ import {
   type Programado,
   type ProgramadoUpdate,
 } from '@services/communities/programados'
-import { chaveDoStatus, dataEHoraLocal, textoParaTiptap, validarHorario } from '@/lib/discipulei/programados'
+import { chaveDoStatus, dataEHoraLocal, validarHorario } from '@/lib/discipulei/programados'
 import { PAINEL } from '@components/Discipulei/Social/comum'
+import { DiscussionEditor } from '@components/Objects/Communities/DiscussionEditor'
+
+/** Conteúdo salvo (Tiptap JSON serializado) → documento para o editor; texto solto passa direto. */
+function lerConteudo(content: string | null | undefined): any {
+  if (!content) return null
+  try {
+    const parsed = JSON.parse(content)
+    return parsed && typeof parsed === 'object' && parsed.type === 'doc' ? parsed : content
+  } catch {
+    return content
+  }
+}
 
 /** Lista só dos pendentes; a dos encerrados também usa o prefixo, então invalidar ['programados'] atualiza as duas. */
 export const CHAVE_PROGRAMADOS = (orgId: number | undefined) => ['programados', orgId ?? 0] as const
@@ -46,7 +58,9 @@ function FormularioEdicao({
   const { t } = useTranslation()
   const ehNota = item.source === 'nota'
   const [titulo, setTitulo] = useState(item.title)
-  const [texto, setTexto] = useState('')
+  // O editor nasce com o texto atual e só vai no corpo se a pessoa mexer nele.
+  const [conteudo, setConteudo] = useState<any>(() => lerConteudo(item.content))
+  const [mexeuNoTexto, setMexeuNoTexto] = useState(false)
   const [quando, setQuando] = useState(item.publish_at_local)
   const [ocupado, setOcupado] = useState(false)
   const erro = quando ? validarHorario(quando, new Date()) : 'invalido'
@@ -57,8 +71,8 @@ function FormularioEdicao({
     if (erro || !token) return
     const corpo: ProgramadoUpdate = {}
     if (!ehNota && titulo.trim() && titulo.trim() !== item.title) corpo.title = titulo.trim()
-    // A lista não traz o texto: só manda `content` quando a pessoa escreveu algo.
-    if (!ehNota && texto.trim()) corpo.content = JSON.stringify(textoParaTiptap(texto.trim()))
+    if (!ehNota && mexeuNoTexto) corpo.content = conteudo ? JSON.stringify(conteudo) : ''
+
     if (quando !== item.publish_at_local) corpo.publish_at_local = quando
     if (Object.keys(corpo).length === 0) {
       aoFechar()
@@ -69,8 +83,9 @@ function FormularioEdicao({
       await editarProgramado(item.scheduled_uuid, corpo, token)
       toast.success(t('programados.lista.salvo'))
       aoSalvar()
-    } catch {
-      toast.error(t('programados.lista.erro_editar'))
+    } catch (err: any) {
+      // A API explica o motivo (ex.: link bloqueado no espaço); sem ele, o texto genérico.
+      toast.error(err?.message && err.status ? err.message : t('programados.lista.erro_editar'))
     } finally {
       setOcupado(false)
     }
@@ -87,10 +102,19 @@ function FormularioEdicao({
             <input id={`${idBase}-titulo`} value={titulo} onChange={(e) => setTitulo(e.target.value)} className={CAMPO} dir="auto" />
           </div>
           <div>
-            <label htmlFor={`${idBase}-texto`} className="mb-1 block text-sm font-medium text-[var(--text)]">
+            <span className="mb-1 block text-sm font-medium text-[var(--text)]">
               {t('programados.lista.campo_texto')}
-            </label>
-            <textarea id={`${idBase}-texto`} value={texto} onChange={(e) => setTexto(e.target.value)} rows={4} className={CAMPO} dir="auto" />
+            </span>
+            <DiscussionEditor
+              content={conteudo}
+              onChange={(novo) => {
+                setConteudo(novo)
+                setMexeuNoTexto(true)
+              }}
+              placeholder={t('communities.create_discussion.details_placeholder')}
+              minHeight="140px"
+              mencoes={{ communityUuid: item.community_uuid }}
+            />
             <p className="mt-1 text-xs text-[var(--text-3)]">{t('programados.lista.dica_texto')}</p>
           </div>
         </>

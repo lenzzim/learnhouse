@@ -59,3 +59,26 @@ export function textoParaTiptap(texto: string): { type: 'doc'; content: any[] } 
     ),
   }
 }
+
+/**
+ * Mensagem legível de um `detail` de erro da API: texto, objeto com `message`
+ * (moderação) ou lista do pydantic (usa o `msg` do primeiro item).
+ */
+export function mensagemDeErro(detail: unknown): string {
+  if (typeof detail === 'string') return detail
+  if (Array.isArray(detail)) {
+    const primeiro: any = detail[0]
+    if (typeof primeiro === 'string') return primeiro
+    return primeiro && typeof primeiro.msg === 'string' ? primeiro.msg : ''
+  }
+  if (detail && typeof detail === 'object') {
+    const m = (detail as any).message
+    return typeof m === 'string' ? m : JSON.stringify(detail)
+  }
+  return ''
+}
+
+/** Resposta de agendamento com status "falhou" é erro (nada foi publicado). */
+export function motivoDaFalha(p: { status: string; failure_reason?: string | null }): string | null {
+  return p.status === 'falhou' ? p.failure_reason || '' : null
+}

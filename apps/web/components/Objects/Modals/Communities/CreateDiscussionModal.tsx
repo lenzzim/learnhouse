@@ -14,7 +14,7 @@ import {
 import { useMutateDiscussions } from '@components/Hooks/useDiscussions'
 import { useCommunityRights } from '@components/Hooks/useCommunityRights'
 import { agendarPost } from '@services/communities/programados'
-import { validarHorario, dataEHoraLocal } from '@/lib/discipulei/programados'
+import { validarHorario, dataEHoraLocal, motivoDaFalha } from '@/lib/discipulei/programados'
 import Modal from '@components/Objects/StyledElements/Modal/Modal'
 import { DiscussionEditor } from '@components/Objects/Communities/DiscussionEditor'
 import { EmojiPicker } from '@components/Objects/Communities/EmojiPicker'
@@ -187,17 +187,21 @@ export function CreateDiscussionModal({
     try {
       if (programando || publicandoAviso) {
         // Programado ou aviso: vai pela API de agendamento (sem horário = publica agora).
-        await agendarPost(
+        const agendado = await agendarPost(
           targetCommunity,
           {
             title: title.trim(),
             content: content ? JSON.stringify(content) : null,
             label: selectedLabel,
+            emoji: selectedEmoji,
             publish_at_local: programando ? quando : null,
             is_aviso: publicandoAviso,
           },
           accessToken
         )
+        // Defesa: a API já devolve erro real; um "falhou" nunca vira "publicado".
+        const motivo = motivoDaFalha(agendado)
+        if (motivo !== null) throw new Error(motivo || t('communities.create_discussion.failed_to_create'))
         queryClient.invalidateQueries({ queryKey: ['programados'] })
         if (programando) {
           const { data, hora } = dataEHoraLocal(quando)

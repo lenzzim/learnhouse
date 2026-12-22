@@ -3,7 +3,7 @@ import {
   RequestBodyWithAuthHeader,
   getResponseMetadata,
 } from '@services/utils/ts/requests'
-import type { StatusProgramado } from '@/lib/discipulei/programados'
+import { mensagemDeErro, type StatusProgramado } from '@/lib/discipulei/programados'
 
 /** Espelha ScheduledPostRead da API. */
 export interface Programado {
@@ -11,6 +11,8 @@ export interface Programado {
   community_uuid: string
   community_name: string
   title: string
+  /** Tiptap JSON serializado (só o autor lista). */
+  content?: string | null
   label: string
   /** UTC ISO 8601 com Z. */
   publish_at: string
@@ -29,6 +31,7 @@ export interface ProgramadoCreate {
   /** Tiptap JSON serializado, igual ao create-discussion. */
   content: string | null
   label: string
+  emoji?: string | null
   /** "AAAA-MM-DDTHH:MM" em Brasília; ausente/null = publica agora. */
   publish_at_local?: string | null
   is_aviso?: boolean
@@ -46,14 +49,7 @@ async function chamar<T>(url: string, init: RequestInit): Promise<T> {
   const res = await getResponseMetadata(result)
   if (!res.success) {
     const detail = res.data?.detail || res.data?.message || res.data
-    let message: string
-    if (typeof detail === 'string') {
-      message = detail
-    } else if (detail && typeof detail === 'object' && typeof detail.message === 'string') {
-      message = detail.message
-    } else {
-      message = JSON.stringify(detail)
-    }
+    const message = mensagemDeErro(detail) || `HTTP ${res.status}`
     const error: any = new Error(message)
     error.status = res.status
     error.detail = detail

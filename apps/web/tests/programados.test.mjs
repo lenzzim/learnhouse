@@ -1,7 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { validarHorario, chaveDoStatus, dataEHoraLocal, textoParaTiptap } from '../lib/discipulei/programados.ts'
+import {
+  validarHorario,
+  chaveDoStatus,
+  dataEHoraLocal,
+  textoParaTiptap,
+  mensagemDeErro,
+  motivoDaFalha,
+} from '../lib/discipulei/programados.ts'
 
 // Agora = 2026-12-21 12:00 UTC = 09:00 em Brasília.
 const agora = new Date('2026-12-21T12:00:00Z')
@@ -45,6 +52,33 @@ test('textoParaTiptap: um parágrafo por linha', () => {
       { type: 'paragraph', content: [{ type: 'text', text: 'b' }] },
     ],
   })
+})
+
+test('mensagemDeErro: texto, objeto com message, lista do pydantic', () => {
+  assert.equal(mensagemDeErro('Limite de 3 avisos'), 'Limite de 3 avisos')
+  assert.equal(mensagemDeErro({ message: 'Links não', code: 'X' }), 'Links não')
+  assert.equal(
+    mensagemDeErro([{ type: 'missing', loc: ['body', 'title'], msg: 'Field required' }]),
+    'Field required'
+  )
+  assert.equal(mensagemDeErro([]), '')
+  assert.equal(mensagemDeErro(undefined), '')
+  assert.equal(mensagemDeErro({ foo: 1 }), '{"foo":1}')
+})
+
+test('motivoDaFalha: só status falhou vira erro', () => {
+  assert.equal(motivoDaFalha({ status: 'publicado' }), null)
+  assert.equal(motivoDaFalha({ status: 'falhou', failure_reason: 'conteúdo recusado pela moderação' }), 'conteúdo recusado pela moderação')
+  assert.equal(motivoDaFalha({ status: 'falhou', failure_reason: null }), '')
+})
+
+test('composer manda o emoji e trata falhou como erro; edição usa o editor', () => {
+  const composer = readFileSync(new URL('../components/Objects/Modals/Communities/CreateDiscussionModal.tsx', import.meta.url), 'utf8')
+  assert.match(composer, /emoji: selectedEmoji/)
+  assert.match(composer, /motivoDaFalha\(/)
+  const lista = readFileSync(new URL('../components/Discipulei/Programados/Programados.tsx', import.meta.url), 'utf8')
+  assert.match(lista, /<DiscussionEditor/)
+  assert.match(lista, /content: string \| null|item\.content/)
 })
 
 const CHAVES = [
