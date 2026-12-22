@@ -22,7 +22,7 @@ from fastapi import HTTPException
 from sqlmodel import select
 
 from src.db.communities.communities import Community
-from src.db.communities.discussions import Discussion, DiscussionUpdate
+from src.db.communities.discussions import DISCUSSION_VISIBILITY_PUBLIC, Discussion, DiscussionUpdate
 from src.db.communities.programados import (
     FUSO,
     STATUS_PENDENTE,
@@ -398,7 +398,7 @@ async def anexar_imagem(programado: str, imagem_base64: str, tipo: str) -> dict[
 
 @ferramenta(
     description=(
-        "Edita um post da própria pessoa (código de meus_posts): título, texto (Markdown) e/ou uma "
+        "Edita um post publicado da própria pessoa (código de meus_posts): título, texto (Markdown) e/ou uma "
         "imagem (png, jpeg ou webp, até 5 MB, em base64, que entra no fim do texto). Tudo numa só "
         "edição; cada post aceita um número limitado de edições (veja meus_posts)."
     )
@@ -422,6 +422,8 @@ async def editar_post(
                     Discussion.discussion_uuid == post,
                     Discussion.author_id == ctx.user_id,
                     Discussion.org_id == ctx.org_id,
+                    # Post privado é o Caderno (N30): nunca é editado por aqui.
+                    Discussion.visibility == DISCUSSION_VISIBILITY_PUBLIC,
                 )
             )
         ).scalars().first()

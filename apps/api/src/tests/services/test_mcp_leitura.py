@@ -291,13 +291,14 @@ async def test_area_errada_nao_devolve_dado(aplicacao, db, org, regular_user):
     assert r.is_error and "Ler e editar meus posts" in texto(r)
 
 
-async def test_post_privado_nao_tem_limite_de_edicoes(aplicacao, db, org, regular_user):
+async def test_post_privado_e_caderno_fica_fora_de_posts_meus(aplicacao, db, org, regular_user):
+    """Post privado é o Caderno (N30): ``posts.meus`` só vê os posts publicados."""
     await adulto(db, regular_user, org)
     a = await _espaco(db, org.id, "community_a", "Geral")
-    privado = await _post(db, a, regular_user.id, "discussion_priv", "Privado", "x", edits=0)
+    privado = await _post(db, a, regular_user.id, "discussion_priv", "Privado", "segredo-do-caderno", edits=0)
     privado.visibility = "private"
-    # Editado duas vezes quando era público, depois despublicado: continua sem limite.
-    esgotado = await _post(db, a, regular_user.id, "discussion_desp", "Despublicado", "x", edits=2)
+    # Editado duas vezes quando era público, depois despublicado: também é Caderno.
+    esgotado = await _post(db, a, regular_user.id, "discussion_desp", "Despublicado", "segredo-do-caderno", edits=2)
     esgotado.visibility = "private"
     publico = await _post(db, a, regular_user.id, "discussion_pub", "Público", "x", edits=1)
     db.add_all([privado, esgotado])
@@ -306,6 +307,10 @@ async def test_post_privado_nao_tem_limite_de_edicoes(aplicacao, db, org, regula
     token = await conectar(aplicacao, org, AMBAS)
     async with cliente_mcp(aplicacao, token) as sessao:
         lista = {p["post"]: p["edicoes_restantes"] for p in _lista(await sessao.call_tool("meus_posts", {}))}
-        lido = await sessao.call_tool("ler_post", {"post": "discussion_desp"})
-    assert lista == {"discussion_priv": None, "discussion_desp": None, publico.discussion_uuid: 1}
-    assert lido.structured_content["edicoes_restantes"] is None
+        do_espaco = _lista(await sessao.call_tool("meus_posts", {"espaco": "community_a"}))
+        lidos = [await sessao.call_tool("ler_post", {"post": u}) for u in ("discussion_priv", "discussion_desp")]
+    assert lista == {publico.discussion_uuid: 1}
+    assert [p["post"] for p in do_espaco] == [publico.discussion_uuid]
+    for r in lidos:
+        assert r.is_error and texto(r) == "Post não encontrado"
+        assert "segredo-do-caderno" not in texto(r)

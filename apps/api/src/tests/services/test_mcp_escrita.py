@@ -334,6 +334,24 @@ async def test_post_de_outro_autor_nao_encontrado(aplicacao, db, org, regular_us
     assert d.title == "Antigo"
 
 
+async def test_editar_post_privado_e_caderno_nao_encontrado(aplicacao, db, org, regular_user, armazenamento):
+    """Post privado é o Caderno (N30): o assistente nunca o edita por ``posts.meus``."""
+    espaco = await _preparar(db, org, regular_user)
+    privado = await _post(db, espaco, regular_user.id, "discussion_priv")
+    privado.visibility = "private"
+    db.add(privado)
+    await db.commit()
+    r = await chamar(aplicacao, org, ["posts.meus"], "editar_post", {
+        "post": "discussion_priv", "titulo": "invadido", "texto": "novo", "imagem_base64": _b64(_png()), "tipo": "png"})
+    assert r.is_error and texto(r) == "Post não encontrado"
+    d = (await db.exec(select(Discussion))).one()
+    await db.refresh(d)
+    assert d.title == "Antigo" and "texto antigo" in d.content and d.edit_count == 0 and d.visibility == "private"
+    assert armazenamento == {}
+    assert (await db.exec(select(NoteAttachment))).all() == []
+    assert await _acoes(db) == []
+
+
 # -- avisos --------------------------------------------------------------------
 
 

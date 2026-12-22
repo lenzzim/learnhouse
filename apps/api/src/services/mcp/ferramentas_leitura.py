@@ -18,7 +18,7 @@ from fastapi import HTTPException
 from sqlmodel import select
 
 from src.db.communities.communities import Community
-from src.db.communities.discussions import Discussion
+from src.db.communities.discussions import DISCUSSION_VISIBILITY_PUBLIC, Discussion
 from src.services.communities.discussions import edicoes_restantes
 from src.services.communities.programados import listar_meus_programados
 from src.services.mcp.config import ESCOPO_CADERNO, ESCOPO_POSTS_MEUS
@@ -142,9 +142,10 @@ async def caderno_ler_nota(nota: str) -> dict[str, Any]:
 
 @ferramenta(
     description=(
-        "Lista os posts que a própria pessoa escreveu, do mais novo ao mais antigo. "
+        "Lista os posts publicados que a própria pessoa escreveu, do mais novo ao mais antigo "
+        "(posts privados são do Caderno e não aparecem aqui). "
         "Pode filtrar por espaço (código) e limitar a quantidade (padrão 20, máximo 50). "
-        "Mostra quantas edições ainda restam em cada post (null = sem limite, como em post privado)."
+        "Mostra quantas edições ainda restam em cada post."
     )
 )
 async def meus_posts(espaco: Optional[str] = None, limite: int = LIMITE_POSTS_PADRAO) -> list[dict[str, Any]]:
@@ -153,7 +154,11 @@ async def meus_posts(espaco: Optional[str] = None, limite: int = LIMITE_POSTS_PA
         consulta = (
             select(Discussion, Community.name, Community.community_uuid)
             .join(Community, Community.id == Discussion.community_id)
-            .where(Discussion.author_id == ctx.user_id, Discussion.org_id == ctx.org_id)
+            .where(
+                Discussion.author_id == ctx.user_id,
+                Discussion.org_id == ctx.org_id,
+                Discussion.visibility == DISCUSSION_VISIBILITY_PUBLIC,
+            )
         )
         if espaco:
             consulta = consulta.where(Community.community_uuid == espaco)
@@ -174,8 +179,7 @@ async def meus_posts(espaco: Optional[str] = None, limite: int = LIMITE_POSTS_PA
 
 
 @ferramenta(
-    description="Lê um post da própria pessoa pelo código (veja meus_posts), com o texto em Markdown. "
-        "edicoes_restantes null = sem limite (post privado)."
+    description="Lê um post publicado da própria pessoa pelo código (veja meus_posts), com o texto em Markdown."
 )
 async def ler_post(post: str) -> dict[str, Any]:
     async with sessao() as db:
@@ -188,6 +192,7 @@ async def ler_post(post: str) -> dict[str, Any]:
                     Discussion.discussion_uuid == post,
                     Discussion.author_id == ctx.user_id,
                     Discussion.org_id == ctx.org_id,
+                    Discussion.visibility == DISCUSSION_VISIBILITY_PUBLIC,
                 )
             )
         ).first()
