@@ -28,7 +28,7 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 
 from fastapi import HTTPException
-from sqlalchemy import case
+from sqlalchemy import case, exists
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -207,6 +207,14 @@ async def validate_space_usergroup(db: AsyncSession, org_id: int, settings: Opti
 # ---------------------------------------------------------------------------
 # Compartilhar (N44)
 # ---------------------------------------------------------------------------
+
+
+def community_group_restricted_clause():
+    """Condição SQL: o espaço está ligado a um grupo de usuários (área restrita).
+
+    Mesma regra de ``community_is_shareable``, em forma de consulta, para listas.
+    """
+    return exists().where(UserGroupResource.resource_uuid == Community.community_uuid)
 
 
 async def community_is_shareable(db: AsyncSession, community: Community) -> bool:

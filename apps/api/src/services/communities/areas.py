@@ -2,7 +2,15 @@
 ícone e cor. As listas são literais de propósito: um teste do web as lê por
 regex para garantir paridade com a interface."""
 
+from typing import Optional
+
 from fastapi import HTTPException
+from sqlalchemy import case
+from sqlmodel import SQLModel, select
+from sqlmodel.ext.asyncio.session import AsyncSession
+
+from src.db.communities.communities import Community
+from src.services.communities.publicacao import community_group_restricted_clause, pinned_first_order
 
 SECOES = ("comunidade", "discipulos", "homens_mulheres", "desafios")
 ICONES = ("book-open", "heart-handshake", "message-circle-question", "sun", "users", "calendar", "pen-line", "church", "flame", "sprout", "compass", "library", "scroll-text", "mountain", "star", "trophy", "flag", "hand-heart", "lightbulb", "megaphone")
@@ -49,3 +57,46 @@ def validar_campos_area(dados: dict) -> dict:
                     raise _erro("A frase não pode conter HTML.")
         saida[chave] = valor
     return saida
+
+
+class AreaVitrine(SQLModel):
+    """Só metadados da área, para a página de entrada. Nunca conteúdo."""
+
+    community_uuid: str
+    name: str
+    secao: Optional[str] = None
+    ordem: Optional[int] = None
+    frase: Optional[str] = None
+    icone: Optional[str] = None
+    cor: Optional[str] = None
+    thumbnail_image: str = ""
+
+
+async def listar_vitrine(db: AsyncSession, org_id: int) -> list[AreaVitrine]:
+    """Áreas abertas a todo membro: públicas, sem curso e sem grupo de usuários.
+
+    Caminho público de propósito (não passa por ``check_resource_access``).
+    Ordem: fixadas, depois ``ordem`` (nulos no fim), depois ``creation_date``.
+    """
+    linhas = (await db.execute(
+        select(Community)
+        .where(
+            Community.org_id == org_id,
+            Community.public.is_(True),  # type: ignore[attr-defined]
+            Community.course_id.is_(None),  # type: ignore[union-attr]
+            ~community_group_restricted_clause(),
+        )
+        .order_by(
+            *pinned_first_order(),
+            case((Community.ordem.is_(None), 1), else_=0),  # type: ignore[union-attr]
+            Community.ordem.asc(),  # type: ignore[union-attr]
+            Community.creation_date.asc(),
+        )
+    )).scalars().all()
+    return [
+        AreaVitrine(
+            community_uuid=c.community_uuid, name=c.name, secao=c.secao, ordem=c.ordem,
+            frase=c.frase, icone=c.icone, cor=c.cor, thumbnail_image=c.thumbnail_image or "",
+        )
+        for c in linhas
+    ]
