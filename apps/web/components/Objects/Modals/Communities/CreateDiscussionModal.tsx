@@ -3,6 +3,7 @@ import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from 'react-i18next'
 import toast from 'react-hot-toast'
+import { useQueryClient } from '@tanstack/react-query'
 import { useLHSession } from '@components/Contexts/LHSessionContext'
 import {
   createDiscussion,
@@ -11,6 +12,9 @@ import {
   DiscussionWithAuthor,
 } from '@services/communities/discussions'
 import { useMutateDiscussions } from '@components/Hooks/useDiscussions'
+import { useCommunityRights } from '@components/Hooks/useCommunityRights'
+import { agendarPost } from '@services/communities/programados'
+import { validarHorario, dataEHoraLocal } from '@/lib/discipulei/programados'
 import Modal from '@components/Objects/StyledElements/Modal/Modal'
 import { DiscussionEditor } from '@components/Objects/Communities/DiscussionEditor'
 import { EmojiPicker } from '@components/Objects/Communities/EmojiPicker'
@@ -72,6 +76,7 @@ export function CreateDiscussionModal({
   const session = useLHSession() as any
   const _router = useRouter()
   const mutateDiscussions = useMutateDiscussions()
+  const queryClient = useQueryClient()
   const { track } = useLHAnalytics('learner')
 
   // Decisão do dono (21/11): nenhuma nota nasce com texto. O modelo devocional
@@ -91,6 +96,10 @@ export function CreateDiscussionModal({
   const [visibilityTouched, setVisibilityTouched] = useState(false)
   // O DiscussionEditor só lê `content` ao montar; trocar a key remonta com o template.
   const [editorKey, setEditorKey] = useState(0)
+  // N58: programar a publicação e publicar como aviso (só posts públicos).
+  const [programar, setProgramar] = useState(false)
+  const [quando, setQuando] = useState('')
+  const [comoAviso, setComoAviso] = useState(false)
 
   const accessToken = session?.data?.tokens?.access_token
   const hasCommunityPicker = !!communityOptions
@@ -103,6 +112,12 @@ export function CreateDiscussionModal({
     communityOptions?.[0]?.community_uuid ||
     ''
   const effectiveVisibility: DiscussionVisibility = lockVisibility ?? visibility
+  // Mesma condição que mostra "Fixar" no DiscussionCard: admin ou mantenedor do espaço.
+  const { canManageCommunity: podeFixar } = useCommunityRights(targetCommunity)
+  const isPublic = effectiveVisibility === 'public'
+  const programando = isPublic && programar
+  const publicandoAviso = isPublic && podeFixar && comoAviso
+  const erroHorario = programando ? (quando ? validarHorario(quando, new Date()) : 'invalido') : null
 
   const validateTitle = (value: string) => {
     if (!value.trim()) {
@@ -137,6 +152,9 @@ export function CreateDiscussionModal({
     setVisibility(defaultVisibilityFor(initialLabel))
     setVisibilityTouched(false)
     setEditorKey((k) => k + 1)
+    setProgramar(false)
+    setQuando('')
+    setComoAviso(false)
   }
 
   const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -159,9 +177,39 @@ export function CreateDiscussionModal({
       return
     }
 
+    if (erroHorario) {
+      setError(t(`programados.erro.${erroHorario}`))
+      return
+    }
+
     setIsSubmitting(true)
     setError(null)
     try {
+      if (programando || publicandoAviso) {
+        // Programado ou aviso: vai pela API de agendamento (sem horário = publica agora).
+        await agendarPost(
+          targetCommunity,
+          {
+            title: title.trim(),
+            content: content ? JSON.stringify(content) : null,
+            label: selectedLabel,
+            publish_at_local: programando ? quando : null,
+            is_aviso: publicandoAviso,
+          },
+          accessToken
+        )
+        queryClient.invalidateQueries({ queryKey: ['programados'] })
+        if (programando) {
+          const { data, hora } = dataEHoraLocal(quando)
+          toast.success(t('programados.toast', { data, hora }))
+        } else {
+          mutateDiscussions(targetCommunity)
+          toast.success(t('aviso.publicado'))
+        }
+        resetForm()
+        onClose()
+        return
+      }
       const result = await createDiscussion(
         targetCommunity,
         {
@@ -387,6 +435,56 @@ export function CreateDiscussionModal({
           </fieldset>
           )}
 
+          {/* Programar e aviso: só para posts públicos */}
+          {isPublic && (
+            <div className="space-y-3">
+              <div>
+                <label className="flex items-center gap-2 text-sm text-gray-700 min-h-11">
+                  <input
+                    type="checkbox"
+                    checked={programar}
+                    onChange={(e) => setProgramar(e.target.checked)}
+                    className="h-4 w-4"
+                  />
+                  {t('programados.opcao')}
+                </label>
+                {programar && (
+                  <div className="ms-6">
+                    <label htmlFor="programar-quando" className="block text-sm font-medium text-gray-700 mb-1">
+                      {t('programados.campo')}
+                    </label>
+                    <input
+                      id="programar-quando"
+                      type="datetime-local"
+                      value={quando}
+                      onChange={(e) => setQuando(e.target.value)}
+                      aria-invalid={!!erroHorario}
+                      className="w-full sm:w-auto px-3 py-2.5 border border-gray-200 rounded-lg bg-white text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none h-11"
+                    />
+                    <p className="mt-1.5 text-xs text-gray-500">{t('programados.dica')}</p>
+                    {quando && erroHorario && (
+                      <p className="mt-1 text-sm text-red-500">{t(`programados.erro.${erroHorario}`)}</p>
+                    )}
+                  </div>
+                )}
+              </div>
+              {podeFixar && (
+                <div>
+                  <label className="flex items-center gap-2 text-sm text-gray-700 min-h-11">
+                    <input
+                      type="checkbox"
+                      checked={comoAviso}
+                      onChange={(e) => setComoAviso(e.target.checked)}
+                      className="h-4 w-4"
+                    />
+                    {t('aviso.rotulo')}
+                  </label>
+                  {comoAviso && <p className="ms-6 text-xs text-gray-500">{t('aviso.limite')}</p>}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Error message */}
           {error && (
             <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-100 rounded-lg text-red-700 text-sm">
@@ -406,13 +504,17 @@ export function CreateDiscussionModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || !isValid || !targetCommunity}
+              disabled={isSubmitting || !isValid || !targetCommunity || !!erroHorario}
               className="px-4 py-2 text-sm font-medium text-white bg-neutral-900 hover:bg-neutral-800 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
             >
               {isSubmitting && <Loader2 size={16} className="animate-spin" />}
               {effectiveVisibility === 'private'
                 ? t('communities.visibility.submit_private')
-                : t('communities.create_discussion.submit')}
+                : programando
+                  ? t('programados.botao')
+                  : publicandoAviso
+                    ? t('aviso.botao')
+                    : t('communities.create_discussion.submit')}
             </button>
           </div>
         </form>

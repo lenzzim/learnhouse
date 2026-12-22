@@ -7974,5 +7974,31 @@
       "moderadores_ajuda": "People in this group see the queue, hide content, warn and remove people. Blog authors do not moderate because of that. To add or remove someone, edit the group in Users › Groups."
     },
     "interacao_indisponivel": "You can't comment on or react to this content."
+  },
+  "programados": {
+    "opcao": "Schedule publication",
+    "campo": "Publish at (Brasília time)",
+    "dica": "Between 5 minutes and 90 days ahead.",
+    "erro": {
+      "cedo": "Pick a time at least 5 minutes ahead.",
+      "longe": "Pick a time within 90 days.",
+      "invalido": "Invalid time."
+    },
+    "toast": "Scheduled for {{data}} at {{hora}}",
+    "botao": "Schedule",
+    "status": {
+      "pendente": "Waiting",
+      "publicando": "Publishing",
+      "publicado": "Published",
+      "cancelado": "Canceled",
+      "falhou": "Failed",
+      "outro": "Unknown"
+    }
+  },
+  "aviso": {
+    "rotulo": "Publish as announcement (pins and notifies all members)",
+    "limite": "Up to 3 announcements per space per day.",
+    "botao": "Publish announcement",
+    "publicado": "Announcement published"
   }
 }

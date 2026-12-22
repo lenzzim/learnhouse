@@ -7974,5 +7974,31 @@
       "moderadores_ajuda": "Quem está neste grupo vê a fila, oculta conteúdo, avisa e remove pessoas. Os autores do blog não moderam por isso. Para incluir ou tirar alguém, edite o grupo em Usuários › Grupos."
     },
     "interacao_indisponivel": "Não é possível comentar ou reagir neste conteúdo."
+  },
+  "programados": {
+    "opcao": "Programar publicação",
+    "campo": "Publicar em (horário de Brasília)",
+    "dica": "Entre 5 minutos e 90 dias à frente.",
+    "erro": {
+      "cedo": "Escolha um horário pelo menos 5 minutos à frente.",
+      "longe": "Escolha um horário em até 90 dias.",
+      "invalido": "Horário inválido."
+    },
+    "toast": "Programado para {{data}} às {{hora}}",
+    "botao": "Programar",
+    "status": {
+      "pendente": "Aguardando",
+      "publicando": "Publicando",
+      "publicado": "Publicado",
+      "cancelado": "Cancelado",
+      "falhou": "Falhou",
+      "outro": "Desconhecido"
+    }
+  },
+  "aviso": {
+    "rotulo": "Publicar como aviso (fixa e notifica todos os membros)",
+    "limite": "Até 3 avisos por espaço por dia.",
+    "botao": "Publicar aviso",
+    "publicado": "Aviso publicado"
   }
 }
