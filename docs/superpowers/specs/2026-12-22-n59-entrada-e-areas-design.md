@@ -172,7 +172,9 @@ A capa aparece no cartão da lista e na página de entrada. Com `thumbnail_image
   | 11 | Mulheres | Homens e Mulheres | — |
   | — | Desafios | Desafios | — |
 
-  Escolher também o ícone e a cor de cada área.
+  Escolher também o ícone e a cor de cada área. Opções disponíveis (proposta; o dono confirma no painel):
+  - Ícones: `book-open`, `heart-handshake`, `message-circle-question`, `sun`, `users`, `calendar`, `pen-line`, `church`, `flame`, `sprout`, `compass`, `library`, `scroll-text`, `mountain`, `star`, `trophy`, `flag`, `hand-heart`, `lightbulb`, `megaphone`.
+  - Cores: `areia`, `oliva`, `ceu`, `terra`, `vinho`, `mel`, `pedra`, `musgo`.
 - **Conferir, logado e deslogado,** que a página de entrada mostra as áreas e que um link de post compartilhado abre a prévia.
 - **Comunicar aos autores** a nova opção de leitura completa.
 
@@ -192,3 +194,6 @@ A capa aparece no cartão da lista e na página de entrada. Com `thumbnail_image
 7. **Limitador da vitrine.** Reaproveita o limitador do `/compartilhado`. Se ele não puder ser reaproveitado, usa o mesmo molde, em memória, por IP. Produção roda um processo só.
 8. **Nomes nos testes.** Neutros ("Área A", "Área B"), nunca os nomes reais.
 9. Agenda (N45): fecha junto com a comunidade (decisão do dono 22/12) — visitante recebe lista vazia e 404 no evento/.ics; regiões e feed pessoal por token seguem como estão.
+10. Prévia de evento compartilhado fica genérica (dono, 22/12).
+
+Implementado em 22/12/2026; ver plano `docs/superpowers/plans/2026-12-22-n59-entrada-e-areas.md`.
