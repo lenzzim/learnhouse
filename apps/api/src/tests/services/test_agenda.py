@@ -516,6 +516,10 @@ def test_web_redireciona_batepapos_para_agenda():
         pytest.skip("apps/web não está ao lado da API")
     lista = (web / "batepapos" / "page.tsx").read_text(encoding="utf-8")
     um = (web / "batepapos" / "[eventuuid]" / "page.tsx").read_text(encoding="utf-8")
-    assert "redirect('/agenda')" in lista
-    assert "redirect(`/agenda/${" in um
+    # N59: visitante vai para o login com volta para a Agenda; membro segue para /agenda.
+    assert "await exigirLogin('/agenda')" in lista and "redirect('/agenda')" in lista
+    assert lista.index("exigirLogin('/agenda')") < lista.index("redirect('/agenda')")
+    assert "const destino = `/agenda/${encodeURIComponent(eventuuid)}`" in um
+    assert "await exigirLogin(destino)" in um and "redirect(destino)" in um
+    assert um.index("exigirLogin(destino)") < um.index("redirect(destino)")
     assert (web / "agenda" / "page.tsx").exists() and (web / "agenda" / "[eventuuid]" / "page.tsx").exists()
