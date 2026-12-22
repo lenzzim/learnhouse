@@ -1,0 +1,44 @@
+"""Configuração do MCP do Discipulei (N58, parte 2).
+
+Desligado por padrão: só monta com ``DISCIPULEI_MCP=1`` **e**
+``DISCIPULEI_PUBLIC_URL`` definido (sem valor padrão no código).
+"""
+
+import hashlib
+import os
+from typing import Optional
+
+ESCOPO_CADERNO = "caderno.ler"
+ESCOPO_POSTS_MEUS = "posts.meus"
+ESCOPO_PUBLICAR = "posts.publicar"
+ESCOPO_AVISOS = "avisos.publicar"
+ESCOPOS = (ESCOPO_CADERNO, ESCOPO_POSTS_MEUS, ESCOPO_PUBLICAR, ESCOPO_AVISOS)
+
+ACESSO_TTL = 3600
+RENOVACAO_TTL = 30 * 86400
+CODIGO_TTL = 300
+PEDIDO_TTL = 600
+
+LIMITE_PUBLICACOES_DIA = 20
+LIMITE_IMAGENS_DIA = 10
+# Em memória: produção roda um container só.
+LIMITE_CHAMADAS_MINUTO = 60
+IMAGEM_MAX_BYTES = 5 * 1024 * 1024
+
+# Texto da tela de conectar é rascunho até revisão jurídica
+# (molde de ``CONSENT_TEXT_IS_DRAFT``).
+TEXTO_CONECTAR_E_RASCUNHO = True
+
+
+def url_publica() -> Optional[str]:
+    """URL pública do Discipulei, sem barra final; ``None`` se não definida."""
+    valor = (os.environ.get("DISCIPULEI_PUBLIC_URL") or "").strip().rstrip("/")
+    return valor or None
+
+
+def mcp_ligado() -> bool:
+    return os.environ.get("DISCIPULEI_MCP") == "1" and url_publica() is not None
+
+
+def hash_token(t: str) -> str:
+    return hashlib.sha256(t.encode("utf-8")).hexdigest()
