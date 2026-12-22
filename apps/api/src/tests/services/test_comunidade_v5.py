@@ -371,7 +371,7 @@ async def test_audiencia_varios_grupos_e_publico_nao_expoe_grupo(db, mundo):
     m = mundo
     db.add(UserGroupResource(usergroup_id=m["homens_g"].id, resource_uuid=C_MULHERES, org_id=m["org"].id,
                              creation_date=_now(), update_date=_now()))
-    # Grupo ligado a espaço público: continua "Aberto a todos", sem nome de grupo.
+    # Grupo ligado a espaço público: continua "Aberto a todos os membros", sem nome de grupo.
     db.add(UserGroupResource(usergroup_id=m["autores"].id, resource_uuid=C_GERAL, org_id=m["org"].id,
                              creation_date=_now(), update_date=_now()))
     await db.commit()

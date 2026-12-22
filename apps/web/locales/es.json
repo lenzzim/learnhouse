@@ -959,7 +959,7 @@
     "sort_name": "Nombre (A–Z)",
     "fixado": "Fijado",
     "audiencia": {
-      "open": "Abierto a todos",
+      "open": "Abierto a todos los miembros",
       "members": "Solo miembros",
       "group": "Solo {{grupos}}"
     },
@@ -7851,7 +7851,7 @@
       "regiao_obrigatoria": "Elige la región del evento presencial.",
       "cidade": "Ciudad",
       "bairro": "Barrio (opcional)",
-      "bairro_dica": "Visible para todos, incluso visitantes.",
+      "bairro_dica": "Visible para quien inició sesión.",
       "endereco": "Dirección exacta",
       "endereco_dica": "Solo quien confirme \"Voy\" lo ve (y tú, el equipo y los admins).",
       "vagas": "Plazas (opcional)",

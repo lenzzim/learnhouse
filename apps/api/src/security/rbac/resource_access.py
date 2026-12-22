@@ -1138,7 +1138,8 @@ def course_enrollment_clause(user_id: int):
 def community_read_clause_for_user(user_id: int, org_id: int, is_org_member: bool):
     """SQL predicate over ``Community`` for a signed-in, non-admin user.
 
-    ``is_org_member`` must be the caller's membership in ``org_id``; the
+    Public communities are readable by any signed-in account; a visitor
+    (``user_id`` 0) reads none, not even public ones (N59). ``is_org_member`` must be the caller's membership in ``org_id``; the
     "no linked group" fallback is only granted for communities of that org.
     """
     from sqlalchemy import and_, false as sa_false, or_, true as sa_true

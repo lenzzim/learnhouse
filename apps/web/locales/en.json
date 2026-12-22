@@ -959,7 +959,7 @@
     "sort_name": "Name (A–Z)",
     "fixado": "Pinned",
     "audiencia": {
-      "open": "Open to everyone",
+      "open": "Open to all members",
       "members": "Members only",
       "group": "Only {{grupos}}"
     },
@@ -7846,7 +7846,7 @@
       "regiao_obrigatoria": "Choose the region for the in-person event.",
       "cidade": "City",
       "bairro": "Neighborhood (optional)",
-      "bairro_dica": "Visible to everyone, including visitors.",
+      "bairro_dica": "Visible to everyone who is signed in.",
       "endereco": "Exact address",
       "endereco_dica": "Only people who RSVP \"Going\" can see it (plus you, the team and admins).",
       "vagas": "Spots (optional)",

@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * Selo "para quem é" do espaço: Aberto a todos / Só membros / Só {grupo}.
+ * Selo "para quem é" do espaço: Aberto a todos os membros / Só membros / Só {grupo}.
  * Derivado do acesso real (campo `audience` da API); texto sempre visível,
  * ícone discreto, P&B.
  */

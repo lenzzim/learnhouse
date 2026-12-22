@@ -73,8 +73,8 @@ class CommunityUpdate(SQLModel):
 class CommunityAudience(SQLModel):
     """Para quem o espaço é, derivado do acesso real (nunca configurado à mão).
 
-    ``open``: público, visitantes leem; ``members``: privado sem grupo, só
-    membros logados; ``group``: privado ligado a grupo(s) de usuários.
+    ``open``: público, qualquer conta logada lê (N59: visitante sem login não
+    lê); ``members``: privado sem grupo, só membros da org; ``group``: privado ligado a grupo(s) de usuários.
     """
     kind: str
     groups: List[str] = []
