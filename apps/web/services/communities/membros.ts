@@ -85,6 +85,10 @@ export interface PostCompartilhado {
   truncated: boolean
   label: string | null
   creation_date: string
+  /** N59: o autor liberou o post inteiro no link. Decide o modo, não `truncated`. */
+  leitura_completa?: boolean
+  /** JSON do editor (ou texto antigo), só com a leitura completa valendo. */
+  content?: string | null
 }
 
 export type PostSalvo = PostDoFeed & { saved: true }
@@ -161,6 +165,16 @@ export function salvarPost(discussionUuid: string, salvo: boolean, token?: strin
 export function alternarCompartilhamento(discussionUuid: string, ligado: boolean, token?: string) {
   return chamar<{ enabled: boolean; shareable: boolean }>(
     `${base()}/discussions/${encodeURIComponent(discussionUuid)}/compartilhamento`,
+    'PUT',
+    { enabled: ligado },
+    token
+  )
+}
+
+/** Liga/desliga a leitura completa no link (N59). Erro: `detail` = AUTOR_NAO_ADULTO | POST_NAO_COMPARTILHAVEL. */
+export function definirLeituraCompleta(discussionUuid: string, ligado: boolean, token?: string) {
+  return chamar<{ enabled: boolean }>(
+    `${base()}/discussions/${encodeURIComponent(discussionUuid)}/leitura-completa`,
     'PUT',
     { enabled: ligado },
     token

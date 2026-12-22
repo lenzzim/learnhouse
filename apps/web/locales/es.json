@@ -7733,6 +7733,13 @@
     "permitir": "Permitir compartir fuera de la comunidad",
     "permitir_ajuda": "Quien reciba el enlace ve el título, tu nombre y un fragmento. El post completo solo para quien inicie sesión.",
     "erro_permissao": "No se pudo cambiar el uso compartido.",
+    "leitura": {
+      "titulo": "Permitir lectura completa a quien no tiene cuenta",
+      "ajuda": "Cualquier persona con el enlace leerá el post completo.",
+      "erro_autor_nao_adulto": "Esta opción solo está disponible para autores adultos.",
+      "erro_nao_compartilhavel": "Este post no se puede compartir fuera de la comunidad.",
+      "erro": "No se pudo cambiar la lectura completa."
+    },
     "publico": {
       "rotulo": "Post de la comunidad",
       "por": "por {{nome}}",
@@ -7740,7 +7747,8 @@
       "entrar": "Iniciar sesión",
       "criar_conta": "Crear cuenta",
       "logado_titulo": "Ya iniciaste sesión.",
-      "ler_completo": "Leer el post completo"
+      "ler_completo": "Leer el post completo",
+      "convite_comentar": "Inicia sesión o crea tu cuenta para comentar"
     }
   },
   "agenda": {

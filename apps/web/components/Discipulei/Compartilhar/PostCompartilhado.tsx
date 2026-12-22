@@ -11,6 +11,9 @@ import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { getUriWithOrg } from '@services/config/config'
 import type { PostCompartilhado } from '@services/communities/membros'
+import DiscussionContent from '@components/Objects/Communities/DiscussionContent'
+import { destinoLogin } from '@/lib/discipulei/entrada'
+import { lerConteudoCompartilhado, modoDoPost } from '@/lib/discipulei/leituraCompleta'
 import { useLHSession } from '@components/Contexts/LHSessionContext'
 import {
   BOTAO_PRIMARIO,
@@ -25,6 +28,8 @@ export default function PostCompartilhadoCliente({ orgslug, post }: { orgslug: s
   const logado = session?.status === 'authenticated'
   const destino = caminhoDiscussao(post.community_uuid, post.discussion_uuid)
   const next = encodeURIComponent(destino)
+  const completo = modoDoPost(post) === 'completo'
+  const conteudo = completo ? lerConteudoCompartilhado(post.content) : null
 
   return (
     <div className="min-h-dvh bg-[var(--page)] text-[var(--text)]">
@@ -42,10 +47,16 @@ export default function PostCompartilhadoCliente({ orgslug, post }: { orgslug: s
           <p className="mt-3 text-sm text-[var(--text-2)]">{t('compartilhar.publico.por', { nome: post.author_name })}</p>
         )}
 
-        {post.excerpt && (
+        {completo && conteudo ? (
+          <article className="mt-8">
+            <DiscussionContent content={conteudo} />
+          </article>
+        ) : (
+          post.excerpt && (
           <p className="mt-8 whitespace-pre-line text-lg leading-relaxed text-[var(--text)]" style={SERIF}>
             {post.excerpt}
           </p>
+          )
         )}
 
         <section
@@ -66,11 +77,11 @@ export default function PostCompartilhadoCliente({ orgslug, post }: { orgslug: s
           ) : (
             <>
               <h2 id="ler-completo" className="text-base font-medium text-[var(--text)]">
-                {t('compartilhar.publico.cta')}
+                {completo ? t('compartilhar.publico.convite_comentar') : t('compartilhar.publico.cta')}
               </h2>
               <div className="mt-4 flex flex-wrap gap-3">
                 <Link
-                  href={getUriWithOrg(orgslug, `/login?next=${next}`)}
+                  href={getUriWithOrg(orgslug, destinoLogin(destino))}
                   className={`${BOTAO_PRIMARIO} min-h-11 px-5 text-sm`}
                   rel="nofollow"
                 >

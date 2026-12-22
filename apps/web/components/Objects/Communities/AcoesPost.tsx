@@ -17,7 +17,13 @@ import toast from 'react-hot-toast'
 import { BookmarkSimple, ShareNetwork, LinkSimple } from '@phosphor-icons/react'
 import { useLHSession } from '@components/Contexts/LHSessionContext'
 import { getUriWithOrg } from '@services/config/config'
-import { alternarCompartilhamento, caminhoCompartilhado, salvarPost } from '@services/communities/membros'
+import {
+  alternarCompartilhamento,
+  caminhoCompartilhado,
+  definirLeituraCompleta,
+  salvarPost,
+} from '@services/communities/membros'
+import { mensagemDoErro } from '@/lib/discipulei/leituraCompleta'
 import type { ReacoesFe as DadosReacoes } from '@services/communities/social'
 import { useReacoesFe } from './ReacoesFe'
 
@@ -50,6 +56,7 @@ export function AcoesPost({
   const queryClient = useQueryClient()
   const { data } = useReacoesFe(discussionUuid)
   const [ocupado, setOcupado] = useState(false)
+  const [erroLeitura, setErroLeitura] = useState<string | null>(null)
 
   if (!token || !data) return null
 
@@ -57,6 +64,8 @@ export function AcoesPost({
   const share = data.share
   const podeCompartilhar = !!share?.eligible && !share.disabled_by_author
   const mostraControleAutor = !!share?.eligible && !!share?.can_toggle
+  // A leitura completa não vale sem o compartilhamento: some quando ele está desligado.
+  const mostraLeitura = mostraControleAutor && !share!.disabled_by_author
 
   const atualizar = (parcial: Partial<DadosReacoes>) =>
     queryClient.setQueryData<DadosReacoes>(chave(discussionUuid), (d) => (d ? { ...d, ...parcial } : d))
@@ -114,6 +123,21 @@ export function AcoesPost({
     }
   }
 
+  const alternarLeitura = async () => {
+    if (!share) return
+    const ligar = !share.leitura_completa
+    setOcupado(true)
+    setErroLeitura(null)
+    try {
+      await definirLeituraCompleta(discussionUuid, ligar, token)
+      atualizar({ share: { ...share, leitura_completa: ligar } })
+    } catch (err: any) {
+      setErroLeitura(mensagemDoErro(err?.detail))
+    } finally {
+      setOcupado(false)
+    }
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-1.5 sm:gap-2" role="group" aria-label={t('compartilhar.acoes')}>
@@ -159,6 +183,28 @@ export function AcoesPost({
             <span className="block text-xs text-[var(--text-3)]">{t('compartilhar.permitir_ajuda')}</span>
           </span>
         </label>
+      )}
+      {mostraLeitura && (
+        <div className="flex flex-col gap-1">
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-[var(--text-2)]">
+            <input
+              type="checkbox"
+              className="h-5 w-5 accent-[var(--text)]"
+              checked={!!share!.leitura_completa}
+              disabled={ocupado}
+              onChange={alternarLeitura}
+            />
+            <span>
+              {t('compartilhar.leitura.titulo')}
+              <span className="block text-xs text-[var(--text-3)]">{t('compartilhar.leitura.ajuda')}</span>
+            </span>
+          </label>
+          {erroLeitura && (
+            <p role="alert" className="text-xs text-[var(--text-2)]">
+              {t(erroLeitura)}
+            </p>
+          )}
+        </div>
       )}
     </div>
   )

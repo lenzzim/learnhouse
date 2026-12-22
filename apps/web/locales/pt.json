@@ -7728,6 +7728,13 @@
     "permitir": "Permitir compartilhar fora da comunidade",
     "permitir_ajuda": "Quem receber o link vê o título, seu nome e um trecho. O post completo só para quem entrar.",
     "erro_permissao": "Não foi possível mudar o compartilhamento.",
+    "leitura": {
+      "titulo": "Liberar leitura completa para quem não tem conta",
+      "ajuda": "Qualquer pessoa com o link vai ler o post inteiro.",
+      "erro_autor_nao_adulto": "Esta opção só está disponível para autores adultos.",
+      "erro_nao_compartilhavel": "Este post não pode ser compartilhado fora da comunidade.",
+      "erro": "Não foi possível mudar a leitura completa."
+    },
     "publico": {
       "rotulo": "Post da comunidade",
       "por": "por {{nome}}",
@@ -7735,7 +7742,8 @@
       "entrar": "Entrar",
       "criar_conta": "Criar conta",
       "logado_titulo": "Você já está na sua conta.",
-      "ler_completo": "Ler o post completo"
+      "ler_completo": "Ler o post completo",
+      "convite_comentar": "Entre ou crie sua conta para comentar"
     }
   },
   "agenda": {

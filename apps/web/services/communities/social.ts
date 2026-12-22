@@ -78,6 +78,8 @@ export interface EstadoCompartilhar {
   disabled_by_author: boolean
   /** Só o autor liga/desliga. */
   can_toggle: boolean
+  /** N59: escolha salva do autor (leitura completa no link). Falso para os outros. */
+  leitura_completa?: boolean
 }
 
 export interface ReacoesFe {

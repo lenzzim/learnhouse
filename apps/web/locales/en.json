@@ -7728,6 +7728,13 @@
     "permitir": "Allow sharing outside the community",
     "permitir_ajuda": "People with the link see the title, your name and an excerpt. The full post is only for those who sign in.",
     "erro_permissao": "Couldn't change sharing.",
+    "leitura": {
+      "titulo": "Allow full reading for people without an account",
+      "ajuda": "Anyone with the link will read the whole post.",
+      "erro_autor_nao_adulto": "This option is only available to adult authors.",
+      "erro_nao_compartilhavel": "This post cannot be shared outside the community.",
+      "erro": "Couldn't change full reading."
+    },
     "publico": {
       "rotulo": "Community post",
       "por": "by {{nome}}",
@@ -7735,7 +7742,8 @@
       "entrar": "Sign in",
       "criar_conta": "Create account",
       "logado_titulo": "You're already signed in.",
-      "ler_completo": "Read the full post"
+      "ler_completo": "Read the full post",
+      "convite_comentar": "Sign in or create your account to comment"
     }
   },
   "agenda": {
