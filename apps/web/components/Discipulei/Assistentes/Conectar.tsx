@@ -19,7 +19,7 @@ import {
   recusarPedidoAssistente,
   type PedidoAssistente,
 } from '@services/assistentes'
-import { areasVisiveis, podeEnviar, urlLoginComRetorno } from '@/lib/discipulei/assistentes'
+import { areasVisiveis, destinoSeguro, podeEnviar, urlLoginComRetorno } from '@/lib/discipulei/assistentes'
 
 const ESCOPO_CADERNO = 'caderno.ler'
 
@@ -57,8 +57,14 @@ export default function Conectar({ pedido }: { pedido: string | null }) {
         acao === 'aprovar'
           ? await aprovarPedidoAssistente(pedido, orgId, marcados, token)
           : await recusarPedidoAssistente(pedido, token)
-      // Volta para o assistente; a página não fica pendurada.
-      window.location.assign(r.redirect_url)
+      // Só navega para o endereço que a pessoa viu (nunca javascript:, data: etc.).
+      const destino = destinoSeguro(r.redirect_url, consulta.data?.redirect_host ?? '')
+      if (!destino) {
+        setErro(t('assistentes.conectar.erro_destino'))
+        setOcupado(false)
+        return
+      }
+      window.location.assign(destino)
     } catch (e: any) {
       setErro(e?.message && e.status ? e.message : t('assistentes.conectar.erro_aprovar'))
       setOcupado(false)

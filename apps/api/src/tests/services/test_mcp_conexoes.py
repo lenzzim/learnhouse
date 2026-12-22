@@ -298,3 +298,21 @@ async def test_sem_login_da_401(db, org):
     with pytest.raises(HTTPException) as exc:
         await conexoes.listar(db, AnonymousUser(), org.id)
     assert exc.value.status_code == 401
+
+
+async def test_pedido_antigo_com_redirect_perigoso_da_404_sem_consumir(db, org, regular_user, comunidade, provedor, cliente):
+    await _adulto(db, regular_user, org)
+    pedido = await _pedido(db, provedor, cliente)
+    row = (await db.exec(select(McpAuthRequest).where(McpAuthRequest.request_uuid == pedido))).one()
+    row.params = {**row.params, "redirect_uri": "javascript:alert(1)//x"}
+    db.add(row)
+    await db.commit()
+    for chamada in (
+        conexoes.ler_pedido(db, regular_user, pedido, org.id),
+        conexoes.aprovar(db, regular_user, pedido, AprovarBody(org_id=org.id, escopos=["posts.meus"])),
+        conexoes.recusar(db, regular_user, pedido),
+    ):
+        with pytest.raises(HTTPException) as exc:
+            await chamada
+        assert exc.value.status_code == 404
+    assert (await db.exec(select(McpConnection))).all() == []

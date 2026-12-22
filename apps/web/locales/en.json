@@ -8062,6 +8062,7 @@
       "carregando": "Loading the request…",
       "erro_pedido": "Request not found or expired. Go back to the assistant and try again.",
       "erro_aprovar": "Could not finish. Try again.",
+      "erro_destino": "The assistant's return address is not safe. Nothing was opened.",
       "sem_pedido": "This page opens from your assistant. Go back to it and ask to connect.",
       "entrar": "Sign in to continue."
     },

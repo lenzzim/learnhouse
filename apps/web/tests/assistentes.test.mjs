@@ -8,6 +8,7 @@ import {
   enderecoMcp,
   urlLoginComRetorno,
   rotuloDoEstado,
+  destinoSeguro,
 } from '../lib/discipulei/assistentes.ts'
 
 const TODOS = ['caderno.ler', 'posts.meus', 'posts.publicar', 'avisos.publicar']
@@ -118,4 +119,49 @@ test('nome do assistente nunca é renderizado como HTML', () => {
     const src = readFileSync(new URL(`../components/Discipulei/Assistentes/${a}.tsx`, import.meta.url), 'utf8')
     assert.equal(/dangerouslySetInnerHTML/.test(src), false, `${a} usa dangerouslySetInnerHTML`)
   }
+})
+
+test('destinoSeguro: https só no host mostrado ao usuário', () => {
+  assert.equal(destinoSeguro('https://cliente.exemplo.test/cb?code=1', 'cliente.exemplo.test'), 'https://cliente.exemplo.test/cb?code=1')
+  assert.equal(destinoSeguro('https://outro.exemplo.test/cb', 'cliente.exemplo.test'), null)
+  assert.equal(destinoSeguro('http://cliente.exemplo.test/cb', 'cliente.exemplo.test'), null)
+  assert.equal(destinoSeguro('http://localhost:8080/cb?code=1', 'localhost'), 'http://localhost:8080/cb?code=1')
+})
+
+test('destinoSeguro: esquema privado de domínio invertido', () => {
+  assert.equal(destinoSeguro('com.claude.app:/callback?code=1', 'com.claude.app'), 'com.claude.app:/callback?code=1')
+  assert.equal(destinoSeguro('meuapp:/cb', ''), null)
+  assert.equal(destinoSeguro('http://[::1]:9000/cb', '::1'), 'http://[::1]:9000/cb')
+})
+
+test('destinoSeguro: nunca javascript:, data: e afins, com truques', () => {
+  const ruins = [
+    'javascript:alert(1)//?error=access_denied',
+    ' javascript:alert(1)',
+    'java\tscript:alert(1)',
+    'java\nscript:alert(1)',
+    'JAVASCRIPT:alert(1)',
+    '\u0000javascript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'DaTa:text/html,x',
+    'vbscript:msgbox(1)',
+    'file:///etc/passwd',
+    'blob:https://cliente.exemplo.test/abc',
+    'about:blank',
+    '',
+    'not a url',
+    '//cliente.exemplo.test/cb',
+    '/relativo',
+  ]
+  for (const u of ruins) {
+    assert.equal(destinoSeguro(u, 'cliente.exemplo.test'), null, JSON.stringify(u))
+    assert.equal(destinoSeguro(u, ''), null, JSON.stringify(u))
+  }
+})
+
+test('Conectar só navega por destinoSeguro', () => {
+  const src = readFileSync(new URL('../components/Discipulei/Assistentes/Conectar.tsx', import.meta.url), 'utf8')
+  assert.ok(src.includes('destinoSeguro(r.redirect_url'))
+  assert.equal(/location\.(assign|replace|href)[^\n]*redirect_url/.test(src), false)
+  assert.equal(/location\s*=\s*r\./.test(src), false)
 })

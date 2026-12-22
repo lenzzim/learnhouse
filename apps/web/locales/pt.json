@@ -8062,6 +8062,7 @@
       "carregando": "Carregando o pedido…",
       "erro_pedido": "Pedido não encontrado ou vencido. Volte ao assistente e tente de novo.",
       "erro_aprovar": "Não foi possível concluir. Tente de novo.",
+      "erro_destino": "O endereço de retorno do assistente não é seguro. Nada foi aberto.",
       "sem_pedido": "Esta página abre a partir do seu assistente. Volte a ele e peça para conectar.",
       "entrar": "Entre na sua conta para continuar."
     },

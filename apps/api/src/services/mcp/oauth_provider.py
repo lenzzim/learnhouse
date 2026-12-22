@@ -34,6 +34,7 @@ from mcp.server.auth.provider import (
     AuthorizeError,
     OAuthAuthorizationServerProvider,
     RefreshToken,
+    RegistrationError,
     TokenError,
 )
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
@@ -58,6 +59,7 @@ from src.services.mcp.config import (
     PEDIDO_TTL,
     RENOVACAO_TTL,
     hash_token,
+    redirect_uri_permitido,
     url_publica,
     url_recurso_mcp,
 )
@@ -182,6 +184,9 @@ class DiscipuleiOAuthProvider(
     async def register_client(self, client_info: OAuthClientInformationFull) -> None:
         if not client_info.client_id:
             raise ValueError("client_id ausente")
+        for uri in client_info.redirect_uris or []:
+            if not redirect_uri_permitido(str(uri)):
+                raise RegistrationError(error="invalid_redirect_uri", error_description="Endereço de retorno não permitido.")
         if not client_info.scope:
             # Sem ``scope`` o SDK não deixaria o cliente pedir nenhum escopo.
             client_info.scope = " ".join(ESCOPOS)
@@ -198,6 +203,8 @@ class DiscipuleiOAuthProvider(
     # -- autorização -----------------------------------------------------
 
     async def authorize(self, client: OAuthClientInformationFull, params: AuthorizationParams) -> str:
+        if not redirect_uri_permitido(str(params.redirect_uri)):
+            raise AuthorizeError(error="invalid_request", error_description="Endereço de retorno não permitido.")
         base = url_publica()
         if not base:
             raise AuthorizeError(error="server_error", error_description="Assistentes desligados neste servidor.")

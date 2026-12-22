@@ -6,6 +6,8 @@ Desligado por padrão: só monta com ``DISCIPULEI_MCP=1`` **e**
 
 import hashlib
 import os
+import re
+from urllib.parse import urlparse
 from typing import Optional
 
 ESCOPO_CADERNO = "caderno.ler"
@@ -50,3 +52,32 @@ def mcp_ligado() -> bool:
 
 def hash_token(t: str) -> str:
     return hashlib.sha256(t.encode("utf-8")).hexdigest()
+
+
+_LOOPBACK = {"localhost", "127.0.0.1", "::1"}
+_ESQUEMA_PRIVADO = re.compile(r"^[a-z][a-z0-9+\-]*(\.[a-z0-9+\-]+)+$")
+_PROIBIDOS = {"javascript", "data", "vbscript", "file", "about", "blob"}
+_CONTROLE_OU_ESPACO = re.compile(r"[\x00-\x20\x7f-\x9f]")
+
+
+def redirect_uri_permitido(uri: str) -> bool:
+    """Destino de retorno seguro (RFC 8252): https, http só em loopback, ou
+    esquema privado de domínio invertido (``com.exemplo.app:/cb``).
+
+    Nunca ``javascript:``, ``data:`` etc.: o site navega para este endereço.
+    """
+    if not isinstance(uri, str) or not uri or _CONTROLE_OU_ESPACO.search(uri):
+        return False
+    try:
+        partes = urlparse(uri)
+        host = partes.hostname
+    except ValueError:
+        return False
+    esquema = partes.scheme.lower()
+    if esquema == "https":
+        return bool(host)
+    if esquema == "http":
+        return host in _LOOPBACK
+    if esquema in _PROIBIDOS:
+        return False
+    return bool(_ESQUEMA_PRIVADO.match(esquema))

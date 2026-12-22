@@ -21,7 +21,7 @@ from src.db.mcp import REVOGADO_USUARIO, McpAuthRequest, McpClient, McpConnectio
 from src.db.users import APITokenUser
 from src.services.communities.consentimento import consented_user_ids
 from src.services.communities.publicacao import eh_lider_do_espaco
-from src.services.mcp.config import ESCOPO_AVISOS, ESCOPOS, TEXTO_CONECTAR_E_RASCUNHO
+from src.services.mcp.config import ESCOPO_AVISOS, ESCOPOS, TEXTO_CONECTAR_E_RASCUNHO, redirect_uri_permitido
 from src.services.mcp.oauth_provider import _revogar_conexao, emitir_codigo
 
 NOME_MAX = 120
@@ -98,7 +98,9 @@ async def _pedido_valido(db: AsyncSession, request_uuid: str) -> McpAuthRequest:
     pedido = (
         await db.exec(select(McpAuthRequest).where(McpAuthRequest.request_uuid == request_uuid))
     ).first()
-    if pedido is None or pedido.used_at is not None or pedido.expires_at <= _agora():
+    if pedido is None or pedido.used_at is not None or pedido.expires_at <= _agora() or not redirect_uri_permitido(
+        (pedido.params or {}).get("redirect_uri", "")
+    ):
         raise HTTPException(status_code=404, detail="Pedido não encontrado ou vencido. Volte ao assistente e tente de novo.")
     return pedido
 
@@ -116,6 +118,8 @@ def _host(redirect_uri: str) -> str:
 
 
 def _redirecionar(redirect_uri: str, extras: dict, state: Optional[str]) -> str:
+    if not redirect_uri_permitido(redirect_uri):
+        raise HTTPException(status_code=400, detail="Endereço de retorno não permitido.")
     partes = urlparse(redirect_uri)
     consulta = parse_qsl(partes.query, keep_blank_values=True) + list(extras.items())
     if state:

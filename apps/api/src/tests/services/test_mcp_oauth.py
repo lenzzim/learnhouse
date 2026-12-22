@@ -279,3 +279,75 @@ async def test_revoke_token(db, provedor, cliente, org, regular_user):
     from mcp.server.auth.provider import AccessToken
 
     await provedor.revoke_token(AccessToken(token="nada", client_id=CLIENT_ID, scopes=[]))
+
+
+# -- redirect_uri: só destinos seguros (RFC 8252) ----------------------------
+
+from mcp.server.auth.provider import AuthorizeError, RegistrationError  # noqa: E402
+
+from src.services.mcp.config import redirect_uri_permitido  # noqa: E402
+
+PERMITIDOS = [
+    "https://cliente.exemplo.test/retorno",
+    "http://localhost:8080/cb",
+    "http://127.0.0.1/cb",
+    "http://[::1]:9000/cb",
+    "com.claude.app:/callback",
+]
+PROIBIDOS = [
+    "javascript:alert(1)//x",
+    "JaVaScRiPt:alert(1)",
+    " javascript:alert(1)",
+    "java\tscript:alert(1)",
+    "data:text/html,<script>alert(1)</script>",
+    "vbscript:msgbox(1)",
+    "file:///etc/passwd",
+    "about:blank",
+    "blob:https://x.exemplo.test/abc",
+    "http://cliente.exemplo.test/cb",
+    "http://localhost.exemplo.test/cb",
+    "ftp://cliente.exemplo.test/cb",
+    "meuapp:/cb",
+    "https:///semhost",
+    "",
+]
+
+
+@pytest.mark.parametrize("uri", PERMITIDOS)
+def test_redirect_uri_permitido(uri):
+    assert redirect_uri_permitido(uri) is True
+
+
+@pytest.mark.parametrize("uri", PROIBIDOS)
+def test_redirect_uri_proibido(uri):
+    assert redirect_uri_permitido(uri) is False
+
+
+def _cliente_com(uri):
+    return OAuthClientInformationFull.model_construct(
+        client_id="c-redirect",
+        redirect_uris=[uri],
+        token_endpoint_auth_method="none",
+        scope=" ".join(ESCOPOS),
+    )
+
+
+@pytest.mark.parametrize("uri", PROIBIDOS[:9])
+async def test_register_client_rejeita_redirect_perigoso(provedor, uri):
+    with pytest.raises(RegistrationError):
+        await provedor.register_client(_cliente_com(uri))
+    assert await provedor.get_client("c-redirect") is None
+
+
+@pytest.mark.parametrize("uri", PERMITIDOS)
+async def test_register_client_aceita_redirect_seguro(provedor, uri):
+    await provedor.register_client(_cliente_com(uri))
+    assert await provedor.get_client("c-redirect") is not None
+
+
+async def test_authorize_recusa_redirect_guardado_antes_da_correcao(db, provedor):
+    ruim = _cliente_com("javascript:alert(1)//x")
+    params = _params()
+    params.redirect_uri = "javascript:alert(1)//x"
+    with pytest.raises(AuthorizeError):
+        await provedor.authorize(ruim, params)

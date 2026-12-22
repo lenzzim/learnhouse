@@ -8067,6 +8067,7 @@
       "carregando": "Cargando la solicitud…",
       "erro_pedido": "Solicitud no encontrada o vencida. Vuelve al asistente e inténtalo de nuevo.",
       "erro_aprovar": "No se pudo completar. Inténtalo de nuevo.",
+      "erro_destino": "La dirección de retorno del asistente no es segura. No se abrió nada.",
       "sem_pedido": "Esta página se abre desde tu asistente. Vuelve a él y pide conectar.",
       "entrar": "Inicia sesión para continuar."
     },
