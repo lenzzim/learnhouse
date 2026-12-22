@@ -1,4 +1,8 @@
-"""Assistentes conectados (N58, parte 2): consentimento e lista da pessoa."""
+"""Assistentes conectados (N58, parte 2): consentimento e lista da pessoa.
+
+``estado_router`` (``GET /assistentes/estado``) fica sempre montado e só diz se a
+função está ligada; ``router`` (o resto) só é montado quando :func:`mcp_ligado`.
+"""
 
 from typing import List
 
@@ -10,8 +14,15 @@ from src.db.users import PublicUser
 from src.security.auth import get_current_user
 from src.services.mcp import conexoes
 from src.services.mcp.conexoes import AprovarBody, ConexaoRead, PedidoRead, RedirectRead
+from src.services.mcp.config import mcp_ligado
 
 router = APIRouter()
+estado_router = APIRouter()
+
+
+@estado_router.get("/estado", summary="Whether connected assistants are enabled")
+async def api_estado() -> dict[str, bool]:
+    return {"ligado": mcp_ligado()}
 
 
 @router.get("/pedidos/{request_uuid}", response_model=PedidoRead, summary="Read a pending assistant request")

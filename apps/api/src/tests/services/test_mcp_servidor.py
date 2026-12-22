@@ -217,3 +217,40 @@ async def test_desligado_sem_env_nao_monta(monkeypatch):
         assert (await http.get("/.well-known/oauth-protected-resource/api/v1/mcp")).status_code == 404
         assert (await http.get("/.well-known/oauth-authorization-server/api/v1/mcp")).status_code == 404
     assert not hasattr(application.state, "mcp")
+
+
+async def test_assistentes_desligado_so_responde_o_estado(monkeypatch, fabrica, regular_user):
+    from src.core.events.database import get_db_session
+    from src.security.auth import get_current_user
+
+    monkeypatch.delenv("DISCIPULEI_MCP", raising=False)
+    monkeypatch.delenv("DISCIPULEI_PUBLIC_URL", raising=False)
+    application = _carregar_app().app
+
+    async def _db():
+        async with fabrica() as s:
+            yield s
+
+    application.dependency_overrides[get_db_session] = _db
+    application.dependency_overrides[get_current_user] = lambda: regular_user
+    try:
+        async with _http(application) as http:
+            estado = await http.get("/api/v1/assistentes/estado")
+            assert estado.status_code == 200 and estado.json() == {"ligado": False}
+            assert (await http.get("/api/v1/assistentes", params={"org_id": 1})).status_code == 404
+            assert (await http.get("/api/v1/assistentes/pedidos/pedido_x", params={"org_id": 1})).status_code == 404
+            assert (await http.post("/api/v1/assistentes/pedidos/pedido_x/aprovar", json={})).status_code == 404
+            assert (await http.post("/api/v1/assistentes/pedidos/pedido_x/recusar")).status_code == 404
+            assert (await http.post("/api/v1/assistentes/conexao_x/desconectar")).status_code == 404
+    finally:
+        application.dependency_overrides.clear()
+
+
+async def test_assistentes_ligado_responde_estado_e_rotas(aplicacao, db, org, regular_user):
+    async with _http(aplicacao) as http:
+        estado = await http.get("/api/v1/assistentes/estado")
+        assert estado.status_code == 200 and estado.json() == {"ligado": True}
+        lista = await http.get("/api/v1/assistentes", params={"org_id": org.id})
+        assert lista.status_code == 200, lista.text
+        pedido = await http.get("/api/v1/assistentes/pedidos/pedido_x", params={"org_id": org.id})
+        assert pedido.status_code == 404 and pedido.json()["detail"].startswith("Pedido não encontrado")

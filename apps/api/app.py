@@ -24,7 +24,7 @@ from config.config import LearnHouseConfig, get_learnhouse_config
 from src.core.ee_hooks import register_ee_middlewares
 from src.core.events.events import shutdown_app, startup_app
 from src.core.middleware.cors import configure_cors
-from src.router import v1_router
+from src.router import montar_assistentes, v1_router
 from src.routers.content_files import router as content_files_router
 from src.routers.local_content import router as local_content_router
 from src.services.mcp.config import mcp_ligado
@@ -168,12 +168,14 @@ else:
 
 app.include_router(v1_router)
 
-# Servidor MCP dos assistentes (N58): desligado por padrão. O SDK `mcp` só é
-# importado quando ligado, então a API sobe sem ele.
+# Servidor MCP dos assistentes (N58): desligado por padrão. Os módulos do
+# servidor e das ferramentas só são importados quando ligado; as rotas de
+# consentimento e lista (``/api/v1/assistentes``) também só entram ligado.
 if mcp_ligado():
     from src.services.mcp import ferramentas_escrita, ferramentas_leitura  # noqa: F401  (registra as ferramentas)
     from src.services.mcp.servidor import montar as montar_mcp
 
+    montar_assistentes(app)
     montar_mcp(app)
 
 
