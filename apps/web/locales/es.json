@@ -8037,5 +8037,57 @@
     "aviso": "Nuevo aviso en {{espaco}}",
     "aviso_generico": "Nuevo aviso en tu espacio",
     "programado_falhou": "Tu publicación programada “{{titulo}}” no se publicó"
+  },
+  "assistentes": {
+    "titulo": "Asistentes conectados",
+    "area": {
+      "caderno": "Leer tu Cuaderno",
+      "meus_posts": "Ver tus publicaciones",
+      "publicar": "Publicar en tu nombre",
+      "avisos": "Publicar avisos en tu nombre"
+    },
+    "aviso_caderno": "Atención: si permites el Cuaderno, el asistente lee tus notas y estas van al servicio de IA que elegiste, fuera de Discipulei. Permítelo solo si lo aceptas.",
+    "inelegivel": "Para conectar un asistente debes ser adulto, haber aceptado los términos de la comunidad y ser miembro. Aún no cumples estos requisitos.",
+    "estado": {
+      "ativa": "Conectado",
+      "desconectada": "Desconectado"
+    },
+    "conectar": {
+      "titulo": "Conectar un asistente",
+      "apresenta": "{{nome}} se presenta como un asistente y quiere acceder a tu cuenta",
+      "retorno": "Dirección de retorno",
+      "retorno_dica": "Después de decidir, vuelves a esta dirección. Comprueba que sea la que esperas.",
+      "aviso_nome": "El nombre de arriba lo informó el propio asistente. Discipulei no confirma quién es.",
+      "escolha": "Lo que puede hacer",
+      "escolha_dica": "Nada viene marcado. Marca solo lo que quieres permitir.",
+      "permitir": "Permitir",
+      "cancelar": "Cancelar",
+      "enviando": "Espera…",
+      "rascunho": "Texto en revisión",
+      "carregando": "Cargando la solicitud…",
+      "erro_pedido": "Solicitud no encontrada o vencida. Vuelve al asistente e inténtalo de nuevo.",
+      "erro_aprovar": "No se pudo completar. Inténtalo de nuevo.",
+      "sem_pedido": "Esta página se abre desde tu asistente. Vuelve a él y pide conectar.",
+      "entrar": "Inicia sesión para continuar."
+    },
+    "lista": {
+      "vazio": "Aún no hay asistentes conectados.",
+      "como": "Para conectar, abre tu asistente de IA, añade un conector MCP y pega esta dirección:",
+      "endereco": "Dirección de la MCP",
+      "copiar": "Copiar",
+      "copiado": "Dirección copiada",
+      "erro_copiar": "No se pudo copiar. Selecciona y copia la dirección.",
+      "conectado_em": "Conectado el {{data}}",
+      "ultimo_uso": "Último uso: {{data}}",
+      "nunca_usou": "Aún no se ha usado",
+      "areas": "Permisos",
+      "desconectar": "Desconectar",
+      "confirmar": "Sí, desconectar",
+      "confirmar_dica": "El asistente pierde el acceso al instante. Puedes conectarlo de nuevo después.",
+      "voltar": "Volver",
+      "desconectado": "Asistente desconectado",
+      "erro": "No se pudieron cargar los asistentes.",
+      "erro_desconectar": "No se pudo desconectar. Inténtalo de nuevo."
+    }
   }
 }
