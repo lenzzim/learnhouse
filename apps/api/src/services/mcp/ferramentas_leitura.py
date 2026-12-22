@@ -19,6 +19,7 @@ from sqlmodel import select
 
 from src.db.communities.communities import Community
 from src.db.communities.discussions import Discussion
+from src.services.communities.discussions import edicoes_restantes
 from src.services.communities.programados import listar_meus_programados
 from src.services.mcp.config import ESCOPO_CADERNO, ESCOPO_POSTS_MEUS
 from src.services.mcp.servidor import RecusaMcp, contexto, ferramenta, sessao
@@ -32,8 +33,6 @@ MSG_FALHA = "Não foi possível concluir agora. Tente de novo em instantes."
 
 LIMITE_BUSCA_PADRAO, LIMITE_BUSCA_MAX = 10, 25
 LIMITE_POSTS_PADRAO, LIMITE_POSTS_MAX = 20, 50
-# Mesmo limite de ``update_discussion`` (services/communities/discussions.py).
-MAX_EDICOES = 2
 
 
 @contextmanager
@@ -56,10 +55,6 @@ def _limite(valor: Optional[int], padrao: int, maximo: int) -> int:
     if valor is None:
         return padrao
     return max(1, min(int(valor), maximo))
-
-
-def _edicoes_restantes(discussion: Discussion) -> int:
-    return max(0, MAX_EDICOES - (discussion.edit_count or 0))
 
 
 # -- Caderno ------------------------------------------------------------------
@@ -149,7 +144,7 @@ async def caderno_ler_nota(nota: str) -> dict[str, Any]:
     description=(
         "Lista os posts que a própria pessoa escreveu, do mais novo ao mais antigo. "
         "Pode filtrar por espaço (código) e limitar a quantidade (padrão 20, máximo 50). "
-        "Mostra quantas edições ainda restam em cada post."
+        "Mostra quantas edições ainda restam em cada post (null = sem limite, como em post privado)."
     )
 )
 async def meus_posts(espaco: Optional[str] = None, limite: int = LIMITE_POSTS_PADRAO) -> list[dict[str, Any]]:
@@ -172,14 +167,15 @@ async def meus_posts(espaco: Optional[str] = None, limite: int = LIMITE_POSTS_PA
                 "titulo": d.title,
                 "espaco": nome,
                 "criado_em": d.creation_date,
-                "edicoes_restantes": _edicoes_restantes(d),
+                "edicoes_restantes": edicoes_restantes(d, ctx.user_id),
             }
             for d, nome, _uuid in linhas
         ]
 
 
 @ferramenta(
-    description="Lê um post da própria pessoa pelo código (veja meus_posts), com o texto em Markdown."
+    description="Lê um post da própria pessoa pelo código (veja meus_posts), com o texto em Markdown. "
+        "edicoes_restantes null = sem limite (post privado)."
 )
 async def ler_post(post: str) -> dict[str, Any]:
     async with sessao() as db:
@@ -203,7 +199,7 @@ async def ler_post(post: str) -> dict[str, Any]:
             "titulo": d.title,
             "texto": tiptap_to_markdown(d.content or ""),
             "espaco": nome,
-            "edicoes_restantes": _edicoes_restantes(d),
+            "edicoes_restantes": edicoes_restantes(d, ctx.user_id),
             "fixado": bool(d.is_pinned),
         }
 

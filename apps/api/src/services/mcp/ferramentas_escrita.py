@@ -36,7 +36,7 @@ from src.db.communities.programados import (
 from src.db.notes import Note
 from src.security.rbac import AccessAction, check_resource_access
 from src.services.communities import programados as servico_programados
-from src.services.communities.discussions import update_discussion
+from src.services.communities.discussions import edicoes_restantes, update_discussion
 from src.services.communities.publicacao import eh_lider_do_espaco, ensure_can_post
 from src.services.communities.publicador import request_de_sistema
 from src.services.mcp import imagens
@@ -48,7 +48,7 @@ from src.services.mcp.config import (
     LIMITE_IMAGENS_DIA,
     LIMITE_PUBLICACOES_DIA,
 )
-from src.services.mcp.ferramentas_leitura import MSG_FALHA, MSG_NOTA, MSG_POST, _edicoes_restantes
+from src.services.mcp.ferramentas_leitura import MSG_FALHA, MSG_NOTA, MSG_POST
 from src.services.mcp.markdown_tiptap import markdown_para_tiptap
 from src.services.mcp.servidor import (
     ContextoMcp,
@@ -447,5 +447,5 @@ async def editar_post(
         return {
             "post": post,
             "titulo": discussion.title,
-            "edicoes_restantes": _edicoes_restantes(discussion),
+            "edicoes_restantes": edicoes_restantes(discussion, ctx.user_id),
         }
