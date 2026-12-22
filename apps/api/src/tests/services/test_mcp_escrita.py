@@ -390,6 +390,93 @@ async def test_aviso_sem_a_area_de_avisos_recusa(aplicacao, db, org, regular_use
     assert r.is_error and "Avisos" in texto(r)
 
 
+def _programado(espaco, autor_id, uuid, *, aviso: bool) -> ScheduledPost:
+    return ScheduledPost(
+        scheduled_uuid=uuid, org_id=espaco.org_id, author_id=autor_id, community_id=espaco.id,
+        publish_at="2099-01-01T13:00:00Z", title="Original", content=_doc("texto original"), label="general",
+        status="pendente", is_aviso=aviso, created_at=_agora(), updated_at=_agora(),
+    )
+
+
+async def test_so_publicar_nao_mexe_em_aviso_agendado(aplicacao, db, org, regular_user, armazenamento):
+    """Aviso agendado (fixado, notifica) só é gerido com a área Avisos."""
+    espaco = await _preparar(db, org, regular_user)
+    await _lider(db, org, regular_user)
+    db.add(_programado(espaco, regular_user.id, "scheduled_aviso", aviso=True))
+    await db.commit()
+    from src.tests.services.mcp_apoio import cliente_mcp, conectar
+
+    token = await conectar(aplicacao, org, TRES)  # sem "avisos.publicar"
+    async with cliente_mcp(aplicacao, token) as sessao:
+        chamadas = [
+            ("editar_programado", {"programado": "scheduled_aviso", "titulo": "Trocado", "quando": _quando(3)}),
+            ("anexar_imagem", {"programado": "scheduled_aviso", "imagem_base64": _b64(_png()), "tipo": "png"}),
+            ("cancelar_programado", {"programado": "scheduled_aviso"}),
+        ]
+        for ferramenta, args in chamadas:
+            r = await sessao.call_tool(ferramenta, args)
+            assert r.is_error and texto(r) == "Agendamento não encontrado", (ferramenta, texto(r))
+        lista = (await sessao.call_tool("meus_programados", {})).structured_content["result"]
+    assert lista == []
+    sp = (await db.exec(select(ScheduledPost))).one()
+    await db.refresh(sp)
+    assert (sp.title, sp.status, sp.publish_at) == ("Original", "pendente", "2099-01-01T13:00:00Z")
+    assert armazenamento == {}
+    assert (await db.exec(select(ScheduledPostImage))).all() == []
+    assert await _acoes(db) == []
+
+
+async def test_so_avisos_lista_espacos_e_gere_o_proprio_aviso(aplicacao, db, org, regular_user, armazenamento):
+    espaco = await _preparar(db, org, regular_user)
+    await _lider(db, org, regular_user)
+    db.add(_programado(espaco, regular_user.id, "scheduled_aviso", aviso=True))
+    db.add(_programado(espaco, regular_user.id, "scheduled_post", aviso=False))
+    await db.commit()
+    from src.tests.services.mcp_apoio import cliente_mcp, conectar
+
+    token = await conectar(aplicacao, org, ["avisos.publicar"])
+    async with cliente_mcp(aplicacao, token) as sessao:
+        espacos = await sessao.call_tool("espacos_onde_posso_publicar", {})
+        assert not espacos.is_error, texto(espacos)
+        assert espacos.structured_content["result"] == [
+            {"espaco": "community_geral", "nome": "Geral", "posso_aviso": True}]
+        lista = await sessao.call_tool("meus_programados", {})
+        assert not lista.is_error, texto(lista)
+        assert [p["programado"] for p in lista.structured_content["result"]] == ["scheduled_aviso"]
+
+        editado = await sessao.call_tool("editar_programado", {"programado": "scheduled_aviso", "titulo": "Aviso novo"})
+        assert not editado.is_error, texto(editado)
+        assert editado.structured_content["titulo"] == "Aviso novo"
+        imagem = await sessao.call_tool(
+            "anexar_imagem", {"programado": "scheduled_aviso", "imagem_base64": _b64(_png()), "tipo": "png"})
+        assert not imagem.is_error, texto(imagem)
+        # Post comum agendado precisa da área Publicar: sem ela, é como se não existisse.
+        for ferramenta, args in (
+            ("editar_programado", {"programado": "scheduled_post", "titulo": "Trocado"}),
+            ("anexar_imagem", {"programado": "scheduled_post", "imagem_base64": _b64(_png()), "tipo": "png"}),
+            ("cancelar_programado", {"programado": "scheduled_post"}),
+        ):
+            r = await sessao.call_tool(ferramenta, args)
+            assert r.is_error and texto(r) == "Agendamento não encontrado", (ferramenta, texto(r))
+        cancelado = await sessao.call_tool("cancelar_programado", {"programado": "scheduled_aviso"})
+        assert cancelado.structured_content == {"programado": "scheduled_aviso", "status": "cancelado"}
+    comum = (await db.exec(select(ScheduledPost).where(ScheduledPost.scheduled_uuid == "scheduled_post"))).one()
+    await db.refresh(comum)
+    assert (comum.title, comum.status) == ("Original", "pendente")
+    assert await _acoes(db) == ["cancelar_programado", "editar_programado", "imagem"]
+
+
+async def test_sem_publicar_nem_avisos_recusa_pela_area(aplicacao, db, org, regular_user):
+    await _preparar(db, org, regular_user)
+    for ferramenta, args in (
+        ("espacos_onde_posso_publicar", {}),
+        ("editar_programado", {"programado": "scheduled_x", "titulo": "y"}),
+        ("cancelar_programado", {"programado": "scheduled_x"}),
+    ):
+        r = await chamar(aplicacao, org, ["caderno.ler"], ferramenta, args)
+        assert r.is_error and "Publicar e agendar" in texto(r), (ferramenta, texto(r))
+
+
 # -- limites -------------------------------------------------------------------
 
 

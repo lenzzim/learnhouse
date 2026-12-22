@@ -56,6 +56,7 @@ from src.services.mcp.servidor import (
     RecusaMcp,
     acoes_no_dia,
     contexto,
+    exigir_alguma,
     ferramenta,
     registrar_acao,
     sessao,
@@ -168,6 +169,18 @@ async def _espaco(db, ctx: ContextoMcp, espaco: str) -> Community:
     return comunidade
 
 
+async def _contexto_de_programados(db) -> ContextoMcp:
+    """Gerir agendamentos: área Publicar (posts) ou Avisos (avisos); cada linha confere a sua."""
+    ctx = await contexto(db)
+    exigir_alguma(ctx, ESCOPO_PUBLICAR, ESCOPO_AVISOS)
+    return ctx
+
+
+def _escopo_do_programado(is_aviso: bool) -> str:
+    """Área que gere um agendamento: aviso (fixado, notifica) só com Avisos."""
+    return ESCOPO_AVISOS if is_aviso else ESCOPO_PUBLICAR
+
+
 async def _meu_programado(db, ctx: ContextoMcp, programado: str) -> ScheduledPost:
     linha = (
         await db.execute(
@@ -178,7 +191,8 @@ async def _meu_programado(db, ctx: ContextoMcp, programado: str) -> ScheduledPos
             )
         )
     ).scalars().first()
-    if linha is None:
+    # Sem a área que gere esta linha, a resposta é a mesma de um agendamento que não existe.
+    if linha is None or _escopo_do_programado(bool(linha.is_aviso)) not in ctx.escopos:
         raise RecusaMcp(MSG_PROGRAMADO)
     return linha
 
@@ -229,12 +243,14 @@ async def _agendar(
 @ferramenta(
     description=(
         "Lista os espaços onde a pessoa pode publicar, com o código e o nome de cada um e se pode "
-        "publicar avisos (só líderes)."
+        "publicar avisos (só líderes). Com só a área Avisos, lista só os espaços onde ela publica avisos."
     )
 )
 async def espacos_onde_posso_publicar() -> list[dict[str, Any]]:
     async with sessao() as db:
-        ctx = await contexto(db, ESCOPO_PUBLICAR)
+        ctx = await contexto(db)
+        exigir_alguma(ctx, ESCOPO_PUBLICAR, ESCOPO_AVISOS)
+        so_avisos = ESCOPO_PUBLICAR not in ctx.escopos
         comunidades = (
             await db.execute(select(Community).where(Community.org_id == ctx.org_id).order_by(Community.name))
         ).scalars().all()
@@ -245,13 +261,10 @@ async def espacos_onde_posso_publicar() -> list[dict[str, Any]]:
                 await ensure_can_post(db, ctx.user_id, c)
             except HTTPException:
                 continue
-            saida.append(
-                {
-                    "espaco": c.community_uuid,
-                    "nome": c.name,
-                    "posso_aviso": bool(await eh_lider_do_espaco(db, ctx.user_id, c)),
-                }
-            )
+            posso_aviso = bool(await eh_lider_do_espaco(db, ctx.user_id, c))
+            if so_avisos and not posso_aviso:
+                continue
+            saida.append({"espaco": c.community_uuid, "nome": c.name, "posso_aviso": posso_aviso})
         return saida
 
 
@@ -327,7 +340,8 @@ async def publicar_aviso(espaco: str, titulo: str, texto: str, quando: Optional[
 
 @ferramenta(
     description=(
-        "Edita um post agendado que ainda não saiu (código de meus_programados): título, texto "
+        "Edita um post ou aviso agendado que ainda não saiu (código de meus_programados; aviso precisa "
+        "da área Avisos): título, texto "
         "(Markdown) e/ou horário (AAAA-MM-DDTHH:MM, Brasília). Se o agendamento vinha de uma nota e "
         "o texto for trocado, ele deixa de acompanhar a nota."
     )
@@ -339,7 +353,7 @@ async def editar_programado(
         raise RecusaMcp(MSG_NADA_A_EDITAR)
     conteudo = _tiptap(texto) if texto is not None else None
     async with sessao() as db:
-        ctx = await contexto(db, ESCOPO_PUBLICAR)
+        ctx = await _contexto_de_programados(db)
         linha = await _meu_programado(db, ctx, programado)
         era_nota = linha.source == SOURCE_NOTA
         with _recusando(MSG_PROGRAMADO):
@@ -359,10 +373,15 @@ async def editar_programado(
         return saida
 
 
-@ferramenta(description="Cancela um post ou aviso agendado que ainda não saiu (código de meus_programados).")
+@ferramenta(
+    description=(
+        "Cancela um post ou aviso agendado que ainda não saiu (código de meus_programados; aviso precisa "
+        "da área Avisos)."
+    )
+)
 async def cancelar_programado(programado: str) -> dict[str, Any]:
     async with sessao() as db:
-        ctx = await contexto(db, ESCOPO_PUBLICAR)
+        ctx = await _contexto_de_programados(db)
         linha = await _meu_programado(db, ctx, programado)
         with _recusando(MSG_PROGRAMADO):
             lido = await servico_programados.cancelar_programado(db, ctx.user, programado)
@@ -373,14 +392,14 @@ async def cancelar_programado(programado: str) -> dict[str, Any]:
 
 @ferramenta(
     description=(
-        "Anexa uma imagem (png, jpeg ou webp, até 5 MB, em base64) a um post agendado que ainda não "
-        "saiu; ela entra no fim do texto quando o post for publicado. Limite de 10 imagens por dia."
+        "Anexa uma imagem (png, jpeg ou webp, até 5 MB, em base64) a um post ou aviso agendado que ainda "
+        "não saiu (aviso precisa da área Avisos); ela entra no fim do texto quando o post for publicado. Limite de 10 imagens por dia."
     )
 )
 async def anexar_imagem(programado: str, imagem_base64: str, tipo: str) -> dict[str, Any]:
     dados = _dados_da_imagem(imagem_base64, tipo)
     async with sessao() as db:
-        ctx = await contexto(db, ESCOPO_PUBLICAR)
+        ctx = await _contexto_de_programados(db)
         linha = await _meu_programado(db, ctx, programado)
         if linha.status != STATUS_PENDENTE:
             raise RecusaMcp(MSG_SO_PENDENTE_IMAGEM)

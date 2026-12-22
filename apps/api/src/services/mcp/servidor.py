@@ -220,6 +220,18 @@ def _texto(momento: datetime) -> str:
     return momento.strftime(_FORMATO)
 
 
+def recusa_de_area(escopo: str) -> RecusaMcp:
+    """Recusa de quem não liberou a área ``escopo`` nesta conexão."""
+    area = NOMES_AREAS.get(escopo, escopo)
+    return RecusaMcp(f"Esta ação precisa da permissão “{area}”. Desconecte e conecte de novo liberando essa área.")
+
+
+def exigir_alguma(ctx: "ContextoMcp", *escopos: str) -> None:
+    """Exige ao menos uma das áreas; sem nenhuma, recusa pela primeira."""
+    if not ctx.escopos & set(escopos):
+        raise recusa_de_area(escopos[0])
+
+
 async def contexto(db: AsyncSession, *escopos_exigidos: str) -> ContextoMcp:
     """Confere a chamada atual e devolve quem está chamando.
 
@@ -246,10 +258,7 @@ async def contexto(db: AsyncSession, *escopos_exigidos: str) -> ContextoMcp:
     escopos = set(acesso.scopes) & set(conexao.scopes or [])
     for escopo in escopos_exigidos:
         if escopo not in escopos:
-            area = NOMES_AREAS.get(escopo, escopo)
-            raise RecusaMcp(
-                f"Esta ação precisa da permissão “{area}”. Desconecte e conecte de novo liberando essa área."
-            )
+            raise recusa_de_area(escopo)
 
     usuario = (await db.exec(select(User).where(User.id == conexao.user_id))).first()
     if usuario is None:

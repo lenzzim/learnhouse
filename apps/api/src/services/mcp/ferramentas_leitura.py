@@ -21,8 +21,8 @@ from src.db.communities.communities import Community
 from src.db.communities.discussions import DISCUSSION_VISIBILITY_PUBLIC, Discussion
 from src.services.communities.discussions import edicoes_restantes
 from src.services.communities.programados import listar_meus_programados
-from src.services.mcp.config import ESCOPO_CADERNO, ESCOPO_POSTS_MEUS
-from src.services.mcp.servidor import RecusaMcp, contexto, ferramenta, sessao
+from src.services.mcp.config import ESCOPO_AVISOS, ESCOPO_CADERNO, ESCOPO_POSTS_MEUS, ESCOPO_PUBLICAR
+from src.services.mcp.servidor import RecusaMcp, contexto, exigir_alguma, ferramenta, sessao
 from src.services.notes import notes as servico_notas
 from src.services.notes.parsing import tiptap_to_markdown
 
@@ -212,14 +212,23 @@ async def ler_post(post: str) -> dict[str, Any]:
 @ferramenta(
     description=(
         "Lista os posts e avisos agendados da própria pessoa que ainda não saíram (sem o texto): "
-        "título, espaço, horário de Brasília, situação, se é aviso e de onde veio."
+        "título, espaço, horário de Brasília, situação, se é aviso e de onde veio. "
+        "Avisos só aparecem com a área Avisos."
     )
 )
 async def meus_programados() -> list[dict[str, Any]]:
     async with sessao() as db:
-        ctx = await contexto(db, ESCOPO_POSTS_MEUS)
+        ctx = await contexto(db)
+        exigir_alguma(ctx, ESCOPO_POSTS_MEUS, ESCOPO_PUBLICAR, ESCOPO_AVISOS)
         with _recusando("Agendamento não encontrado"):
             agendados = await listar_meus_programados(db, ctx.user, ctx.org_id, False)
+        # Só as linhas que esta conexão pode gerir: aviso (fixado, notifica) só com a área Avisos.
+        if ESCOPO_AVISOS in ctx.escopos:
+            visiveis = agendados if ctx.escopos & {ESCOPO_POSTS_MEUS, ESCOPO_PUBLICAR} else [
+                p for p in agendados if p.is_aviso
+            ]
+        else:
+            visiveis = [p for p in agendados if not p.is_aviso]
         return [
             {
                 "programado": p.scheduled_uuid,
@@ -230,5 +239,5 @@ async def meus_programados() -> list[dict[str, Any]]:
                 "aviso": p.is_aviso,
                 "origem": p.source,
             }
-            for p in agendados
+            for p in visiveis
         ]

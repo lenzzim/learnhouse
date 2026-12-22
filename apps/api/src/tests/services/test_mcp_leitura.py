@@ -262,22 +262,24 @@ async def test_meus_programados_so_metadados(aplicacao, db, org, regular_user):
     await adulto(db, regular_user, org)
     outra = await _outra_pessoa(db)
     a = await _espaco(db, org.id, "community_a", "Geral")
-    for uuid, autor, status in (
-        ("scheduled_1", regular_user.id, "pendente"),
-        ("scheduled_2", regular_user.id, "publicado"),
-        ("scheduled_3", outra.id, "pendente"),
+    for uuid, autor, status, aviso in (
+        ("scheduled_1", regular_user.id, "pendente", False),
+        ("scheduled_2", regular_user.id, "publicado", False),
+        ("scheduled_3", outra.id, "pendente", False),
+        # Aviso só aparece para conexão com a área Avisos (a única que pode geri-lo).
+        ("scheduled_4", regular_user.id, "pendente", True),
     ):
         db.add(ScheduledPost(
             scheduled_uuid=uuid, org_id=org.id, author_id=autor, community_id=a.id,
             publish_at="2099-12-22T12:00:00Z", title=f"Título {uuid}", content=_doc("segredo do rascunho"),
-            label="Estudo", status=status, is_aviso=True, created_at=_agora(), updated_at=_agora(),
+            label="Estudo", status=status, is_aviso=aviso, created_at=_agora(), updated_at=_agora(),
         ))
     await db.commit()
     r = await chamar(aplicacao, org, ["posts.meus"], "meus_programados")
     itens = _lista(r)
     assert itens == [{
         "programado": "scheduled_1", "titulo": "Título scheduled_1", "espaco": "Geral",
-        "quando_local": "2099-12-22T09:00", "status": "pendente", "aviso": True, "origem": "texto",
+        "quando_local": "2099-12-22T09:00", "status": "pendente", "aviso": False, "origem": "texto",
     }]
     assert "segredo" not in texto(r)
 
