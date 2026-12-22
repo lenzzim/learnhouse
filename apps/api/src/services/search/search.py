@@ -170,6 +170,8 @@ async def search_across_org(
 
     SECURITY:
     - Anonymous users see public content only; they cannot search users.
+      N59: they get no communities and no discussions at all, public or not
+      (``readable_communities_clause`` is false for them).
     - Authenticated non-members see public content only; they cannot search users.
     - Org members additionally see org-scoped non-public content where the
       resource itself doesn't restrict it further (e.g. unpublished items and
@@ -270,6 +272,7 @@ async def search_across_org(
     # expressed in SQL so pagination totals stay exact. A plain "public or org
     # member" filter leaked usergroup-restricted communities (e.g. the gender-
     # exclusive ones) and their discussions to every member of the org.
+    # N59: para o visitante a cláusula é falsa — nem área nem post na busca.
     community_access = await readable_communities_clause(
         request, db_session, current_user, org, is_member=user_is_member
     )

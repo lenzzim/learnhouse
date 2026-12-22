@@ -132,9 +132,14 @@ async def get_communities_by_org(
     # admin / membership checks run against a real user_id.
     acting_user_id = resolve_acting_user_id(current_user)
 
-    # For anonymous users, only show public communities (comunidades de
-    # desafio, ligadas a um curso, exigem inscrição: nunca para visitantes)
-    if isinstance(current_user, AnonymousUser) or acting_user_id == 0:
+    # N59: o visitante (sem login) não vê nenhuma área, nem as públicas. A
+    # vitrine da página de entrada tem endpoint próprio, só com metadados.
+    if isinstance(current_user, AnonymousUser):
+        return []
+
+    # Token de API sem criador (``acting_user_id == 0``): comportamento de
+    # antes, só áreas públicas (comunidades de desafio exigem inscrição).
+    if acting_user_id == 0:
         query = select(Community).where(
             Community.org_id == org_id,
             Community.public == True,
@@ -472,9 +477,15 @@ async def get_community_user_rights(
         },
     }
 
-    # Handle anonymous users
+    # Handle anonymous users. N59: o visitante (sem login) não lê nenhuma área,
+    # nem as públicas (mesma regra de ``check_resource_access``). Token de API
+    # sem criador mantém o comportamento de antes.
     if acting_user_id == 0:
-        if community.public and community.course_id is None:
+        if (
+            isinstance(current_user, APITokenUser)
+            and community.public
+            and community.course_id is None
+        ):
             rights["permissions"]["read"] = True
             rights["access"]["via_public"] = True
         return rights
