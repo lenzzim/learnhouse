@@ -134,6 +134,19 @@ async def api_share_toggle(
     return await membros.set_share_enabled(request, db_session, current_user, discussion_uuid, data.enabled)
 
 
+@router.put(
+    "/discussions/{discussion_uuid}/leitura-completa",
+    summary="Liberar/fechar a leitura completa do link público (autor adulto)",
+)
+async def api_leitura_completa_toggle(
+    discussion_uuid: str,
+    data: ShareToggle,
+    current_user: PublicUser = Depends(get_current_user),
+    db_session: AsyncSession = Depends(get_db_session),
+):
+    return await membros.set_leitura_completa(db_session, current_user, discussion_uuid, data.enabled)
+
+
 @router.get(
     "/compartilhado/{discussion_uuid}", response_model=SharedPostRead,
     summary="Prévia pública de um post compartilhável (sem login)",
