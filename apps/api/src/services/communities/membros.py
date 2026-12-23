@@ -260,8 +260,29 @@ def _my_whatsapp(pref: Optional[CommunityMemberPref], row: Optional[CommunityOrg
     # Só o link do grupo escolhido; sem escolha ("Não informar"), nenhum.
     url = whatsapp_url(row, group) or None if group else None
     return MyWhatsappRead(
-        group=group, prompted=bool(pref and pref.whatsapp_prompted), url=url, configured=bool(url)
+        group=group,
+        prompted=bool(pref and pref.whatsapp_prompted),
+        url=url,
+        configured=bool(url),
+        joined=bool(pref and pref.whatsapp_joined),
     )
+
+
+def _so_entrei(data: MyWhatsappUpdate) -> bool:
+    """PUT só com "Sim, entrei": não é escolha nem "apagar a escolha"."""
+    return data.joined is not None and data.group is None and not data.dismissed
+
+
+def _aplicar_whatsapp(pref: CommunityMemberPref, data: MyWhatsappUpdate) -> None:
+    if data.group is not None:
+        pref.whatsapp_group = data.group
+    elif not data.dismissed and not _so_entrei(data):
+        # group=None sem "Agora não" = apagar a escolha (em Conta).
+        pref.whatsapp_group = None
+    if data.joined is not None:
+        pref.whatsapp_joined = data.joined
+    pref.whatsapp_prompted = True
+    pref.update_date = _now()
 
 
 async def get_my_whatsapp(db: AsyncSession, current_user: CurrentUser, org_id: int) -> MyWhatsappRead:
@@ -279,13 +300,7 @@ async def update_my_whatsapp(
     pref = await _pref(db, viewer_id, org_id)
     if pref is None:
         pref = CommunityMemberPref(user_id=viewer_id, org_id=org_id, creation_date=_now(), update_date=_now())
-    if data.group is not None:
-        pref.whatsapp_group = data.group
-    elif not data.dismissed:
-        # group=None sem "Agora não" = apagar a escolha (em Conta).
-        pref.whatsapp_group = None
-    pref.whatsapp_prompted = True
-    pref.update_date = _now()
+    _aplicar_whatsapp(pref, data)
     db.add(pref)
     try:
         await db.commit()
@@ -295,10 +310,7 @@ async def update_my_whatsapp(
         existing = await _pref(db, viewer_id, org_id)
         if existing is None:
             raise
-        if data.group is not None or not data.dismissed:
-            existing.whatsapp_group = data.group
-        existing.whatsapp_prompted = True
-        existing.update_date = _now()
+        _aplicar_whatsapp(existing, data)
         db.add(existing)
         await db.commit()
         pref = existing
