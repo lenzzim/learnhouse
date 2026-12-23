@@ -7,7 +7,7 @@ Idempotente: só adiciona a coluna se ela ainda não existir (o ``create_all``
 pode ter criado antes). O downgrade remove a coluna.
 
 Revision ID: d4f6a8c0e2b4
-Revises: c3e5a7b9d1f2
+Revises: f2a4c6e8b0d1
 Create Date: 2026-12-23
 
 """
@@ -20,7 +20,7 @@ import sqlmodel  # noqa: F401
 
 # revision identifiers, used by Alembic.
 revision: str = 'd4f6a8c0e2b4'
-down_revision: Union[str, None] = 'c3e5a7b9d1f2'
+down_revision: Union[str, None] = 'f2a4c6e8b0d1'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

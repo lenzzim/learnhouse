@@ -180,7 +180,7 @@ async def _fila(db, quem, org, status="open"):
 
 
 async def _ligar(db, user, org):
-    await consentimento.accept_consent(db, user, org.id, ConsentAccept(birth_month="1990-01"))
+    await consentimento.accept_consent(db, user, org.id, ConsentAccept(birth_month="1990-01", birth_day=15))
     await social.update_my_profile(db, user, org.id, ProfileUpdate(bio="Oi"))
 
 

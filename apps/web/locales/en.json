@@ -7455,13 +7455,13 @@
     "aceite": {
       "titulo": "Your profile will appear in the community",
       "corpo": "To make the community livelier, everyone now has a profile visible to other logged-in members: photo, name, bio and how many people follow you. Taking part in a Christian community can reveal your religion, which is sensitive personal data. That is why we ask for your consent. You can withdraw it whenever you want, in People.",
-      "rotulo": "Month and year of birth",
+      "rotulo": "Date of birth",
       "ajuda": "People under 18 do not appear in the people list.",
       "menor": "You keep using the community as usual, but you do not appear in the people list.",
       "aceitar": "Accept and appear",
       "agora": "Not now",
       "provisorio": "draft text",
-      "escolha": "Choose the month and year",
+      "escolha": "Choose the day, month and year",
       "erro": "Could not save. Please try again.",
       "fechar": "Got it",
       "status_aceito": "Your profile appears in the community",
@@ -8172,15 +8172,18 @@
   },
   "entrada": {
     "rotulo": "Christian community",
-    "titulo": "Discipulei is a place to read the Bible, write what God is saying and walk together with other disciples.",
-    "descricao": "Community conversations are for people with an account. Sign in or create yours to read, post and pray together.",
+    "titulo": "Read the Bible {{destaque}}, together with other disciples.",
+    "descricao": "Community conversations are for people with an account. Sign in or create yours — it's free.",
     "entrar": "Sign in",
     "criar_conta": "Create account",
     "areas_titulo": "Community areas",
     "areas_descricao": "Each area has its own topic. Sign in to see the conversations.",
-    "convite_fim": "Ready to join in?",
     "sessao_titulo": "We couldn't renew your session",
-    "sessao_descricao": "Sign in again to pick up where you left off."
+    "sessao_descricao": "Sign in again to pick up where you left off.",
+    "titulo_destaque": "up close",
+    "trilha_titulo": "Discipleship Track",
+    "trilha_texto": "Studies at your own pace to start walking with Jesus.",
+    "trilha_link": "Explore the Track"
   },
   "legal": {
     "titulo_termos": "Terms of use",
@@ -8203,14 +8206,17 @@
       "sair": "Sign out"
     },
     "campos": {
-      "nascimento": "Month and year of birth",
-      "nascimento_ajuda": "You must be 16 or older.",
+      "nascimento": "Date of birth",
+      "nascimento_ajuda": "To confirm the minimum age and wish you a happy birthday. Only you can see it.",
+      "dia": "Day",
+      "mes": "Month",
+      "ano": "Year",
       "aceite": "I have read and accept the {termos} and the {privacidade}.",
       "fe": "I authorize Discipulei to process data about my faith — what I write in notes, posts and challenges — so the app can work. It is sensitive data under the LGPD (art. 11). Without this authorization the app cannot be used.",
       "selecione": "Select"
     },
     "erros": {
-      "mes_obrigatorio": "Enter your month and year of birth.",
+      "data_obrigatoria": "Enter your day, month and year of birth.",
       "menor_16": "You must be 16 or older to use Discipulei.",
       "aceite_obrigatorio": "Accept the Terms of use and the Privacy policy to continue.",
       "fe_obrigatoria": "Without authorization to process faith data the app cannot be used.",
@@ -8218,7 +8224,7 @@
       "account_blocked_age": "This account is blocked because it does not meet the minimum age of 16.",
       "terms_version_outdated": "The terms have changed. Reload the page and accept the current version.",
       "faith_consent_required": "Authorization to process faith data is required.",
-      "birth_month_required": "Enter your month and year of birth.",
+      "birth_month_required": "Enter your day, month and year of birth.",
       "under_min_age": "You must be 16 or older to create an account.",
       "deletion_forbidden": "You are not allowed to complete this deletion.",
       "deletion_not_pending": "This deletion request is no longer pending.",
@@ -8284,5 +8290,17 @@
     "nada_encontrado": "Nothing found",
     "fechar": "Close",
     "escolher": "Choose"
+  },
+  "aniversario": {
+    "pedido_titulo": "Want birthday wishes on your day?",
+    "pedido_texto": "Tell us the day. Only you can see it.",
+    "salvar": "Save",
+    "agora_nao": "Not now",
+    "parabens_titulo": "Happy birthday, {{nome}}",
+    "parabens_destaque": "birthday",
+    "parabens_texto": "[DONO: texto final] May this new year be one of walking close to God.",
+    "fechar": "Close",
+    "data_invalida": "Invalid date of birth.",
+    "erro": "Couldn't save. Please try again."
   }
 }

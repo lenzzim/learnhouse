@@ -1,4 +1,5 @@
 'use client'
+import CaixaMarcar from '@components/Discipulei/Legal/CaixaMarcar'
 import Seletor from '@components/Discipulei/Seletor/Seletor'
 import React, { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -162,12 +163,10 @@ export default function CompleteSignupFields() {
                   )}
 
                   {field.type === 'checkbox' && (
-                    <label className="flex items-start gap-2.5 cursor-pointer">
-                      <input
-                        type="checkbox"
+                    <label className="flex min-h-11 items-start gap-2.5 cursor-pointer">
+                      <CaixaMarcar
                         checked={!!answers[field.key]}
                         onChange={(e) => setValue(field.key, e.target.checked)}
-                        className="mt-0.5 h-4 w-4 rounded border-neutral-300 accent-black"
                       />
                       <span className="text-[13px] text-black/70 leading-snug">{label}</span>
                     </label>

@@ -260,8 +260,13 @@ export function obterAceite(orgId: number, token?: string) {
   return chamar<AceiteSituacao>(`${base()}/consent?org_id=${orgId}`, 'GET', null, token)
 }
 
-export function aceitarAceite(orgId: number, birthMonth: string | null, token?: string) {
-  return chamar<AceiteSituacao>(`${base()}/consent?org_id=${orgId}`, 'POST', { birth_month: birthMonth }, token)
+export function aceitarAceite(orgId: number, birthMonth: string | null, birthDay: number | null, token?: string) {
+  return chamar<AceiteSituacao>(
+    `${base()}/consent?org_id=${orgId}`,
+    'POST',
+    { birth_month: birthMonth, ...(birthDay !== null ? { birth_day: birthDay } : {}) },
+    token,
+  )
 }
 
 export function retirarAceite(orgId: number, token?: string) {

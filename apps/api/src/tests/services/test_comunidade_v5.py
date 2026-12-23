@@ -536,7 +536,7 @@ async def test_whatsapp_genero_so_para_admin_e_sem_adicionar_a_grupo(db, mundo):
     from src.db.communities.social import ConsentAccept
     from src.services.communities import consentimento
 
-    await consentimento.accept_consent(db, m["membro"], org.id, ConsentAccept(birth_month="1990-01"))
+    await consentimento.accept_consent(db, m["membro"], org.id, ConsentAccept(birth_month="1990-01", birth_day=15))
     pessoa = await social.get_person(db, m["autora"], org.id, "user_regular")
     assert "homens" not in str(pessoa.model_dump()).lower()
 

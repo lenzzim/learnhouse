@@ -21,5 +21,6 @@ async def aceitar(db, user_id: int) -> None:
             privacy_version=versoes.PRIVACY_VERSION,
             faith_consent=True,
             birth_month=_adult_birth_month(date.today()),
+            birth_day=15,
         ),
     )

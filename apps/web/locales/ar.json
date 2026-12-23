@@ -7984,5 +7984,32 @@
     "nada_encontrado": "لم يُعثر على شيء",
     "fechar": "إغلاق",
     "escolher": "اختر"
+  },
+  "aniversario": {
+    "pedido_titulo": "هل تودّ أن نهنّئك في عيد ميلادك؟",
+    "pedido_texto": "أدخل اليوم. أنت وحدك من يراه.",
+    "salvar": "حفظ",
+    "agora_nao": "ليس الآن",
+    "parabens_titulo": "عيد ميلاد سعيد يا {{nome}}",
+    "parabens_destaque": "عيد ميلاد",
+    "parabens_texto": "[DONO: texto final] لتكن سنتك الجديدة مسيرةً قريبةً من الله.",
+    "fechar": "إغلاق",
+    "data_invalida": "تاريخ الميلاد غير صالح.",
+    "erro": "تعذّر الحفظ. حاول مرة أخرى."
+  },
+  "entrada": {
+    "rotulo": "مجتمع مسيحي",
+    "titulo": "اقرأ الكتاب المقدس عن {{destaque}}، مع تلاميذ آخرين.",
+    "titulo_destaque": "قرب",
+    "descricao": "محادثات المجتمع لمن لديه حساب. سجّل الدخول أو أنشئ حسابك — إنه مجاني.",
+    "trilha_titulo": "مسار التلمذة",
+    "trilha_texto": "دروس على وتيرتك لتبدأ السير مع يسوع.",
+    "trilha_link": "تعرّف على المسار",
+    "entrar": "تسجيل الدخول",
+    "criar_conta": "إنشاء حساب",
+    "areas_titulo": "أقسام المجتمع",
+    "areas_descricao": "لكل قسم موضوعه. سجّل الدخول لرؤية المحادثات.",
+    "sessao_titulo": "تعذّر تجديد جلستك",
+    "sessao_descricao": "سجّل الدخول مرة أخرى لتتابع من حيث توقفت."
   }
 }

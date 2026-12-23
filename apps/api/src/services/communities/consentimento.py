@@ -25,6 +25,7 @@ from src.db.communities.social import (
 )
 from src.db.user_organizations import UserOrganization
 from src.db.users import User
+from src.services.legal import versoes
 
 CONSENT_VERSION: int = 1
 ADULT_AGE: int = 18
@@ -52,26 +53,67 @@ def parse_birth_month(value: str, today: Optional[date] = None) -> Tuple[int, in
     return year, month
 
 
-def is_adult(birth_month: Optional[str], today: date) -> bool:
-    """Adulto só no mês seguinte ao do 18º aniversário; ausente/inválido = não."""
+def parse_birth_date(birth_month: str, birth_day: int, today: Optional[date] = None) -> date:
+    """Valida ``AAAA-MM`` + dia e devolve a data; ``ValueError`` se não for data real ou for futura."""
+    today = today or date.today()
+    year, month = parse_birth_month(birth_month, today)
+    if isinstance(birth_day, bool) or not isinstance(birth_day, int):
+        raise ValueError("dia inválido")
+    try:
+        born = date(year, month, birth_day)
+    except (ValueError, OverflowError):
+        raise ValueError("dia inválido")
+    if born > today:
+        raise ValueError("data no futuro")
+    return born
+
+
+MSG_DATA_OBRIGATORIA = "Informe o dia, o mês e o ano de nascimento."
+MSG_DATA_INVALIDA = "Data de nascimento inválida."
+
+
+def exigir_data_completa(birth_month: Optional[str], birth_day: Optional[int], today: Optional[date] = None) -> None:
+    """Exige dia, mês e ano formando data real; 422 ``BIRTH_MONTH_REQUIRED`` se faltar ou for inválida."""
+    if not birth_month or birth_day is None:
+        detail = {"code": versoes.BIRTH_MONTH_REQUIRED, "message": MSG_DATA_OBRIGATORIA}
+        raise HTTPException(status_code=422, detail=detail)
+    try:
+        parse_birth_date(birth_month, birth_day, today)
+    except ValueError:
+        detail = {"code": versoes.BIRTH_MONTH_REQUIRED, "message": MSG_DATA_INVALIDA}
+        raise HTTPException(status_code=422, detail=detail)
+
+
+def _age_reached(
+    birth_month: Optional[str], today: date, birth_day: Optional[int], years: int
+) -> bool:
+    """``years`` completos. Com dia válido: idade exata (completa no próprio dia; 29/02 em ano
+    não bissexto completa em 01/03). Sem dia ou dia inválido: mês seguinte ao aniversário."""
     if not birth_month:
         return False
     try:
         year, month = parse_birth_month(birth_month, today)
     except ValueError:
         return False
-    return (today.year * 12 + today.month) - (year * 12 + month) >= ADULT_AGE * 12 + 1
+    if birth_day is not None:
+        try:
+            born = parse_birth_date(birth_month, birth_day, today)
+        except ValueError:
+            pass
+        else:
+            age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+            return age >= years
+    return (today.year * 12 + today.month) - (year * 12 + month) >= years * 12 + 1
 
 
-def meets_min_age(birth_month: Optional[str], today: date) -> bool:
-    """Idade mínima de cadastro (16): só no mês seguinte ao do 16º aniversário."""
-    if not birth_month:
-        return False
-    try:
-        year, month = parse_birth_month(birth_month, today)
-    except ValueError:
-        return False
-    return (today.year * 12 + today.month) - (year * 12 + month) >= MIN_SIGNUP_AGE * 12 + 1
+def is_adult(birth_month: Optional[str], today: date, birth_day: Optional[int] = None) -> bool:
+    """Adulto: com dia, 18 anos exatos; sem dia, só no mês seguinte ao do 18º aniversário."""
+    return _age_reached(birth_month, today, birth_day, ADULT_AGE)
+
+
+def meets_min_age(birth_month: Optional[str], today: date, birth_day: Optional[int] = None) -> bool:
+    """Idade mínima de cadastro (16): com dia, exata; sem dia, mês seguinte ao 16º aniversário."""
+    return _age_reached(birth_month, today, birth_day, MIN_SIGNUP_AGE)
 
 
 # ---------------------------------------------------------------------------
@@ -104,7 +146,7 @@ def _read(user: User, consent: Optional[CommunityProfileConsent]) -> ConsentRead
     birth_month = user.birth_month
     if not birth_month:
         state = "needs_age"
-    elif not is_adult(birth_month, date.today()):
+    elif not is_adult(birth_month, date.today(), user.birth_day):
         state = "underage"
     elif consent is None or consent.version != CONSENT_VERSION:
         state = "pending"
@@ -129,12 +171,27 @@ async def accept_consent(db: AsyncSession, current_user, org_id: int, data: Cons
     user_id = await _require_member(db, current_user, org_id)
     user = await _get_user(db, user_id)
 
-    if data.birth_month is not None:
+    if data.birth_month is not None or data.birth_day is not None:
+        month = data.birth_month if data.birth_month is not None else user.birth_month
         try:
-            parse_birth_month(data.birth_month)
-        except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc))
-        user.birth_month = data.birth_month
+            parse_birth_month(user.birth_month or "")
+            stored_ok = True
+        except ValueError:
+            stored_ok = False
+        if data.birth_day is not None or not stored_ok:
+            # Sem data guardada, só mês não basta (igual ao aceite e ao cadastro).
+            exigir_data_completa(month, data.birth_day)
+        else:
+            try:
+                parse_birth_month(month)
+            except ValueError:
+                detail = {"code": versoes.BIRTH_MONTH_REQUIRED, "message": MSG_DATA_INVALIDA}
+                raise HTTPException(status_code=422, detail=detail)
+        if user.birth_month != month:
+            user.birth_day = None  # dia antigo não vale para outro mês
+        user.birth_month = month
+        if data.birth_day is not None:
+            user.birth_day = data.birth_day
         db.add(user)
 
     consent = await _get_consent(db, user_id, org_id)
@@ -144,7 +201,7 @@ async def accept_consent(db: AsyncSession, current_user, org_id: int, data: Cons
         await db.commit()
         return _read(user, consent)
 
-    if not is_adult(user.birth_month, date.today()):
+    if not is_adult(user.birth_month, date.today(), user.birth_day):
         # Menor: guarda só a idade; nunca aceite, e some das Pessoas.
         if profile is not None:
             profile.visible = False
@@ -195,7 +252,7 @@ async def consented_user_ids(
     """Quem tem aceite vigente: versão atual, não revogado, adulto e ainda membro."""
     today = today or date.today()
     stmt = (
-        select(User.id, User.birth_month)
+        select(User.id, User.birth_month, User.birth_day)
         .join(CommunityProfileConsent, CommunityProfileConsent.user_id == User.id)
         .join(
             UserOrganization,
@@ -213,4 +270,4 @@ async def consented_user_ids(
             return set()
         stmt = stmt.where(User.id.in_(ids))  # type: ignore[attr-defined]
     rows = (await db.execute(stmt)).all()
-    return {uid for uid, birth_month in rows if is_adult(birth_month, today)}
+    return {uid for uid, birth_month, birth_day in rows if is_adult(birth_month, today, birth_day)}

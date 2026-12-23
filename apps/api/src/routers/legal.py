@@ -1,6 +1,7 @@
 """Situação legal e aceite de termos — /api/v1/legal.
 
     GET  /legal/status    situação da própria conta (ok | pending | blocked_age)
+    PUT  /legal/me/birth-day   grava o dia de nascimento de quem já tem mês e ano
     POST /legal/accept    registra o aceite dos termos e da privacidade
     GET|POST|DELETE /legal/deletion-request   pedido de exclusão da própria conta
     GET  /legal/admin/deletion-requests       fila de pedidos (admin da organização)
@@ -17,6 +18,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from src.core.events.database import get_db_session
 from src.db.legal import (
     AdminDeletionRequestRead,
+    BirthDayUpdate,
     ConcludeDeletion,
     DeletionRequestRead,
     LegalStatusRead,
@@ -43,6 +45,15 @@ async def api_legal_accept(
     db: AsyncSession = Depends(get_db_session),
 ):
     return await aceite.accept_terms(db, current_user.id, data)
+
+
+@router.put("/me/birth-day", response_model=LegalStatusRead, summary="Set my birth day")
+async def api_set_birth_day(
+    data: BirthDayUpdate,
+    current_user=Depends(get_authenticated_non_api_token_user),
+    db: AsyncSession = Depends(get_db_session),
+):
+    return await aceite.set_birth_day(db, current_user.id, data.birth_day)
 
 
 @router.get("/deletion-request", response_model=Optional[DeletionRequestRead], summary="My latest deletion request")

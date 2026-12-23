@@ -1,9 +1,9 @@
 ---
-versao: 1
-vigente_desde: 2026-12-22
+versao: 2
+vigente_desde: 2026-12-23
 ---
 
-> PROPOSTA — o dono revisa e decide (ideal: revisão de advogado).
+> PROPOSTA — o dono revisa e decide (ideal: revisão de advogado). Data de vigência provisória: [DONO: data].
 
 # Política de privacidade do Discipulei
 
@@ -18,7 +18,7 @@ O encarregado de proteção de dados, a quem você pode escrever sobre qualquer 
 ## Quais dados
 
 - **Conta:** nome, nome de usuário, e-mail e a senha (guardada de forma protegida, nunca em texto aberto).
-- **Mês e ano de nascimento:** só para confirmar a idade mínima. Não pedimos o dia.
+- **Data de nascimento:** para confirmar a idade mínima e para te dar parabéns no seu dia. Só você vê. Guardamos o dia, o mês e o ano; o dia não aparece para outros membros nem para administradores dentro do Discipulei. Quem criou a conta antes desta versão pode ter informado só o mês e o ano: nesse caso, informar o dia é opcional, e sem ele você não recebe os parabéns.
 - **Conteúdo de fé:** o que você escreve e marca no Discipulei, como notas, publicações, desafios e marcas na Bíblia.
 - **Uso e dispositivo:** dados técnicos básicos, como navegador, tipo de aparelho e registros de acesso, necessários para o serviço funcionar e se manter seguro.
 
@@ -26,6 +26,7 @@ O encarregado de proteção de dados, a quem você pode escrever sobre qualquer 
 
 - Criar e manter a sua conta e permitir que você entre.
 - Confirmar a idade mínima de 16 anos.
+- Dar parabéns a você no dia do seu aniversário, em uma mensagem que só você vê.
 - Guardar e mostrar o seu conteúdo de fé para você e, quando você escolher, para outras pessoas da comunidade.
 - Enviar e-mails do serviço, como confirmação de conta e recuperação de senha.
 - Manter o serviço seguro, evitar abuso e corrigir falhas.
@@ -33,7 +34,7 @@ O encarregado de proteção de dados, a quem você pode escrever sobre qualquer 
 
 ## Base legal
 
-- **Conta, idade e uso do serviço:** execução do contrato que você aceita ao criar a conta (LGPD, art. 7º, V) e cumprimento de obrigação legal e regulatória quando aplicável.
+- **Conta, idade, parabéns de aniversário e uso do serviço:** execução do contrato que você aceita ao criar a conta (LGPD, art. 7º, V) e cumprimento de obrigação legal e regulatória quando aplicável. [DONO: confirmar a base legal dos parabéns de aniversário]
 - **Segurança e prevenção a abuso:** legítimo interesse (art. 7º, IX), sempre limitado ao necessário.
 - **Conteúdo de fé:** informação sobre convicção religiosa é dado pessoal sensível. Só o tratamos com o seu consentimento específico e destacado (art. 11, I), que você dá em um passo próprio, separado dos termos. Você pode retirar esse consentimento a qualquer momento.
 
@@ -55,7 +56,7 @@ Para exercer esses direitos, escreva ao encarregado (e-mail acima). Para apagar 
 
 ## Idade mínima
 
-O Discipulei é para pessoas com 16 anos ou mais. A idade é conferida pelo mês e ano de nascimento, e só conta como 16 a partir do mês seguinte ao do seu aniversário de 16 anos.
+O Discipulei é para pessoas com 16 anos ou mais. A idade é conferida pela data de nascimento (dia, mês e ano), e os 16 anos contam a partir do próprio dia do seu 16º aniversário (quem nasceu em 29 de fevereiro completa a idade em 1º de março nos anos que não são bissextos). Para quem informou só o mês e o ano, os 16 anos contam a partir do mês seguinte ao do aniversário. A maioridade (18 anos) é conferida do mesmo modo.
 
 Quem tem 16 ou 17 anos usa o Discipulei, mas não aparece na lista Pessoas e não liga a leitura completa (a visibilidade que depende de ser maior de idade).
 
