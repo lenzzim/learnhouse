@@ -21,10 +21,11 @@ from src.db.communities.social import (
     NotificationRead,
     PersonRead,
     ProfileUpdate,
+    SuggestionRead,
 )
 from src.db.users import PublicUser
 from src.security.auth import get_current_user
-from src.services.communities import consentimento, social
+from src.services.communities import consentimento, descoberta, social
 
 router = APIRouter()
 
@@ -87,6 +88,17 @@ async def api_list_people(
     db_session: AsyncSession = Depends(get_db_session),
 ):
     return await social.list_people(db_session, current_user, org_id, q, page, limit, following)
+
+
+@router.get("/people/suggestions", response_model=List[SuggestionRead], summary="Sugestões de pessoas para você")
+async def api_suggest_people(
+    request: Request,
+    org_id: int = Query(...),
+    limit: int = Query(default=descoberta.SUGESTOES_LIMITE_PADRAO, ge=1, le=descoberta.SUGESTOES_LIMITE_MAX),
+    current_user: PublicUser = Depends(get_current_user),
+    db_session: AsyncSession = Depends(get_db_session),
+):
+    return await descoberta.suggest_people(request, db_session, current_user, org_id, limit)
 
 
 @router.get("/people/{user_uuid}", response_model=PersonRead, summary="Perfil de uma pessoa")

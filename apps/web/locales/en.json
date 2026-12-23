@@ -7535,7 +7535,15 @@
       "so_membros": "The People page is only for members of this community. Please sign in.",
       "nao_encontrada": "This person isn't on the People page.",
       "posts_de": "Posts by {{nome}}",
-      "sem_posts": "No public posts you can read."
+      "sem_posts": "No public posts you can read.",
+      "sugeridas": {
+        "titulo": "Suggested for you",
+        "regiao": "Suggested for you",
+        "motivo_followed_by_following": "Someone people you follow also follow",
+        "motivo_new_member": "New around here",
+        "motivo_shared_space": "You share some of the same spaces",
+        "motivo_outro": "Could be someone to get to know"
+      }
     },
     "reacoes": {
       "rotulo": "Reactions",

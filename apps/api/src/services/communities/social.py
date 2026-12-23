@@ -370,6 +370,20 @@ async def update_my_profile(db: AsyncSession, current_user: CurrentUser, org_id:
 # ---------------------------------------------------------------------------
 
 
+BUSCA_MAX_TERMOS = 4
+BUSCA_MAX_TAMANHO = 60
+
+
+def _filtro_busca(q: str) -> List[str]:
+    """Termos da busca: minúsculos, até 4 termos de até 60 caracteres, com
+    ``%``, ``_`` e ``\\`` escapados (usar com ``escape="\\\\"``)."""
+    termos = []
+    for raw in (q or "").lower().split()[:BUSCA_MAX_TERMOS]:
+        t = raw[:BUSCA_MAX_TAMANHO]
+        termos.append(t.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_"))
+    return termos
+
+
 async def list_people(
     db: AsyncSession,
     current_user: CurrentUser,
@@ -402,12 +416,12 @@ async def list_people(
     hidden_people = await relation_ids(db, viewer_id, org_id)
     if hidden_people:
         stmt = stmt.where(User.id.not_in(hidden_people))  # type: ignore[union-attr]
-    if q and q.strip():
-        like = f"%{q.strip().lower()[:60]}%"
+    for term in _filtro_busca(q or ""):
+        like = f"%{term}%"
         stmt = stmt.where(or_(
-            func.lower(User.username).like(like),
-            func.lower(User.first_name).like(like),
-            func.lower(User.last_name).like(like),
+            func.lower(User.username).like(like, escape="\\"),
+            func.lower(User.first_name).like(like, escape="\\"),
+            func.lower(User.last_name).like(like, escape="\\"),
         ))
     following = await _following_ids(db, viewer_id, org_id)
     if only_following:
