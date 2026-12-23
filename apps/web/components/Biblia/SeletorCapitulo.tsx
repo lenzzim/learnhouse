@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { LIVROS, livroPorId, type NomesLivros } from '@/lib/biblia/referencias'
 import { CHAVE_RECENTES, lerRecentes, type Recente } from '@/lib/biblia/recentes'
+import { revelar } from '@/lib/discipulei/revelar'
 import { agruparOpcoes, filtrarOpcoes, type OpcaoSeletor } from '@/lib/discipulei/seletor'
 import FolhaResponsiva, { useFecharFolha } from '@components/Discipulei/Folha/FolhaResponsiva'
 import { FOCO } from '@components/Discipulei/Navegacao/estilos'
@@ -87,12 +88,17 @@ function Conteudo({
 
   function alternar(id: string, botao: HTMLElement) {
     const antes = botao.getBoundingClientRect().top
+    const abrindo = expandido !== id
     flushSync(() => {
       setAnimar(true)
       setExpandido((atual) => (atual === id ? null : id))
     })
     // Fechar a grade de um livro acima não pode tirar do lugar o livro tocado.
     if (listaRef.current) listaRef.current.scrollTop += botao.getBoundingClientRect().top - antes
+    // Livro perto da borda de baixo: a grade abriria fora da tela. O pai é o
+    // livro inteiro, então o nome continua à vista quando a grade não cabe.
+    const livro = botao.parentElement
+    if (abrindo && livro) void revelar(livro, window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   }
 
   function mudarTermo(v: string) {

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { revelar } from '../lib/discipulei/revelar.ts'
 
 const ler = (caminho) => readFileSync(new URL(`../${caminho}`, import.meta.url), 'utf8')
 
@@ -40,4 +41,54 @@ test('biblia.recentes existe nos quatro idiomas', () => {
     const { biblia } = JSON.parse(ler(`locales/${idioma}.json`))
     assert.ok(biblia.recentes, idioma)
   }
+})
+
+function elementoFalso(animacoes = []) {
+  const rolagens = []
+  return {
+    rolagens,
+    isConnected: true,
+    getAnimations: () => animacoes,
+    scrollIntoView: (opcoes) => rolagens.push(opcoes),
+  }
+}
+
+test('a grade recém-aberta só é trazida à tela depois de ganhar a altura final', async () => {
+  let terminar
+  const el = elementoFalso([{ finished: new Promise((r) => (terminar = r)) }])
+  const pronto = revelar(el, false)
+  await Promise.resolve()
+  assert.deepEqual(el.rolagens, [], 'ainda animando')
+  terminar()
+  await pronto
+  assert.deepEqual(el.rolagens, [{ block: 'nearest', behavior: 'smooth' }])
+})
+
+test('com movimento reduzido a rolagem não é suave', async () => {
+  const el = elementoFalso()
+  await revelar(el, true)
+  assert.deepEqual(el.rolagens, [{ block: 'nearest', behavior: 'auto' }])
+})
+
+test('se o livro é fechado no meio da animação, não rola', async () => {
+  const cancelada = Promise.reject(new Error('cancelada'))
+  cancelada.catch(() => {})
+  const el = elementoFalso([{ finished: cancelada }])
+  await revelar(el, false)
+  const fora = { ...elementoFalso(), isConnected: false }
+  await revelar(fora, false)
+  assert.deepEqual([el.rolagens, fora.rolagens], [[], []])
+})
+
+test('o acordeão revela o livro aberto, sem perder a compensação de rolagem', () => {
+  const alternar = ler(SELETOR).match(/function alternar[\s\S]*?\n  }\n/)?.[0] ?? ''
+  assert.match(alternar, /listaRef\.current\.scrollTop \+=/)
+  assert.match(alternar, /scrollTop \+=[\s\S]*revelar\(/)
+  assert.match(alternar, /prefers-reduced-motion: reduce/)
+})
+
+test('os títulos do seletor estão em árabe', () => {
+  const { biblia } = JSON.parse(ler('locales/ar.json'))
+  for (const chave of ['livro', 'antigo_testamento', 'novo_testamento']) assert.match(biblia[chave], /[؀-ۿ]/, chave)
+  for (const chave of ['capitulo', 'capitulo_n', 'anterior', 'proximo']) assert.doesNotMatch(biblia[chave] ?? '', /أصحاح/, chave)
 })

@@ -1,10 +1,11 @@
 'use client'
 
-import React from 'react'
+import React, { useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { publicarAlturaPilula } from '@/lib/discipulei/alturaPilula'
 import { FOCO, SERIF } from '@components/Discipulei/Navegacao/estilos'
 
 /**
@@ -21,7 +22,9 @@ export interface PilulaCapituloProps {
   rotuloAnterior?: string
   rotuloProximo?: string
   aoAbrir: () => void
-  /** Leitura imersiva, versículo selecionado ou aviso no canto inferior. */
+  /** O seletor de livro e capítulo está aberto. */
+  aberto: boolean
+  /** Leitura imersiva, versículo selecionado ou painel do verbete. */
   oculta: boolean
 }
 
@@ -50,9 +53,26 @@ export function PilulaCapitulo({
   rotuloAnterior,
   rotuloProximo,
   aoAbrir,
+  aberto,
   oculta,
 }: PilulaCapituloProps) {
   const { t } = useTranslation()
+  const pilulaRef = useRef<HTMLDivElement | null>(null)
+
+  // Enquanto visível, diz aos avisos do canto quanto subir.
+  useEffect(() => {
+    if (oculta) return
+    const pilula = pilulaRef.current
+    if (!pilula) return
+    const raiz = document.documentElement
+    // O observador também dispara quando ela vira display:none (≥ 1024px).
+    const observador = new ResizeObserver(() => publicarAlturaPilula(raiz, pilula.offsetHeight))
+    observador.observe(pilula)
+    return () => {
+      observador.disconnect()
+      publicarAlturaPilula(raiz, 0)
+    }
+  }, [oculta])
   return (
     // A faixa não pega toques: só a pílula, para não tapar o texto dos lados.
     <div
@@ -64,6 +84,7 @@ export function PilulaCapitulo({
       style={{ bottom: 'calc(var(--altura-barra-inferior, 0px) + 1rem)' }}
     >
       <div
+        ref={pilulaRef}
         className={cn(
           'flex min-w-0 items-center gap-1 rounded-full border border-[var(--line-strong)] bg-[var(--panel)] p-0.5 text-[var(--text)]',
           oculta ? 'pointer-events-none' : 'pointer-events-auto',
@@ -80,6 +101,7 @@ export function PilulaCapitulo({
             aoAbrir()
           }}
           aria-haspopup="dialog"
+          aria-expanded={aberto}
           aria-label={`${t('biblia.livro_capitulo')}: ${rotulo}`}
           className={cn('min-h-11 min-w-24 max-w-52 rounded-full px-3 text-base hover:bg-[var(--surface)]', FOCO)}
           style={SERIF}

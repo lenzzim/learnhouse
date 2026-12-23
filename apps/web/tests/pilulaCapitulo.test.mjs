@@ -2,6 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { capituloVizinho } from '../lib/biblia/referencias.ts'
+import { _zerarCanto, donoDoCanto, pedirCanto, pilulaCedeAoDono } from '../lib/discipulei/cantoInferior.ts'
+import { publicarAlturaPilula } from '../lib/discipulei/alturaPilula.ts'
 
 const ler = (caminho) => readFileSync(new URL(`../${caminho}`, import.meta.url), 'utf8')
 const PILULA = 'components/Biblia/PilulaCapitulo.tsx'
@@ -77,4 +79,53 @@ test('rótulos de capítulo anterior e próximo em árabe', () => {
 
 test('o nome do livro no cabeçalho isola a direção ("1 Coríntios" em árabe)', () => {
   assert.match(ler(LEITOR), /<bdi>\{nomeLivro\(livroInfo\)\}<\/bdi>/)
+})
+
+test('a pílula só cede o canto aos painéis da própria pessoa, não aos convites', () => {
+  _zerarCanto()
+  assert.equal(pilulaCedeAoDono(donoDoCanto()), false)
+  for (const convite of ['whatsapp', 'instalar', 'estudo']) {
+    _zerarCanto()
+    pedirCanto(convite)
+    assert.equal(pilulaCedeAoDono(donoDoCanto()), false, convite)
+  }
+  // O painel da pessoa toma o canto do convite, e aí a pílula cede.
+  for (const painel of ['selecao', 'verbete']) {
+    _zerarCanto()
+    pedirCanto('instalar')
+    pedirCanto(painel)
+    assert.equal(pilulaCedeAoDono(donoDoCanto()), true, painel)
+  }
+  _zerarCanto()
+  const fonte = ler(LEITOR)
+  assert.match(fonte, /const donoCanto = useDonoDoCanto\(\)/)
+  assert.match(fonte, /escondeFlutuantes = interfaceOculta \|\| pilulaCedeAoDono\(donoCanto\) \|\| selecao\.length > 0/)
+})
+
+test('a pílula publica a altura que ocupa e a retira quando some', () => {
+  const vars = new Map()
+  const raiz = { style: { setProperty: (k, v) => vars.set(k, v), removeProperty: (k) => vars.delete(k) } }
+  publicarAlturaPilula(raiz, 50)
+  assert.equal(vars.get('--altura-pilula'), '62px')
+  publicarAlturaPilula(raiz, 0) // display:none no computador, ou oculta
+  assert.equal(vars.has('--altura-pilula'), false)
+  const fonte = ler(PILULA)
+  assert.match(fonte, /new ResizeObserver/)
+  assert.match(fonte, /if \(oculta\) return/)
+  // a limpeza do efeito (desmontar ou ocultar) zera a variável
+  assert.match(fonte, /observador\.disconnect\(\)\s*\n\s*publicarAlturaPilula\(raiz, 0\)/)
+})
+
+test('os convites do canto sobem a altura da pílula (zero fora do leitor)', () => {
+  for (const caminho of [
+    'components/Discipulei/ConviteInstalar.tsx',
+    'components/Discipulei/ConvitesEstudoGlobais.tsx',
+  ]) {
+    assert.match(ler(caminho), /bottom:.*var\(--altura-pilula, 0px\)/, caminho)
+  }
+})
+
+test('o nome na pílula diz se o seletor está aberto', () => {
+  assert.match(ler(PILULA), /aria-haspopup="dialog"\s*\n\s*aria-expanded=\{aberto\}/)
+  assert.match(ler(LEITOR).match(/<PilulaCapitulo[\s\S]*?\/>/)?.[0] ?? '', /aberto=\{capituloAberto\}/)
 })

@@ -48,7 +48,8 @@ import { BarraVersiculos } from './BarraVersiculos'
 import { MeusDestaques } from './MeusDestaques'
 import { useMarcas } from './useMarcas'
 import { CHAVE_ULTIMO_CAPITULO } from '@/lib/discipulei/nav'
-import { useCantoInferior, useCantoOcupado } from '@components/Discipulei/useCantoInferior'
+import { useCantoInferior, useDonoDoCanto } from '@components/Discipulei/useCantoInferior'
+import { pilulaCedeAoDono } from '@/lib/discipulei/cantoInferior'
 import { useInterfaceOculta, useLeituraImersiva } from '@components/Discipulei/Navegacao/LeituraImersiva'
 
 /**
@@ -155,7 +156,7 @@ export default function LeitorBiblia() {
   // Leitura imersiva: a janela rola; topo e abas recolhem no celular.
   useLeituraImersiva()
   const interfaceOculta = useInterfaceOculta()
-  const cantoOcupado = useCantoOcupado()
+  const donoCanto = useDonoDoCanto()
   const idiomaOrig = idiomaOriginal(i18n.language)
   const router = useRouter()
   const params = useSearchParams()
@@ -347,7 +348,7 @@ export default function LeitorBiblia() {
 
   const anterior = capituloVizinho(livroInfo.id, atual.capitulo, -1)
   const proximo = capituloVizinho(livroInfo.id, atual.capitulo, 1)
-  const escondeFlutuantes = interfaceOculta || cantoOcupado || selecao.length > 0
+  const escondeFlutuantes = interfaceOculta || pilulaCedeAoDono(donoCanto) || selecao.length > 0
 
   const numeroVerso = (n: number, cap: Capitulo | null = prontoA) => {
     const cor = corDe(n)
@@ -798,6 +799,7 @@ export default function LeitorBiblia() {
           rotuloProximo={proximo ? `${t('biblia.proximo')}: ${formatarReferencia(proximo, false, nomes)}` : undefined}
           aoAbrir={() => setCapituloAberto(true)}
           oculta={escondeFlutuantes}
+          aberto={capituloAberto}
         />
       )}
 
