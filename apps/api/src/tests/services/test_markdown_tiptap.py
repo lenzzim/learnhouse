@@ -128,6 +128,10 @@ _PATOLOGICAS = {
     "citacoes_aninhadas": "> " * 24000 + "x",
     "citacoes_em_linhas": "\n".join("> " * i + "x" for i in range(1, 220)),
     "listas_longas": "- a\n" * 12000,
+    "marcas_abertas": "<mark>" * 8000,
+    "marcas_e_links": '[a](https://x.test)<mark data-cor="azul">' * 1100,
+    "iguais_repetidos": "==a " * 12000,
+    "spans_fechando": "</span>" * 7000,
 }
 
 
@@ -152,3 +156,93 @@ def test_emphasis_mista_e_nao_fechada():
     assert _texto(p) == "a b c d e *solto"
     c = next(n for n in p["content"] if n["text"] == "c")
     assert {m["type"] for m in c["marks"]} == {"bold", "italic"}
+
+
+# --- ida e volta pelo MCP: ler_post -> editar_post sem mudanças (23/12/2026) --
+
+
+def _ida_e_volta(blocos, **opcoes):
+    """Editor -> Markdown (como o MCP lê) -> editor (como o MCP grava)."""
+    md = tiptap_to_markdown(json.dumps({"type": "doc", "content": blocos}), marca_html=True)
+    return json.loads(markdown_para_tiptap(md, **opcoes))["content"], md
+
+
+def _par(texto):
+    return {"type": "paragraph", "content": [{"type": "text", "text": texto}]}
+
+
+def test_citacao_biblica_licenciada_volta_igual():
+    """Versão licenciada: o bloco guarda só a referência (o texto aparece ao vivo no app)."""
+    citacao = {"type": "blockquote", "content": [_par("— Mateus 5:3 (NVI)")]}
+    volta, md = _ida_e_volta([_par("Antes"), citacao, _par("Depois")])
+    assert md == "Antes\n\n> — Mateus 5:3 (NVI)\n\nDepois\n"
+    assert volta == [_par("Antes"), citacao, _par("Depois")]
+
+
+def test_citacao_biblica_aberta_volta_com_texto_e_referencia():
+    citacao = {"type": "blockquote", "content": [
+        _par("¹ No princípio era o Verbo ² Ele estava com Deus"), _par("— João 1:1-2 (BLIVRE)"),
+    ]}
+    volta, _md = _ida_e_volta([citacao])
+    assert volta == [citacao]
+
+
+def test_citacoes_aninhadas_voltam_separadas_e_sem_perder_referencia():
+    aninhadas = {"type": "blockquote", "content": [
+        {"type": "blockquote", "content": [_par("— João 1:1 (NVI)")]},
+        {"type": "paragraph"}, {"type": "paragraph"}, _par("— Isaías 43:9-13 (NVI)"),
+    ]}
+    volta, _md = _ida_e_volta([aninhadas])
+    assert volta == [
+        {"type": "blockquote", "content": [_par("— João 1:1 (NVI)")]},
+        {"type": "blockquote", "content": [_par("— Isaías 43:9-13 (NVI)")]},
+    ]
+
+
+def test_marca_texto_e_cor_voltam_iguais():
+    def t(texto, *marcas):
+        return {"type": "text", "text": texto, "marks": list(marcas)}
+
+    p = {"type": "paragraph", "content": [
+        t("graça", {"type": "highlight", "attrs": {"cor": "verde"}}),
+        {"type": "text", "text": " e "},
+        t("fé", {"type": "highlight", "attrs": {"cor": "azul"}}),
+        {"type": "text", "text": " e "},
+        t("paz", {"type": "corTexto", "attrs": {"cor": "rosa"}}),
+    ]}
+    volta, md = _ida_e_volta([p])
+    assert md == '<mark data-cor="verde">graça</mark> e <mark data-cor="azul">fé</mark> e <span data-cor="rosa">paz</span>\n'
+    assert volta == [p]
+
+
+def test_marca_texto_digitado_com_iguais_vira_marca_verde():
+    p = _blocos("o ==amor== de Deus")[0]
+    assert p["content"][1] == {"type": "text", "text": "amor", "marks": [{"type": "highlight", "attrs": {"cor": "verde"}}]}
+
+
+def test_marca_texto_sem_fechar_ou_cor_fora_da_paleta_vira_texto():
+    raw = markdown_para_tiptap('<mark data-cor="dourado">x</mark> e <mark>y e a == b')
+    assert '"highlight"' not in raw
+    assert _texto(_blocos('<span>z</span>')[0]) == "<span>z</span>"
+
+
+def test_imagem_do_proprio_post_volta_como_imagem():
+    anexo = "noteatt_00000000-0000-0000-0000-000000000001"
+    imagem = {"type": "image", "attrs": {"anexo": anexo, "alt": "Monte"}}
+    volta, md = _ida_e_volta([_par("Texto"), imagem], imagens_permitidas={f"caderno:anexo/{anexo}"})
+    assert md == f"Texto\n\n![Monte](caderno:anexo/{anexo})\n"
+    assert volta == [_par("Texto"), imagem]
+    # Sem estar entre as do post: continua texto (ninguém aponta para anexo alheio).
+    sem, _md = _ida_e_volta([imagem])
+    assert sem[0]["type"] == "paragraph"
+
+
+def test_espaco_antes_do_asterisco_nao_quebra_o_italico():
+    p = {"type": "paragraph", "content": [
+        {"type": "text", "text": "o "},
+        {"type": "text", "text": "leite espiritual puro ", "marks": [{"type": "italic"}]},
+        {"type": "text", "text": "da palavra"},
+    ]}
+    volta, md = _ida_e_volta([p])
+    assert md == "o *leite espiritual puro* da palavra\n"
+    assert volta[0]["content"][1] == {"type": "text", "text": "leite espiritual puro", "marks": [{"type": "italic"}]}
