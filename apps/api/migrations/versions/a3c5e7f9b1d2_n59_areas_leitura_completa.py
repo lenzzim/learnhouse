@@ -8,7 +8,7 @@ Idempotente: só cria a coluna que falta. Não preenche dados. O downgrade
 remove as colunas.
 
 Revision ID: a3c5e7f9b1d2
-Revises: e7f9a1c3b5d4
+Revises: f2b4d6e8a0c3
 Create Date: 2026-12-22
 
 """
@@ -21,7 +21,7 @@ import sqlmodel  # noqa: F401
 
 # revision identifiers, used by Alembic.
 revision: str = 'a3c5e7f9b1d2'
-down_revision: Union[str, None] = 'e7f9a1c3b5d4'
+down_revision: Union[str, None] = 'f2b4d6e8a0c3'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

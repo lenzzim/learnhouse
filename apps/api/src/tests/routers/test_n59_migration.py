@@ -25,7 +25,7 @@ def _run(conn, fn):
 def test_migration_cria_colunas_n59():
     mod = _load()
     assert mod.revision == "a3c5e7f9b1d2"
-    assert mod.down_revision == "e7f9a1c3b5d4"
+    assert mod.down_revision == "f2b4d6e8a0c3"
     engine = sa.create_engine("sqlite://")
     novas = {"secao", "ordem", "frase", "icone", "cor"}
     with engine.begin() as conn:

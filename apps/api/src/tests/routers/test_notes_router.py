@@ -25,6 +25,7 @@ from src.db.user_organizations import UserOrganization
 from src.db.users import AnonymousUser, APITokenUser, PublicUser, User
 from src.routers.notes import router as notes_router
 from src.security.auth import get_current_user
+from src.tests.services.legal_apoio import aceitar
 from src.services.notes.notes import purge_expired_trash
 from src.services.notes.sync import purge_old_tombstones
 
@@ -65,6 +66,8 @@ class _Switch:
 async def env(db, org, other_org, admin_user, regular_user, user_role):
     other = await _make_user(db, id=3, username="outro", org_id=org.id, role_id=user_role.id)
     outsider = await _make_user(db, id=4, username="estranho", org_id=other_org.id, role_id=user_role.id)
+    for _u in (regular_user, admin_user, other, outsider):
+        await aceitar(db, _u.id)  # publicar exige aceite atual (N60)
     switch = _Switch(regular_user)
     app = FastAPI()
     app.include_router(notes_router, prefix="/api/v1/notes")
