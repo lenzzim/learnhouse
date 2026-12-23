@@ -35,6 +35,7 @@ def _signup(**kw) -> UserCreate:
         email="novo@example.com",
         password="Password123!",
         birth_month=ADULT,
+        birth_day=15,
         terms_version=1,
         privacy_version=1,
         faith_consent=True,
@@ -146,3 +147,49 @@ async def test_signup_route_records_acceptance(
         select(TermsAcceptance).where(TermsAcceptance.user_id == created.id)
     )).scalars().all()
     assert len(rows) == 1
+
+
+def test_validate_requires_birth_day_for_new_signup():
+    with pytest.raises(HTTPException) as e:
+        validate_signup_legal(_signup(birth_day=None))
+    _expect(e, 422, "BIRTH_MONTH_REQUIRED")
+    assert e.value.detail["message"] == "Informe o dia, o mês e o ano de nascimento."
+
+
+def test_validate_rejects_invalid_full_date():
+    with pytest.raises(HTTPException) as e:
+        validate_signup_legal(_signup(birth_month="2000-02", birth_day=30))
+    _expect(e, 422, "BIRTH_MONTH_REQUIRED")
+    assert e.value.detail["message"] == "Data de nascimento inválida."
+
+
+def test_validate_uses_exact_age_with_day():
+    today = date(2026, 12, 23)
+    ok = _signup(birth_month="2010-12", birth_day=23)
+    validate_signup_legal(ok, today=today)
+    with pytest.raises(HTTPException) as e:
+        validate_signup_legal(_signup(birth_month="2010-12", birth_day=24), today=today)
+    _expect(e, 422, "UNDER_MIN_AGE")
+
+
+async def test_signup_route_without_day_is_422(
+    client, db, org, bypass_rbac, bypass_webhooks, bypass_analytics
+):
+    r = await client.post(
+        f"/api/v1/users/{org.id}", json=_signup(birth_day=None).model_dump(exclude_none=True)
+    )
+    assert r.status_code == 422
+    assert r.json()["detail"]["code"] == "BIRTH_MONTH_REQUIRED"
+    assert await _users(db, "novo@example.com") == []
+
+
+async def test_signup_route_with_full_date_stores_day(
+    client, db, org, bypass_rbac, bypass_webhooks, bypass_analytics
+):
+    r = await client.post(
+        f"/api/v1/users/{org.id}", json=_json(birth_month="2000-05", birth_day=10)
+    )
+    assert r.status_code == 200, r.text
+    created = (await _users(db, "novo@example.com"))[0]
+    assert (created.birth_month, created.birth_day) == ("2000-05", 10)
+    assert "birth_day" not in r.json() and "birthday" not in r.json()

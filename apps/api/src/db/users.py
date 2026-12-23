@@ -39,6 +39,7 @@ class UserCreate(UserBase):
     # copied to the user row; the others are only validated and recorded in the
     # append-only acceptance table (they are not columns of ``User``).
     birth_month: Optional[str] = None
+    birth_day: Optional[int] = None
     terms_version: Optional[int] = None
     privacy_version: Optional[int] = None
     faith_consent: bool = False

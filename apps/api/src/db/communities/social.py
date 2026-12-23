@@ -163,6 +163,7 @@ class ProfileUpdate(SQLModel):
 
 class ConsentAccept(SQLModel):
     birth_month: Optional[str] = None
+    birth_day: Optional[int] = None
 
 
 class ConsentRead(SQLModel):

@@ -154,14 +154,20 @@ async def accept_consent(db: AsyncSession, current_user, org_id: int, data: Cons
     user_id = await _require_member(db, current_user, org_id)
     user = await _get_user(db, user_id)
 
-    if data.birth_month is not None:
+    if data.birth_month is not None or data.birth_day is not None:
+        month = data.birth_month if data.birth_month is not None else user.birth_month
         try:
-            parse_birth_month(data.birth_month)
+            if data.birth_day is not None:
+                parse_birth_date(month or "", data.birth_day)
+            else:
+                parse_birth_month(month)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc))
-        if user.birth_month != data.birth_month:
+        if user.birth_month != month:
             user.birth_day = None  # dia antigo não vale para outro mês
-        user.birth_month = data.birth_month
+        user.birth_month = month
+        if data.birth_day is not None:
+            user.birth_day = data.birth_day
         db.add(user)
 
     consent = await _get_consent(db, user_id, org_id)

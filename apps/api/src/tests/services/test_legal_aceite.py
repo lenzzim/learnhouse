@@ -23,7 +23,7 @@ MINOR15 = _months_ago(15, 3)
 
 
 def _body(**kw):
-    base = dict(terms_version=1, privacy_version=1, faith_consent=True, birth_month=ADULT)
+    base = dict(terms_version=1, privacy_version=1, faith_consent=True, birth_month=ADULT, birth_day=15)
     base.update(kw)
     return TermsAccept(**base)
 
@@ -137,3 +137,49 @@ async def test_invalid_stored_birth_month_counts_as_unknown(db, regular_user):
     s = await accept_terms(db, regular_user.id, _body())
     assert s.state == "ok"
     assert (await db.get(User, regular_user.id)).birth_month == ADULT
+
+
+async def test_accept_without_day_when_no_birth_data_is_422(db, regular_user):
+    with pytest.raises(HTTPException) as e:
+        await accept_terms(db, regular_user.id, _body(birth_day=None))
+    assert e.value.status_code == 422
+    assert e.value.detail["code"] == "BIRTH_MONTH_REQUIRED"
+    assert e.value.detail["message"] == "Informe o dia, o mês e o ano de nascimento."
+    assert await _rows(db, regular_user.id) == []
+
+
+async def test_accept_with_full_date_stores_day(db, regular_user):
+    s = await accept_terms(db, regular_user.id, _body(birth_month="2000-05", birth_day=10))
+    assert s.state == "ok"
+    user = await db.get(User, regular_user.id)
+    assert (user.birth_month, user.birth_day) == ("2000-05", 10)
+    assert (s.birth_day_known, s.birthday) == (True, "05-10")
+
+
+async def test_accept_with_invalid_full_date_is_422(db, regular_user):
+    with pytest.raises(HTTPException) as e:
+        await accept_terms(db, regular_user.id, _body(birth_month="2000-02", birth_day=30))
+    assert e.value.status_code == 422
+    assert e.value.detail["message"] == "Data de nascimento inválida."
+    assert (await db.get(User, regular_user.id)).birth_month is None
+
+
+async def test_accept_with_month_already_known_does_not_ask_for_day(db, regular_user):
+    await _set_birth(db, regular_user.id, ADULT)
+    s = await accept_terms(db, regular_user.id, _body(birth_month=None, birth_day=None))
+    assert s.state == "ok"
+    assert (s.birth_day_known, s.birthday) == (False, None)
+    assert (await db.get(User, regular_user.id)).birth_day is None
+
+
+async def test_exact_age_blocks_day_before_16th_birthday(db, regular_user):
+    today = date(2026, 12, 23)
+    await accept_terms(db, regular_user.id, _body(birth_month="2010-12", birth_day=23), today=today)
+    assert (await get_legal_status(db, regular_user.id, today=today)).state == "ok"
+
+
+async def test_exact_age_blocks_one_day_short(db, regular_user):
+    today = date(2026, 12, 23)
+    s = await accept_terms(db, regular_user.id, _body(birth_month="2010-12", birth_day=24), today=today)
+    assert s.state == "blocked_age"
+    assert await _rows(db, regular_user.id) == []
