@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { donoDoCanto, ouvirCanto, pedirCanto, soltarCanto, type DonoCanto } from '@/lib/discipulei/cantoInferior'
+import { cantoOcupado, donoDoCanto, ouvirCanto, pedirCanto, soltarCanto, type DonoCanto } from '@/lib/discipulei/cantoInferior'
 
 /**
  * Diz se este aviso pode aparecer agora no canto inferior. Enquanto `quer`
@@ -27,4 +27,15 @@ export function useCantoInferior(dono: DonoCanto, quer: boolean): boolean {
   }, [dono, quer])
 
   return quer && minhaVez
+}
+
+/** Reativo: o canto inferior está ocupado por algum aviso? (Para o que flutua ali sem ser dono.) */
+export function useCantoOcupado(): boolean {
+  const [ocupado, setOcupado] = useState(false)
+  useEffect(() => {
+    const atualizar = () => setOcupado(cantoOcupado())
+    atualizar()
+    return ouvirCanto(atualizar)
+  }, [])
+  return ocupado
 }

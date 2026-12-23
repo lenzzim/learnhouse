@@ -53,6 +53,11 @@ export function donoDoCanto(): DonoCanto | null {
   return atual
 }
 
+/** Algum aviso (convite, WhatsApp, seleção, verbete) ocupa o canto agora? */
+export function cantoOcupado(): boolean {
+  return atual !== null
+}
+
 export function ouvirCanto(f: () => void): () => void {
   ouvintes.add(f)
   return () => {

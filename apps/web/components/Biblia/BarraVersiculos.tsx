@@ -83,7 +83,8 @@ export function BarraVersiculos(p: PropsBarraVersiculos) {
 
   // A barra some (pílula): os popovers fecham junto.
   useEffect(() => {
-    if (oculta) setAberto(null)
+    // No computador a barra não recolhe (o CSS ignora o estado): o menu aberto fica.
+    if (oculta && window.matchMedia('(max-width: 1023.98px)').matches) setAberto(null)
   }, [oculta])
 
   const alternar = (qual: Exclude<Popover, null>) => setAberto((a) => (a === qual ? null : qual))
@@ -140,7 +141,7 @@ export function BarraVersiculos(p: PropsBarraVersiculos) {
             else p.aoFechar()
           }
         }}
-        className={`fixed inset-x-0 z-40 border-t border-[var(--line-strong)] bg-[var(--panel)] px-3 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 font-sans text-[var(--text)] transition-[bottom] duration-200 ease-in-out motion-reduce:transition-none lg:inset-x-auto lg:left-1/2 lg:w-max lg:max-w-[calc(100vw-2rem)] lg:-translate-x-1/2 lg:rounded-2xl lg:border lg:px-2 lg:py-1.5 ${oculta ? 'max-lg:hidden' : ''}`}
+        className={`fixed inset-x-0 z-40 border-t border-[var(--line-strong)] bg-[var(--panel)] px-3 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 font-sans text-[var(--text)] lg:inset-x-auto lg:left-1/2 lg:w-max lg:max-w-[calc(100vw-2rem)] lg:-translate-x-1/2 lg:rounded-2xl lg:border lg:px-2 lg:py-1.5 ${oculta ? 'max-lg:hidden' : ''}`}
         style={{ bottom: 'var(--altura-barra-inferior, 0px)', boxShadow: 'var(--sombra-lg)' }}
       >
         <div className="mx-auto flex max-w-[680px] items-center gap-0.5 lg:max-w-none lg:gap-1">
@@ -341,7 +342,7 @@ export function BarraVersiculos(p: PropsBarraVersiculos) {
         type="button"
         onClick={reabrir}
         aria-label={t('biblia.abrir_acoes')}
-        className={`fixed start-1/2 z-40 min-h-11 max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-[var(--panel)] px-4 font-sans text-sm font-medium text-[var(--text)] transition-[bottom] duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] motion-reduce:transition-none rtl:translate-x-1/2 ${oculta ? 'flex lg:hidden' : 'hidden'}`}
+        className={`fixed start-1/2 z-40 min-h-11 max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-[var(--panel)] px-4 font-sans text-sm font-medium text-[var(--text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] rtl:translate-x-1/2 ${oculta ? 'flex lg:hidden' : 'hidden'}`}
         style={{ bottom: 'calc(var(--altura-barra-inferior, 0px) + 0.75rem + env(safe-area-inset-bottom))', boxShadow: 'var(--sombra-lg)' }}
       >
         <span className="truncate">{p.rotulo}</span>
