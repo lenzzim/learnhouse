@@ -10,19 +10,31 @@ concluir, chama :func:`registrar_acao`.
 ``HTTPException`` de serviço (em inglês, ou com ``detail`` em dicionário) nunca
 chega ao cliente: vira :class:`RecusaMcp` com mensagem em português. O texto chega
 em Markdown e vira o JSON do editor (:func:`markdown_para_tiptap`). Imagem chega em
-base64 (png, jpeg ou webp, até 5 MB) e nunca é registrada em log.
+base64 ou por link https (``imagem_url``, baixado com proteção contra SSRF em
+:mod:`~src.services.mcp.imagem_por_link`), png, jpeg ou webp, até 5 MB, e nunca
+é registrada em log. O limite diário de imagens é conferido antes do download.
 """
 
 import logging
+import secrets
+import time
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Iterator, Optional
 
 from fastapi import HTTPException
+from sqlalchemy import func
 from sqlmodel import select
 
 from src.db.communities.communities import Community
-from src.db.communities.discussions import DISCUSSION_VISIBILITY_PUBLIC, Discussion, DiscussionUpdate
+from src.db.communities.discussion_comments import DiscussionComment
+from src.db.communities.discussion_reactions import DiscussionReaction
+from src.db.communities.discussions import (
+    DISCUSSION_VISIBILITY_PRIVATE,
+    DISCUSSION_VISIBILITY_PUBLIC,
+    Discussion,
+    DiscussionUpdate,
+)
 from src.db.communities.programados import (
     FUSO,
     STATUS_PENDENTE,
@@ -33,15 +45,18 @@ from src.db.communities.programados import (
     ScheduledPostUpdate,
     VIA_MCP,
 )
+from src.db.mcp import McpAction
 from src.db.notes import Note, NoteAttachment
 from src.security.rbac import AccessAction, check_resource_access
 from src.services.communities import programados as servico_programados
 from src.services.communities.discussions import edicoes_restantes, update_discussion
+from src.services.communities.moderacao import screen_discussion
 from src.services.communities.moderation import validate_discussion_content
 from src.services.communities.publicacao import eh_lider_do_espaco, ensure_can_post
 from src.services.communities.publicador import request_de_sistema
+from src.services.communities.visibility import set_discussion_visibility
 from src.services.legal.portao import check_legal_access
-from src.services.mcp import imagens
+from src.services.mcp import imagem_por_link, imagens
 from src.services.mcp.config import (
     ESCOPO_AVISOS,
     ESCOPO_CADERNO,
@@ -50,8 +65,16 @@ from src.services.mcp.config import (
     LIMITE_IMAGENS_DIA,
     LIMITE_PUBLICACOES_DIA,
 )
-from src.services.mcp.ferramentas_leitura import MSG_FALHA, MSG_NOTA, MSG_POST
-from src.services.mcp.markdown_tiptap import markdown_para_tiptap
+from src.services.mcp.ferramentas_leitura import (
+    FORMATO_MARKDOWN,
+    MSG_FALHA,
+    MSG_NOTA,
+    MSG_POST,
+    data_hora_brasilia,
+    url_do_post,
+)
+from src.services.mcp.markdown_tiptap import imagens_do_conteudo, markdown_para_tiptap
+from src.services.search.passagens import indexar_discussao_seguro
 from src.services.mcp.servidor import (
     ContextoMcp,
     RecusaMcp,
@@ -75,6 +98,17 @@ MSG_LIMITE_EDICOES = "Limite de edições deste post atingido"
 MSG_AVISO_NOTA = "Este programado deixou de acompanhar a nota e vai sair com o texto revisado."
 MSG_NADA_A_EDITAR = "Informe o que mudar: título, texto ou imagem."
 MSG_SO_PENDENTE_IMAGEM = "Só dá para anexar imagem a um agendamento pendente"
+MSG_IMAGEM_DUPLA = "Envie a imagem em imagem_base64 ou em imagem_url, não nos dois."
+MSG_SEM_IMAGEM = "Envie a imagem em imagem_base64 (com o tipo) ou em imagem_url."
+MSG_IMAGEM_NAO_SAIU = "O post saiu, mas a imagem não pôde ser anexada. Tente de novo com editar_post."
+MSG_IMAGEM_NAO_GUARDADA = "O agendamento foi criado, mas a imagem não pôde ser guardada. Tente de novo com anexar_imagem."
+MSG_ALT_AGENDADO = "O texto alternativo (alt) não fica guardado em post agendado; a imagem sai sem ele."
+
+_DESCRICAO_IMAGEM = (
+    "Imagem: png, jpeg ou webp, até 5 MB, em imagem_base64 (com tipo) ou em imagem_url (link https público, "
+    "baixado pelo Discipulei; endereços internos são recusados), nunca os dois; entra no fim do texto. "
+    "Limite de 10 imagens por dia."
+)
 
 ACOES_PUBLICACAO = ("publicar", "agendar", "aviso")
 ACOES_IMAGEM = ("imagem",)
@@ -139,9 +173,9 @@ def _recusando(nao_encontrado: str) -> Iterator[None]:
         raise RecusaMcp(_mensagem(exc, nao_encontrado)) from None
 
 
-def _tiptap(texto: str) -> str:
+def _tiptap(texto: str, imagens_permitidas: frozenset = frozenset()) -> str:
     try:
-        return markdown_para_tiptap(texto or "")
+        return markdown_para_tiptap(texto or "", imagens_permitidas)
     except ValueError as exc:
         raise RecusaMcp(str(exc)) from None
 
@@ -149,6 +183,25 @@ def _tiptap(texto: str) -> str:
 def _dados_da_imagem(imagem_base64: str, tipo: Optional[str]) -> bytes:
     try:
         return imagens.validar_imagem(imagem_base64, tipo or "")
+    except ValueError as exc:
+        raise RecusaMcp(str(exc)) from None
+
+
+def _so_uma_imagem(imagem_base64: Optional[str], imagem_url: Optional[str]) -> None:
+    if imagem_base64 is not None and imagem_url is not None:
+        raise RecusaMcp(MSG_IMAGEM_DUPLA)
+
+
+async def _baixar(imagem_url: str, tipo: Optional[str]) -> tuple[bytes, str]:
+    try:
+        return await imagem_por_link.baixar_imagem(imagem_url, tipo)
+    except ValueError as exc:  # LinkRecusado e tipo inválido: mensagem em português
+        raise RecusaMcp(str(exc)) from None
+
+
+def _limpa(dados: bytes, tipo: str) -> imagens.ImagemLimpa:
+    try:
+        return imagens.limpar_imagem(dados, tipo)
     except ValueError as exc:
         raise RecusaMcp(str(exc)) from None
 
@@ -216,10 +269,11 @@ async def _arquivo_em_uso(db, chave: str) -> bool:
         return True
 
 
-def _resposta(sp: ScheduledPostRead) -> dict[str, Any]:
+def _resposta(sp: ScheduledPostRead, espaco: str) -> dict[str, Any]:
     saida: dict[str, Any] = {"programado": sp.scheduled_uuid, "status": sp.status}
     if sp.discussion_uuid:
         saida["post"] = sp.discussion_uuid
+        saida["url"] = url_do_post(espaco, sp.discussion_uuid)
     else:
         saida["quando_local"] = sp.publish_at_local
     return saida
@@ -253,7 +307,7 @@ async def _agendar(
         )
     acao = acao_agora if imediato else ("aviso" if dados.is_aviso else "agendar")
     await registrar_acao(db, ctx, acao, lido.scheduled_uuid)
-    return _resposta(lido)
+    return _resposta(lido, espaco)
 
 
 # -- espaços ------------------------------------------------------------------
@@ -292,20 +346,77 @@ async def espacos_onde_posso_publicar() -> list[dict[str, Any]]:
 
 @ferramenta(
     description=(
-        "Publica um post num espaço (código de espaços_onde_posso_publicar). O texto é em Markdown "
-        "(títulos, negrito, itálico, listas, citações, links). Sem 'quando', publica agora; com "
-        "'quando' (AAAA-MM-DDTHH:MM, horário de Brasília, de 5 minutos a 90 dias à frente) agenda. "
-        "Limite de 20 publicações por dia."
+        "Publica um post num espaço (código de espacos_onde_posso_publicar). Sem 'quando', publica agora "
+        "e devolve o código e o endereço (url) do post; com 'quando' (AAAA-MM-DDTHH:MM, horário de "
+        "Brasília, de 5 minutos a 90 dias à frente) agenda. Limite de 20 publicações por dia. "
+        "Pode levar uma imagem na mesma chamada (alt: texto alternativo, opcional; só no post que sai na "
+        "hora). " + _DESCRICAO_IMAGEM + " Texto em " + FORMATO_MARKDOWN
     )
 )
-async def publicar_post(espaco: str, titulo: str, texto: str, quando: Optional[str] = None) -> dict[str, Any]:
+async def publicar_post(
+    espaco: str,
+    titulo: str,
+    texto: str,
+    quando: Optional[str] = None,
+    imagem_base64: Optional[str] = None,
+    imagem_url: Optional[str] = None,
+    tipo: Optional[str] = None,
+    alt: Optional[str] = None,
+) -> dict[str, Any]:
     conteudo = _tiptap(texto)
+    _so_uma_imagem(imagem_base64, imagem_url)
+    dados_imagem = _dados_da_imagem(imagem_base64, tipo) if imagem_base64 is not None else None
     async with sessao() as db:
         ctx = await contexto(db, ESCOPO_PUBLICAR)
         await _exigir_aceite(db, ctx)
         await _conferir_limite(db, ctx, ACOES_PUBLICACAO, LIMITE_PUBLICACOES_DIA)
+        limpa = None
+        if dados_imagem is not None or imagem_url is not None:
+            # Tudo da imagem antes de publicar: recusa não deixa post nem agendamento.
+            await _conferir_limite(db, ctx, ACOES_IMAGEM, LIMITE_IMAGENS_DIA)
+            if imagem_url is not None:
+                dados_imagem, tipo = await _baixar(imagem_url, tipo)
+            limpa = _limpa(dados_imagem, tipo or "")
         dados = ScheduledPostCreate(title=titulo, content=conteudo, label="general")
-        return await _agendar(db, ctx, espaco, dados, quando, "publicar")
+        resposta = await _agendar(db, ctx, espaco, dados, quando, "publicar")
+        if limpa is not None:
+            resposta.update(await _imagem_no_que_saiu(db, ctx, resposta, limpa, tipo or "", alt))
+        return resposta
+
+
+async def _imagem_no_que_saiu(
+    db, ctx: ContextoMcp, resposta: dict[str, Any], limpa: imagens.ImagemLimpa, tipo: str, alt: Optional[str]
+) -> dict[str, Any]:
+    """Imagem de ``publicar_post``: no post que saiu agora (com o alt) ou no agendamento.
+
+    O post (ou o agendamento) já existe: falha aqui só custa a imagem, e a resposta avisa.
+    Não conta como edição do post.
+    """
+    chave: Optional[str] = None
+    try:
+        if "post" in resposta:
+            discussion = (
+                await db.execute(select(Discussion).where(Discussion.discussion_uuid == resposta["post"]))
+            ).scalars().one()
+            conteudo, chave = await imagens.anexar_imagem_com_arquivo(db, discussion, limpa, tipo, None, alt=alt)
+            discussion.content = conteudo
+            db.add(discussion)
+            await db.commit()
+            alvo, extra = resposta["post"], {}
+        else:
+            linha = (
+                await db.execute(select(ScheduledPost).where(ScheduledPost.scheduled_uuid == resposta["programado"]))
+            ).scalars().one()
+            await imagens.guardar_imagem_de_programado(db, linha, limpa, tipo)
+            alvo, extra = resposta["programado"], ({"aviso": MSG_ALT_AGENDADO} if imagens.texto_alternativo(alt) else {})
+    except Exception:
+        logger.exception("Imagem de publicar_post não entrou (%s)", resposta.get("programado"))
+        await db.rollback()
+        if chave is not None and not await _arquivo_em_uso(db, chave):
+            await imagens.apagar_arquivo(chave)
+        return {"imagem_anexada": False, "aviso": MSG_IMAGEM_NAO_SAIU if "post" in resposta else MSG_IMAGEM_NAO_GUARDADA}
+    await registrar_acao(db, ctx, "imagem", alvo)
+    return {"imagem_anexada": True, **extra}
 
 
 @ferramenta(
@@ -341,7 +452,7 @@ async def publicar_nota_do_caderno(nota: str, espaco: str, quando: Optional[str]
     description=(
         "Publica um aviso fixado num espaço (só líderes do espaço) e notifica os membros. Sem 'quando', "
         "publica agora; com 'quando' (AAAA-MM-DDTHH:MM, horário de Brasília) agenda. "
-        "No máximo 3 avisos por dia em cada espaço."
+        "No máximo 3 avisos por dia em cada espaço. Texto em " + FORMATO_MARKDOWN
     )
 )
 async def publicar_aviso(espaco: str, titulo: str, texto: str, quando: Optional[str] = None) -> dict[str, Any]:
@@ -365,7 +476,7 @@ async def publicar_aviso(espaco: str, titulo: str, texto: str, quando: Optional[
         "Edita um post ou aviso agendado que ainda não saiu (código de meus_programados; aviso precisa "
         "da área Avisos): título, texto "
         "(Markdown) e/ou horário (AAAA-MM-DDTHH:MM, Brasília). Se o agendamento vinha de uma nota e "
-        "o texto for trocado, ele deixa de acompanhar a nota."
+        "o texto for trocado, ele deixa de acompanhar a nota. Texto em " + FORMATO_MARKDOWN
     )
 )
 async def editar_programado(
@@ -414,20 +525,27 @@ async def cancelar_programado(programado: str) -> dict[str, Any]:
 
 @ferramenta(
     description=(
-        "Anexa uma imagem (png, jpeg ou webp, até 5 MB, em base64) a um post ou aviso agendado que ainda "
-        "não saiu (aviso precisa da área Avisos); ela entra no fim do texto quando o post for publicado. Limite de 10 imagens por dia."
+        "Anexa uma imagem a um post ou aviso agendado que ainda não saiu (aviso precisa da área Avisos); "
+        "ela entra no fim do texto quando o post for publicado. " + _DESCRICAO_IMAGEM
     )
 )
-async def anexar_imagem(programado: str, imagem_base64: str, tipo: str) -> dict[str, Any]:
-    dados = _dados_da_imagem(imagem_base64, tipo)
+async def anexar_imagem(
+    programado: str, imagem_base64: Optional[str] = None, tipo: Optional[str] = None, imagem_url: Optional[str] = None
+) -> dict[str, Any]:
+    _so_uma_imagem(imagem_base64, imagem_url)
+    if imagem_base64 is None and imagem_url is None:
+        raise RecusaMcp(MSG_SEM_IMAGEM)
+    dados = _dados_da_imagem(imagem_base64, tipo) if imagem_base64 is not None else None
     async with sessao() as db:
         ctx = await _contexto_de_programados(db)
         linha = await _meu_programado(db, ctx, programado)
         if linha.status != STATUS_PENDENTE:
             raise RecusaMcp(MSG_SO_PENDENTE_IMAGEM)
         await _conferir_limite(db, ctx, ACOES_IMAGEM, LIMITE_IMAGENS_DIA)
+        if imagem_url is not None:
+            dados, tipo = await _baixar(imagem_url, tipo)
         try:
-            await imagens.guardar_imagem_de_programado(db, linha, dados, tipo)
+            await imagens.guardar_imagem_de_programado(db, linha, dados, tipo or "")
         except ValueError as exc:
             raise RecusaMcp(str(exc)) from None
         await registrar_acao(db, ctx, "imagem", linha.scheduled_uuid)
@@ -440,8 +558,10 @@ async def anexar_imagem(programado: str, imagem_base64: str, tipo: str) -> dict[
 @ferramenta(
     description=(
         "Edita um post publicado da própria pessoa (código de meus_posts): título, texto (Markdown) e/ou uma "
-        "imagem (png, jpeg ou webp, até 5 MB, em base64, que entra no fim do texto). Tudo numa só "
-        "edição; cada post aceita um número limitado de edições (veja meus_posts)."
+        "imagem (alt: texto alternativo, opcional). " + _DESCRICAO_IMAGEM + " Tudo numa só "
+        "edição; cada post aceita um número limitado de edições (veja meus_posts). O texto novo substitui "
+        "o post inteiro: para mudar só uma parte, parta do texto de ler_post (as imagens que o post já tem, "
+        "linhas ![...](caderno:anexo/...), voltam como imagem). Texto em " + FORMATO_MARKDOWN
     )
 )
 async def editar_post(
@@ -450,10 +570,14 @@ async def editar_post(
     texto: Optional[str] = None,
     imagem_base64: Optional[str] = None,
     tipo: Optional[str] = None,
+    imagem_url: Optional[str] = None,
+    alt: Optional[str] = None,
 ) -> dict[str, Any]:
-    if titulo is None and texto is None and imagem_base64 is None:
+    if titulo is None and texto is None and imagem_base64 is None and imagem_url is None:
         raise RecusaMcp(MSG_NADA_A_EDITAR)
-    conteudo = _tiptap(texto) if texto is not None else None
+    _so_uma_imagem(imagem_base64, imagem_url)
+    if texto is not None:
+        _tiptap(texto)  # texto longo demais: recusa antes de abrir a sessão
     dados = _dados_da_imagem(imagem_base64, tipo) if imagem_base64 is not None else None
     async with sessao() as db:
         ctx = await contexto(db, ESCOPO_POSTS_MEUS)
@@ -471,11 +595,15 @@ async def editar_post(
         ).scalars().first()
         if discussion is None:
             raise RecusaMcp(MSG_POST)
-        if dados is not None:
+        # As imagens que o post já tem voltam como imagem (ida e volta com ler_post).
+        conteudo = _tiptap(texto, imagens_do_conteudo(discussion.content)) if texto is not None else None
+        if dados is not None or imagem_url is not None:
             await _conferir_limite(db, ctx, ACOES_IMAGEM, LIMITE_IMAGENS_DIA)
-        # Antes de gravar qualquer arquivo: a edição precisa poder acontecer.
+        # Antes de gravar (ou baixar) qualquer arquivo: a edição precisa poder acontecer.
         if edicoes_restantes(discussion, ctx.user_id) == 0:
             raise RecusaMcp(MSG_LIMITE_EDICOES)
+        if imagem_url is not None:
+            dados, tipo = await _baixar(imagem_url, tipo)
         arquivo: Optional[str] = None
         try:
             with _recusando(MSG_POST):
@@ -486,7 +614,9 @@ async def editar_post(
                     db,
                 )
             if dados is not None:
-                conteudo, arquivo = await imagens.anexar_imagem_com_arquivo(db, discussion, dados, tipo or "", conteudo)
+                conteudo, arquivo = await imagens.anexar_imagem_com_arquivo(
+                    db, discussion, dados, tipo or "", conteudo, alt=alt
+                )
             with _recusando(MSG_POST):
                 # Uma única chamada: título, texto e imagem contam como uma edição.
                 await update_discussion(
@@ -504,8 +634,218 @@ async def editar_post(
         if dados is not None:
             await registrar_acao(db, ctx, "imagem", post)
         await db.refresh(discussion)
+        espaco_uuid = (
+            await db.execute(select(Community.community_uuid).where(Community.id == discussion.community_id))
+        ).scalar_one()
         return {
             "post": post,
             "titulo": discussion.title,
             "edicoes_restantes": edicoes_restantes(discussion, ctx.user_id),
+            "url": url_do_post(espaco_uuid, post),
         }
+
+
+# -- despublicar e republicar -------------------------------------------------
+#
+# Despublicar usa o mesmo caminho do site (``set_discussion_visibility`` para
+# ``private``, decisão N30): o post sai do feed, do espaço, da busca, do link e
+# das notificações de todo mundo e fica só para o autor, no Caderno; comentários
+# e reações ficam guardados. É em duas chamadas: a primeira só mostra o resumo e
+# devolve um código de confirmação (preso à pessoa, à conexão e ao post, vale
+# uma vez, por :data:`CONFIRMACAO_TTL` segundos); só a segunda, com
+# ``confirmar=true`` e o código, tira do ar. Os códigos ficam em memória, como o
+# limite por minuto (produção roda um processo só): reiniciar a API invalida os
+# pendentes, e basta pedir o resumo de novo.
+#
+# Republicar desfaz só o que o assistente despublicou (há um ``mcp_action`` de
+# despublicar desse post pela pessoa): um post privado que nunca saiu por aqui
+# é do Caderno e fica onde está. Volta como era (mesma data de criação, fixado
+# se estava), sem anunciar nem notificar de novo, sem contar como publicação do
+# dia nem como edição; passa de novo pelos filtros do espaço.
+
+MSG_CONFIRMACAO = (
+    "Confirmação inválida, já usada ou vencida: chame despublicar_post sem confirmar para ver o resumo "
+    "e receber um código novo."
+)
+CONFIRMACAO_TTL = 600
+_MAX_CONFIRMACOES = 1000
+ACOES_DESPUBLICAR = ("despublicar_post", "despublicar_post_fixado")
+
+_confirmacoes: dict[str, tuple[int, int, str, float]] = {}
+
+
+def _agora_monotonico() -> float:
+    return time.monotonic()
+
+
+def limpar_confirmacoes() -> None:
+    _confirmacoes.clear()
+
+
+def _nova_confirmacao(ctx: ContextoMcp, post: str) -> str:
+    agora = _agora_monotonico()
+    for codigo, (*_resto, expira) in list(_confirmacoes.items()):
+        if expira <= agora:
+            del _confirmacoes[codigo]
+    while len(_confirmacoes) >= _MAX_CONFIRMACOES:
+        del _confirmacoes[next(iter(_confirmacoes))]
+    codigo = secrets.token_urlsafe(16)
+    _confirmacoes[codigo] = (ctx.user_id, ctx.connection_id, post, agora + CONFIRMACAO_TTL)
+    return codigo
+
+
+def _usar_confirmacao(ctx: ContextoMcp, post: str, codigo: Optional[str]) -> bool:
+    """Consome o código se for desta pessoa, desta conexão e deste post (e não venceu)."""
+    guardado = _confirmacoes.get(codigo or "")
+    if guardado is None or guardado[:3] != (ctx.user_id, ctx.connection_id, post):
+        return False
+    del _confirmacoes[codigo]
+    return guardado[3] > _agora_monotonico()
+
+
+async def _meu_post_publico(db, ctx: ContextoMcp, post: str) -> Discussion:
+    discussion = (
+        await db.execute(
+            select(Discussion).where(
+                Discussion.discussion_uuid == post,
+                Discussion.author_id == ctx.user_id,
+                Discussion.org_id == ctx.org_id,
+                Discussion.visibility == DISCUSSION_VISIBILITY_PUBLIC,
+            )
+        )
+    ).scalars().first()
+    if discussion is None:
+        raise RecusaMcp(MSG_POST)
+    return discussion
+
+
+async def _contar(db, modelo, discussion_id: int) -> int:
+    return int((await db.execute(
+        select(func.count()).select_from(modelo).where(modelo.discussion_id == discussion_id)
+    )).scalar_one())
+
+
+@ferramenta(
+    description=(
+        "Despublica um post da própria pessoa (código de meus_posts): ele sai do ar para todo mundo (feed, "
+        "espaço, busca, link e notificações) e fica só para ela, no Caderno; comentários e reações ficam "
+        "guardados. Reversível com republicar_post. Em duas chamadas: sem confirmar (ou confirmar=false), "
+        "não muda nada e devolve um resumo (título, espaço, data, comentários, reações, o que acontece, como "
+        "desfazer) e um código de confirmação; mostre o resumo à pessoa e, só com o sim dela, chame de novo "
+        "com confirmar=true e confirmacao=<código> (vale uma vez, para este post, por 10 minutos)."
+    )
+)
+async def despublicar_post(post: str, confirmar: bool = False, confirmacao: Optional[str] = None) -> dict[str, Any]:
+    async with sessao() as db:
+        ctx = await contexto(db, ESCOPO_POSTS_MEUS)
+        await _exigir_aceite(db, ctx)
+        discussion = await _meu_post_publico(db, ctx, post)
+        comunidade = (
+            await db.execute(select(Community).where(Community.id == discussion.community_id))
+        ).scalars().one()
+        if not confirmar:
+            codigo = _nova_confirmacao(ctx, post)
+            expira = datetime.now(_TZ) + timedelta(seconds=CONFIRMACAO_TTL)
+            return {
+                "confirmado": False,
+                "post": post,
+                "titulo": discussion.title,
+                "espaco": comunidade.name,
+                "criado_em": data_hora_brasilia(discussion.creation_date),
+                "comentarios": await _contar(db, DiscussionComment, discussion.id),
+                "reacoes": await _contar(db, DiscussionReaction, discussion.id),
+                "fixado": bool(discussion.is_pinned),
+                "o_que_acontece": (
+                    "O post sai do ar para todo mundo: some do feed, do espaço, da busca, do link e das "
+                    "notificações, e fica só para você, no seu Caderno. Comentários e reações ficam guardados "
+                    "(escondidos enquanto ele estiver fora do ar)."
+                    + (" Ele deixa de ficar fixado até ser republicado." if discussion.is_pinned else "")
+                ),
+                "como_desfazer": (
+                    f"republicar_post com post={post}: volta como estava (mesma data, comentários e reações), "
+                    "sem notificar ninguém de novo e sem contar como publicação nem como edição."
+                ),
+                "confirmacao": codigo,
+                "expira_em": expira.isoformat(timespec="seconds"),
+                "para_confirmar": "Chame despublicar_post de novo com confirmar=true e este código em confirmacao.",
+            }
+        if not _usar_confirmacao(ctx, post, confirmacao):
+            raise RecusaMcp(MSG_CONFIRMACAO)
+        fixado = bool(discussion.is_pinned)
+        with _recusando(MSG_POST):
+            await set_discussion_visibility(request_de_sistema(), post, DISCUSSION_VISIBILITY_PRIVATE, ctx.user, db)
+        await registrar_acao(db, ctx, ACOES_DESPUBLICAR[1] if fixado else ACOES_DESPUBLICAR[0], post)
+        return {
+            "confirmado": True,
+            "post": post,
+            "status": "despublicado",
+            "como_desfazer": f"republicar_post com post={post}",
+        }
+
+
+@ferramenta(
+    description=(
+        "Republica um post que o assistente despublicou (despublicar_post): ele volta ao ar como estava "
+        "(mesma data, fixado se estava, comentários e reações), sem notificar ninguém de novo e sem contar "
+        "como publicação do dia nem como edição. Só posts da própria pessoa."
+    )
+)
+async def republicar_post(post: str) -> dict[str, Any]:
+    async with sessao() as db:
+        ctx = await contexto(db, ESCOPO_POSTS_MEUS)
+        await _exigir_aceite(db, ctx)
+        discussion = (
+            await db.execute(
+                select(Discussion).where(
+                    Discussion.discussion_uuid == post,
+                    Discussion.author_id == ctx.user_id,
+                    Discussion.org_id == ctx.org_id,
+                    Discussion.visibility == DISCUSSION_VISIBILITY_PRIVATE,
+                )
+            )
+        ).scalars().first()
+        ultima = None
+        if discussion is not None:
+            ultima = (
+                await db.execute(
+                    select(McpAction.action)
+                    .where(
+                        McpAction.user_id == ctx.user_id,
+                        McpAction.target_uuid == post,
+                        McpAction.action.in_(list(ACOES_DESPUBLICAR)),  # type: ignore[attr-defined]
+                    )
+                    .order_by(McpAction.id.desc())  # type: ignore[union-attr]
+                    .limit(1)
+                )
+            ).scalars().first()
+        # Privado que não saiu por aqui é do Caderno: a mesma resposta de um post que não existe.
+        if discussion is None or ultima is None:
+            raise RecusaMcp(MSG_POST)
+        comunidade = (
+            await db.execute(select(Community).where(Community.id == discussion.community_id))
+        ).scalars().one()
+        with _recusando(MSG_POST):
+            # As mesmas regras de publicar no espaço, mas sem anunciar nem notificar de novo.
+            await check_resource_access(
+                request_de_sistema(), db, ctx.user, comunidade.community_uuid, AccessAction.READ
+            )
+            await validate_discussion_content(discussion.title, discussion.content or "", comunidade.id, db)
+            await ensure_can_post(db, ctx.user_id, comunidade)
+        discussion.visibility = DISCUSSION_VISIBILITY_PUBLIC
+        discussion.update_date = str(datetime.now())
+        if ultima == ACOES_DESPUBLICAR[1]:
+            discussion.is_pinned = True
+        db.add(discussion)
+        await screen_discussion(db, discussion)
+        await db.commit()
+        await db.refresh(discussion)
+        await indexar_discussao_seguro(db, discussion)
+        await registrar_acao(db, ctx, "republicar_post", post)
+        saida: dict[str, Any] = {
+            "post": post,
+            "status": "publicado",
+            "url": url_do_post(comunidade.community_uuid, post),
+        }
+        if discussion.moderation_state is not None:
+            saida["aviso"] = "O post voltou, mas o filtro do espaço o mandou para revisão da equipe."
+        return saida

@@ -110,7 +110,8 @@ class McpAction(SQLModel, table=True):
     )
     user_id: int = Field(sa_column=Column(Integer, nullable=False))
     org_id: int = Field(sa_column=Column(Integer, nullable=False))
-    # publicar, agendar, aviso, editar_post, editar_programado, cancelar_programado, imagem
+    # publicar, agendar, aviso, editar_post, editar_programado, cancelar_programado, imagem,
+    # despublicar_post (despublicar_post_fixado se estava fixado), republicar_post
     action: str = Field(sa_column=Column(String(30), nullable=False))
     target_uuid: Optional[str] = Field(default=None, sa_column=Column(String(64), nullable=True))
     created_at: str = Field(default="", sa_column=Column(String(40), nullable=False, default=""))

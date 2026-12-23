@@ -166,3 +166,73 @@ def test_markdown_export_marca_texto_e_cor():
         '==graça== e <mark data-cor="azul">fé</mark> e <span data-cor="rosa">paz</span> e '
         '<span data-cor="verde"><mark data-cor="grafite">**amor**</mark></span> e x==z==\n'
     )
+
+
+# --- Markdown limpo (relatório do conector MCP, 23/12/2026) -------------------
+
+_VAZIO = {"type": "paragraph"}
+
+
+def _q(*filhos):
+    return {"type": "blockquote", "content": list(filhos)}
+
+
+def _t(texto, *marcas):
+    no = {"type": "text", "text": texto}
+    if marcas:
+        no["marks"] = [{"type": m} if isinstance(m, str) else m for m in marcas]
+    return no
+
+
+class TestMarkdownLimpo:
+    def test_citacao_licenciada_guarda_so_a_referencia(self):
+        """NVI/ARA...: o editor grava só a linha da referência (o texto é ao vivo)."""
+        assert tiptap_to_markdown(_doc(_q(_p("— Mateus 5:3 (NVI)")))) == "> — Mateus 5:3 (NVI)\n"
+
+    def test_citacao_aberta_sai_com_texto_e_referencia(self):
+        doc = _doc(_q(_p("Bem-aventurados os pobres em espírito"), _p("— Mateus 5:3 (BLIVRE)")))
+        assert tiptap_to_markdown(doc) == (
+            "> Bem-aventurados os pobres em espírito\n>\n> — Mateus 5:3 (BLIVRE)\n"
+        )
+
+    def test_citacao_dentro_de_citacao_sai_separada(self):
+        """Citação inserida dentro de outra (e parágrafos vazios): blocos separados, sem ``> >``."""
+        doc = _doc(_q(_q(_p("— João 1:1 (NVI)")), _VAZIO, _VAZIO, _p("— Isaías 43:9-13 (NVI)"), _VAZIO))
+        assert tiptap_to_markdown(doc) == "> — João 1:1 (NVI)\n\n> — Isaías 43:9-13 (NVI)\n"
+
+    def test_citacoes_vizinhas_com_vazios_entre_elas(self):
+        doc = _doc(_q(_p("— João 1:1 (NVI)")), _VAZIO, _VAZIO, _q(_VAZIO, _p("— Salmos 23 (ARA)")))
+        assert tiptap_to_markdown(doc) == "> — João 1:1 (NVI)\n\n> — Salmos 23 (ARA)\n"
+
+    def test_paragrafos_vazios_nao_viram_linhas_em_branco(self):
+        doc = _doc(_p("um"), _VAZIO, _VAZIO, _VAZIO, _p("dois"), _VAZIO)
+        assert tiptap_to_markdown(doc) == "um\n\ndois\n"
+
+    def test_titulo_vazio_some(self):
+        doc = _doc(
+            {"type": "heading", "attrs": {"level": 3}},
+            {"type": "heading", "attrs": {"level": 2}, "content": [_t("  ")]},
+            {"type": "heading", "attrs": {"level": 2}, "content": [_t("Oração")]},
+            _VAZIO,
+        )
+        assert tiptap_to_markdown(doc) == "## Oração\n"
+
+    def test_espacos_ficam_fora_das_marcas(self):
+        doc = _doc({"type": "paragraph", "content": [
+            _t("Desejem o "), _t("leite espiritual puro ", "italic"), _t("da palavra,"),
+            _t(" com fé ", "bold"), _t("e"), _t(" ", "italic"), _t(" riscado", "strike"), _t("."),
+        ]})
+        assert tiptap_to_markdown(doc) == "Desejem o *leite espiritual puro* da palavra, **com fé** e  ~~riscado~~.\n"
+
+    def test_marca_texto_em_html_sempre_com_a_cor(self):
+        """Opção do MCP: um formato só, ``<mark data-cor>`` (o .md exportado segue com ``==``)."""
+        doc = _doc({"type": "paragraph", "content": [
+            _t("graça", {"type": "highlight", "attrs": {"cor": "verde"}}), _t(" e "),
+            _t("fé ", {"type": "highlight", "attrs": {"cor": "azul"}}), _t("e "),
+            _t("paz", {"type": "highlight"}),
+        ]})
+        assert tiptap_to_markdown(doc, marca_html=True) == (
+            '<mark data-cor="verde">graça</mark> e <mark data-cor="azul">fé</mark> e '
+            '<mark data-cor="verde">paz</mark>\n'
+        )
+        assert tiptap_to_markdown(doc) == '==graça== e <mark data-cor="azul">fé</mark> e ==paz==\n'

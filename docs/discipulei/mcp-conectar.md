@@ -18,6 +18,18 @@ Só pode conectar um assistente quem é maior de 18 anos, aceitou o termo da com
 - Até 20 publicações por dia.
 - Até 10 imagens por dia.
 
+## Imagens
+
+O assistente pode anexar uma imagem (png, jpeg ou webp, até 5 MB) enviando o arquivo ou um link `https://` público. Pelo link, o Discipulei baixa a imagem; links para endereços internos (da rede da própria empresa, do computador etc.) são recusados.
+
+## Despublicar e republicar um post
+
+O assistente pode tirar do ar um post seu com **despublicar_post**. Antes, ele mostra um resumo (título, espaço, data, quantos comentários e reações, o que vai acontecer e como desfazer) e só despublica depois que você confirmar; a confirmação vale para aquele post, uma vez, por 10 minutos.
+
+Despublicado, o post some do feed, do espaço, da busca, do link e das notificações de todo mundo, e fica só para você, no seu Caderno. Os comentários e as reações ficam guardados.
+
+Para desfazer, o assistente usa **republicar_post**: o post volta como estava (mesma data, fixado se estava, com os comentários e as reações), sem notificar ninguém de novo e sem contar como publicação do dia nem como edição. O assistente só republica o que ele mesmo despublicou e nunca mexe em posts de outras pessoas.
+
 ## Avisos
 
 Só líderes podem criar avisos pelo assistente. Para os demais membros, essa opção não aparece.
