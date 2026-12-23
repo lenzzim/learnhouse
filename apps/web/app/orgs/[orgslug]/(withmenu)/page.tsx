@@ -3,6 +3,9 @@ import { getOrganizationContextInfo } from '@services/organizations/orgs'
 import { getOrgSeoConfig, buildPageTitle } from '@/lib/seo/utils'
 import { getServerCanonicalUrl } from '@/lib/seo/utils.server'
 import { imagensOg } from '@/lib/discipulei/og.server'
+import { getServerSession } from '@/lib/auth/server'
+import { obterVitrine, type AreaVitrine } from '@services/communities/vitrine'
+import EntradaVisitante from '@components/Discipulei/Entrada/EntradaVisitante'
 import HomeClient from './home-client'
 
 type MetadataProps = {
@@ -69,7 +72,26 @@ export async function generateMetadata(props: MetadataProps): Promise<Metadata> 
 
 const OrgHomePage = async (params: any) => {
   const orgslug = (await params.params).orgslug
-  return <HomeClient orgslug={orgslug} />
+
+  // N59: sem sessão, a página de entrada (o que é o Discipulei, as áreas da
+  // vitrine, Entrar/Criar conta) fica em cima e os cursos embaixo. Quem tem o
+  // cookie de sessão nem chega aqui (proxy.ts leva para /hoje).
+  const session = await getServerSession()
+  if (session) return <HomeClient orgslug={orgslug} />
+
+  let areas: AreaVitrine[] = []
+  try {
+    const org = await getOrganizationContextInfo(orgslug, { revalidate: 120, tags: ['organizations'] })
+    areas = await obterVitrine(org?.id)
+  } catch {
+    areas = []
+  }
+  return (
+    <>
+      <EntradaVisitante orgslug={orgslug} areas={areas} />
+      <HomeClient orgslug={orgslug} />
+    </>
+  )
 }
 
 export default OrgHomePage

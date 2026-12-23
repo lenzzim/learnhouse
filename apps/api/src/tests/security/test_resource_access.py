@@ -303,8 +303,10 @@ class TestResourceAccessChecker:
 
         decision = await checker.check_access("community_123", AccessAction.READ)
 
-        assert decision.allowed is True
-        assert decision.via_public is True
+        # N59: comunidade só com login — o visitante não lê nem a pública.
+        assert decision.allowed is False
+        assert decision.via_public is False
+        assert "requires login" in decision.reason.lower()
 
 
 class TestCheckResourceAccessFunction:

@@ -234,4 +234,9 @@ class SharedPostRead(SQLModel):
     excerpt: str
     truncated: bool = True
     label: Optional[str] = None
+    # N59: só com a leitura completa valendo (opção do autor, post ainda
+    # compartilhável e autor ainda adulto). ``content`` é o conteúdo salvo do
+    # post como está (JSON do editor ou HTML antigo); senão, ``None``.
+    leitura_completa: bool = False
+    content: Optional[str] = None
     creation_date: str = ""

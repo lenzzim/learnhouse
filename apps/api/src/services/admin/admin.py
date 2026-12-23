@@ -2436,6 +2436,33 @@ async def export_user_data(
     }
 
 
+def scrub_user_fields(user: User, now: str) -> None:
+    """Troca os dados pessoais da linha ``user`` por marcadores.
+
+    Usada por ``anonymize_user`` e pela exclusão completa da conta (N60).
+    """
+    # example.com is reserved by RFC 2606 and has no MX record, so the address
+    # is undeliverable while still being a well-formed one. The previous
+    # ".local" is a special-use name that email-validator rejects; rows scrubbed
+    # before this change still carry it, which is why UserRead has to tolerate
+    # stored addresses rather than re-validate them.
+    user.email = f"deleted-user-{user.id}@anonymized.example.com"
+    user.username = f"deleted_user_{user.id}"
+    user.first_name = "Deleted"
+    user.last_name = "User"
+    user.avatar_image = ""
+    user.bio = ""
+    user.details = {}
+    user.profile = {}
+    user.password = ""
+    user.email_verified = False
+    user.email_verified_at = None
+    user.last_login_ip = None
+    user.signup_method = "anonymized"
+    user.birth_month = None
+    user.update_date = now
+
+
 async def anonymize_user(
     token_user: APITokenUser,
     user_id: int,
@@ -2454,13 +2481,8 @@ async def anonymize_user(
 
     user = await _get_user_in_org(user_id, token_user.org_id, db_session)
 
-    # example.com is reserved by RFC 2606 and has no MX record, so the address
-    # is undeliverable while still being a well-formed one. The previous
-    # ".local" is a special-use name that email-validator rejects; rows scrubbed
-    # before this change still carry it, which is why UserRead has to tolerate
-    # stored addresses rather than re-validate them.
+    # Mesmo marcador que ``scrub_user_fields`` grava (ver o comentário de lá).
     placeholder_email = f"deleted-user-{user_id}@anonymized.example.com"
-    placeholder_username = f"deleted_user_{user_id}"
 
     existing_tokens = (await db_session.execute(
         select(APIToken).where(
@@ -2471,21 +2493,7 @@ async def anonymize_user(
     for token in existing_tokens:
         await db_session.delete(token)
 
-    user.email = placeholder_email
-    user.username = placeholder_username
-    user.first_name = "Deleted"
-    user.last_name = "User"
-    user.avatar_image = ""
-    user.bio = ""
-    user.details = {}
-    user.profile = {}
-    user.password = ""
-    user.email_verified = False
-    user.email_verified_at = None
-    user.last_login_ip = None
-    user.signup_method = "anonymized"
-    user.birth_month = None
-    user.update_date = str(datetime.now())
+    scrub_user_fields(user, str(datetime.now()))
     db_session.add(user)
 
     # Pessoas visiveis (N55): o aceite e o mes de nascimento sao dado pessoal;

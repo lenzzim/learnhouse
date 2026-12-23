@@ -46,6 +46,10 @@ class UserAuditEventType:
     # Achievements
     CERTIFICATE_CLAIMED = "certificate_claimed"
 
+    # Conta (N60): exclusão completa concluída por um administrador. É o único
+    # evento que fica com o id da pessoa depois da exclusão.
+    ACCOUNT_DELETED = "account_deleted"
+
     # NOTE: code submissions and community participation (discussions, comments,
     # votes, reactions) are NOT mirrored here — their own tables are already
     # append-only and permanent, so the dossier reads them directly.

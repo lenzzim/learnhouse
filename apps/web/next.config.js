@@ -100,6 +100,12 @@ const nextConfig = {
       },
     ],
   },
+  // Discipulei (N60): os textos legais em markdown sao lidos do disco em runtime;
+  // sem isto o standalone nao os copiaria para a imagem.
+  outputFileTracingIncludes: {
+    '/orgs/[orgslug]/termos': ['./content/legal/**'],
+    '/orgs/[orgslug]/privacidade': ['./content/legal/**'],
+  },
   experimental: {
     optimizePackageImports: [
       '@phosphor-icons/react',

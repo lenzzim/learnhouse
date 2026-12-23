@@ -145,6 +145,7 @@ export default function PerfilPessoa({ id, orgslug }: { id: string; orgslug: str
                 aoMudar={(novo) => {
                   queryClient.setQueryData(chave, novo)
                   queryClient.invalidateQueries({ queryKey: ['social', 'feed-seguindo'] })
+                  queryClient.invalidateQueries({ queryKey: ['social', 'sugeridas'] })
                 }}
               />
             )}

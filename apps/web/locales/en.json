@@ -393,10 +393,11 @@
     "invite_required_desc": "An invite code is required to join {{org}}",
     "invite_code": "Invite Code",
     "validate_invite": "Validate Invite",
-    "terms_text": "By continuing, you agree to LearnHouse's",
-    "terms_of_service": "Terms of Service",
+    "terms_text": "By continuing, you agree to Discipulei's",
+    "terms_of_service": "Terms of use",
     "and": "and",
-    "privacy_policy": "Privacy Policy",
+    "privacy_policy": "Privacy policy",
+    "terms_suffix": "",
     "source_code": "Source code",
     "image_title_forgot": "Reset your password.",
     "image_subtitle_forgot": "We'll help you get back into your account in no time.",
@@ -959,7 +960,7 @@
     "sort_name": "Name (A–Z)",
     "fixado": "Pinned",
     "audiencia": {
-      "open": "Open to everyone",
+      "open": "Open to all members",
       "members": "Members only",
       "group": "Only {{grupos}}"
     },
@@ -968,7 +969,46 @@
     "sort_recent": "Most recent",
     "view_grid": "Grid view",
     "view_list": "List view",
-    "acoes_comunidade": "Community actions"
+    "acoes_comunidade": "Community actions",
+    "secoes": {
+      "comunidade": "Community",
+      "discipulos": "Disciples",
+      "homens_mulheres": "Men and Women",
+      "desafios": "Challenges"
+    },
+    "cores": {
+      "areia": "Sand",
+      "oliva": "Olive",
+      "ceu": "Sky",
+      "terra": "Earth",
+      "vinho": "Wine",
+      "mel": "Honey",
+      "pedra": "Stone",
+      "musgo": "Moss"
+    },
+    "icones": {
+      "book-open": "Open book",
+      "heart-handshake": "Heart and hands",
+      "message-circle-question": "Question",
+      "sun": "Sun",
+      "users": "People",
+      "calendar": "Calendar",
+      "pen-line": "Pen",
+      "church": "Church",
+      "flame": "Flame",
+      "sprout": "Sprout",
+      "compass": "Compass",
+      "library": "Library",
+      "scroll-text": "Scroll",
+      "mountain": "Mountain",
+      "star": "Star",
+      "trophy": "Trophy",
+      "flag": "Flag",
+      "hand-heart": "Hand and heart",
+      "lightbulb": "Light bulb",
+      "megaphone": "Megaphone"
+    },
+    "sort_ordem": "Area order"
   },
   "boards": {
     "boards": "Boards",
@@ -2794,7 +2834,20 @@
             "description_placeholder": "Describe what this community is about",
             "public_label": "Public Community",
             "public_description": "Make this community visible to everyone",
-            "characters_left": "{{count}} characters left"
+            "characters_left": "{{count}} characters left",
+            "area_title": "Area organization",
+            "area_description": "How the area appears in the community list and on the entry page.",
+            "secao_label": "Section",
+            "secao_auto": "Automatic (by access)",
+            "ordem_label": "Order",
+            "ordem_hint": "Lower comes first. Empty goes last.",
+            "frase_label": "Tagline",
+            "frase_placeholder": "One line that explains the area",
+            "icone_label": "Icon",
+            "cor_label": "Color",
+            "nenhum": "None",
+            "nenhuma": "None",
+            "capa_previa": "Default cover preview (used when no image is uploaded)"
           },
           "toasts": {
             "updating": "Updating community...",
@@ -7482,7 +7535,15 @@
       "so_membros": "The People page is only for members of this community. Please sign in.",
       "nao_encontrada": "This person isn't on the People page.",
       "posts_de": "Posts by {{nome}}",
-      "sem_posts": "No public posts you can read."
+      "sem_posts": "No public posts you can read.",
+      "sugeridas": {
+        "titulo": "Suggested for you",
+        "regiao": "Suggested for you",
+        "motivo_followed_by_following": "Someone people you follow also follow",
+        "motivo_new_member": "New around here",
+        "motivo_shared_space": "You share some of the same spaces",
+        "motivo_outro": "Could be someone to get to know"
+      }
     },
     "reacoes": {
       "rotulo": "Reactions",
@@ -7676,6 +7737,13 @@
     "permitir": "Allow sharing outside the community",
     "permitir_ajuda": "People with the link see the title, your name and an excerpt. The full post is only for those who sign in.",
     "erro_permissao": "Couldn't change sharing.",
+    "leitura": {
+      "titulo": "Allow full reading for people without an account",
+      "ajuda": "Anyone with the link will read the whole post.",
+      "erro_autor_nao_adulto": "This option is only available to adult authors.",
+      "erro_nao_compartilhavel": "This post cannot be shared outside the community.",
+      "erro": "Couldn't change full reading."
+    },
     "publico": {
       "rotulo": "Community post",
       "por": "by {{nome}}",
@@ -7683,7 +7751,11 @@
       "entrar": "Sign in",
       "criar_conta": "Create account",
       "logado_titulo": "You're already signed in.",
-      "ler_completo": "Read the full post"
+      "ler_completo": "Read the full post",
+      "convite_comentar": "Sign in or create your account to comment",
+      "indisponivel_titulo": "Couldn't open this right now",
+      "indisponivel_texto": "Lots of people opening it at once, or a brief hiccup on our side. Please try again in a moment.",
+      "tentar_de_novo": "Try again"
     }
   },
   "agenda": {
@@ -7783,7 +7855,7 @@
       "regiao_obrigatoria": "Choose the region for the in-person event.",
       "cidade": "City",
       "bairro": "Neighborhood (optional)",
-      "bairro_dica": "Visible to everyone, including visitors.",
+      "bairro_dica": "Visible to everyone who is signed in.",
       "endereco": "Exact address",
       "endereco_dica": "Only people who RSVP \"Going\" can see it (plus you, the team and admins).",
       "vagas": "Spots (optional)",
@@ -8032,5 +8104,114 @@
     "aviso": "New announcement in {{espaco}}",
     "aviso_generico": "New announcement in your space",
     "programado_falhou": "Your scheduled post “{{titulo}}” was not published"
+  },
+  "entrada": {
+    "rotulo": "Christian community",
+    "titulo": "Discipulei is a place to read the Bible, write what God is saying and walk together with other disciples.",
+    "descricao": "Community conversations are for people with an account. Sign in or create yours to read, post and pray together.",
+    "entrar": "Sign in",
+    "criar_conta": "Create account",
+    "areas_titulo": "Community areas",
+    "areas_descricao": "Each area has its own topic. Sign in to see the conversations.",
+    "convite_fim": "Ready to join in?",
+    "sessao_titulo": "We couldn't renew your session",
+    "sessao_descricao": "Sign in again to pick up where you left off."
+  },
+  "legal": {
+    "titulo_termos": "Terms of use",
+    "titulo_privacidade": "Privacy policy",
+    "versao_vigente": "Version {versao} · in force since {data}",
+    "voltar": "Back to Discipulei",
+    "portao": {
+      "titulo": "Before you continue",
+      "corpo": "Discipulei has its own terms of use and privacy policy. Read and accept them to use the community and the Notebook.",
+      "aceitar": "Accept and continue",
+      "enviando": "Sending…",
+      "agora_nao": "Not now",
+      "sair": "Sign out",
+      "erro": "Could not record your acceptance. Please try again."
+    },
+    "bloqueio": {
+      "titulo": "Your account is paused",
+      "corpo": "Based on the birth date provided, you are not 16 yet, the minimum age to use Discipulei. Your account and notes are kept safe and work again when you turn 16. If you prefer, you can request deletion of your account.",
+      "pedir_exclusao": "Request deletion of my account",
+      "sair": "Sign out"
+    },
+    "campos": {
+      "nascimento": "Month and year of birth",
+      "nascimento_ajuda": "You must be 16 or older.",
+      "aceite": "I have read and accept the {termos} and the {privacidade}.",
+      "fe": "I authorize Discipulei to process data about my faith — what I write in notes, posts and challenges — so the app can work. It is sensitive data under the LGPD (art. 11). Without this authorization the app cannot be used.",
+      "selecione": "Select"
+    },
+    "erros": {
+      "mes_obrigatorio": "Enter your month and year of birth.",
+      "menor_16": "You must be 16 or older to use Discipulei.",
+      "aceite_obrigatorio": "Accept the Terms of use and the Privacy policy to continue.",
+      "fe_obrigatoria": "Without authorization to process faith data the app cannot be used.",
+      "terms_acceptance_required": "You must accept the current Terms of use and Privacy policy.",
+      "account_blocked_age": "This account is blocked because it does not meet the minimum age of 16.",
+      "terms_version_outdated": "The terms have changed. Reload the page and accept the current version.",
+      "faith_consent_required": "Authorization to process faith data is required.",
+      "birth_month_required": "Enter your month and year of birth.",
+      "under_min_age": "You must be 16 or older to create an account.",
+      "deletion_forbidden": "You are not allowed to complete this deletion.",
+      "deletion_not_pending": "This deletion request is no longer pending.",
+      "deletion_confirmation_mismatch": "The username you typed does not match.",
+      "deletion_request_not_found": "Deletion request not found.",
+      "user_not_found": "User not found."
+    },
+    "exclusao": {
+      "titulo": "Delete my account",
+      "texto": "An administrator reviews the request. Once it is completed, we erase everything that is yours: notes, posts, comments, reactions, images and profile. This cannot be undone.",
+      "pedir": "Request deletion of my account",
+      "enviado_em": "Request sent on {{data}}.",
+      "cancelar": "Cancel request",
+      "dialogo_titulo": "Request account deletion",
+      "confirmar": "Send request",
+      "voltar": "Back",
+      "enviando": "Sending…",
+      "pedido_enviado": "Deletion request sent.",
+      "pedido_cancelado": "Deletion request canceled.",
+      "erro": "Could not complete the action. Please try again.",
+      "carregando": "Loading…",
+      "entrar": "Sign in to request",
+      "sem_acesso": "Cannot access your account? Write to [DONO: e-mail de contato].",
+      "prazo": "Deletion is completed within [DONO: prazo da exclusão — proposta 15 dias].",
+      "como_funciona": "How it works",
+      "passo_1": "Sign in and request deletion. You can cancel the request until it is completed.",
+      "passo_2": "An administrator of the organization reviews the request.",
+      "passo_3": "Once completed, we erase everything that is yours: notes, posts, comments, reactions, images and profile. This cannot be undone.",
+      "descricao_pagina": "How to request deletion of your account and data on Discipulei."
+    },
+    "admin": {
+      "titulo": "Deletion requests",
+      "descricao": "People who asked to delete their account. Completing erases everything that is theirs and cannot be undone.",
+      "abas": {
+        "pending": "Pending",
+        "done": "Completed",
+        "canceled": "Canceled"
+      },
+      "vazio_pending": "No pending requests.",
+      "vazio_done": "No completed requests.",
+      "vazio_canceled": "No canceled requests.",
+      "pedido_em": "Requested on {{data}}",
+      "concluido_em": "Completed on {{data}}",
+      "cancelado_em": "Canceled on {{data}}",
+      "concluir": "Complete deletion",
+      "dialogo_titulo": "Complete deletion of {{nome}}",
+      "aviso": "This erases everything that belongs to this person and cannot be undone.",
+      "digite": "Type {{username}} to confirm",
+      "confirmar": "Erase everything and complete",
+      "cancelar": "Cancel",
+      "concluindo": "Completing…",
+      "feito": "Deletion completed.",
+      "erro": "Could not complete the deletion. Please try again.",
+      "erro_carregar": "Could not load the requests.",
+      "sem_permissao": "Only organization administrators can see this queue.",
+      "paginas": "Pages",
+      "anterior": "Previous",
+      "proxima": "Next"
+    }
   }
 }

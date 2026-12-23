@@ -69,6 +69,9 @@ _SET_NULL_ALLOWED = {
     ("playground", "created_by"),
     ("activity", "last_modified_by_id"),
     ("activityversion", "created_by_id"),
+    # Admin who concluded an account deletion request (N60): the request is
+    # the record that the deletion happened, so it outlives the admin.
+    ("account_deletion_request", "concluded_by"),
     # The demo state row deliberately outlives its organization so the next
     # provision can read last_error and bundle_version off it.
     ("demo_state", "org_id"),

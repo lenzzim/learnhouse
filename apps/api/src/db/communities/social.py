@@ -78,6 +78,7 @@ class CommunityProfileConsent(SQLModel, table=True):
     version: int = Field(sa_column=Column(Integer, nullable=False))
     accepted_at: str = Field(default="", sa_column=Column(String(40), nullable=False, default="", server_default=""))
     revoked_at: Optional[str] = Field(default=None, sa_column=Column(String(40), nullable=True))
+    first_accepted_at: Optional[str] = Field(default=None, sa_column=Column(String(40), nullable=True))
 
 
 class UserFollow(SQLModel, table=True):
@@ -191,6 +192,12 @@ class PersonRead(SQLModel):
     follower_count: Optional[int] = None
 
 
+class SuggestionRead(PersonRead):
+    """Pessoa sugerida + o único motivo (sem nomear quem ou qual espaço)."""
+
+    reason: Literal["followed_by_following", "new_member", "shared_space"]
+
+
 class MentionCandidate(SQLModel):
     user_uuid: str
     username: str
@@ -228,6 +235,12 @@ class FaithShareState(SQLModel):
     eligible: bool = False
     disabled_by_author: bool = False
     can_toggle: bool = False
+    # N59: a opção "leitura completa" ligada. Valor real só para o autor do
+    # post; para qualquer outra pessoa é sempre ``False``.
+    leitura_completa: bool = False
+    # N59 (§10.5): por que o autor não pode ligar a leitura completa
+    # ("AUTOR_NAO_ADULTO") ou None. Só para o autor; para os outros, None.
+    leitura_completa_bloqueio: Optional[str] = None
 
 
 class FaithReactionsRead(SQLModel):

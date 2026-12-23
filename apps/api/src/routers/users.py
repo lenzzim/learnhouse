@@ -35,7 +35,6 @@ from src.services.users.users import (
     create_user,
     create_user_with_invite,
     create_user_without_org,
-    delete_user_by_id,
     get_user_session,
     read_user_by_id,
     read_user_by_uuid,
@@ -45,6 +44,7 @@ from src.services.users.users import (
     update_user_password,
 )
 from src.services.courses.courses import get_user_courses
+from src.services.legal.aceite import record_signup_acceptance, validate_signup_legal
 
 _get_redis_client = _get_redis_pool_client
 
@@ -210,7 +210,10 @@ async def api_create_user_with_orgid(
             detail="You need an invite to join this organization",
         )
     else:
-        return await create_user(request, db_session, current_user, user_object, org_id)
+        validate_signup_legal(user_object)
+        created = await create_user(request, db_session, current_user, user_object, org_id)
+        await record_signup_acceptance(db_session, created.id, user_object)
+        return created
 
 
 @router.post(
@@ -258,9 +261,12 @@ async def api_create_user_with_orgid_and_invite(
         await get_org_join_mechanism(request, org_id, current_user, db_session)
         == "inviteOnly"
     ):
-        return await create_user_with_invite(
+        validate_signup_legal(user_object)
+        created = await create_user_with_invite(
             request, db_session, current_user, user_object, org_id, invite_code
         )
+        await record_signup_acceptance(db_session, created.id, user_object)
+        return created
     else:
         raise HTTPException(
             status_code=403,
@@ -289,7 +295,12 @@ async def api_create_user_without_org(
     """
     Create User
     """
-    return await create_user_without_org(request, db_session, current_user, user_object)
+    validate_signup_legal(user_object)
+    created = await create_user_without_org(
+        request, db_session, current_user, user_object
+    )
+    await record_signup_acceptance(db_session, created.id, user_object)
+    return created
 
 
 @router.get(
@@ -746,32 +757,6 @@ async def api_change_password_with_reset_code_platform(
     return await change_password_with_reset_code_platform(
         request, db_session, current_user, body.new_password, email, body.reset_code
     )
-
-
-@router.delete(
-    "/user_id/{user_id}",
-    tags=["users"],
-    summary="Delete user",
-    description="Delete a user by ID. Invalidates the user's cached session so stale session data is not served.",
-    responses={
-        200: {"description": "User deleted successfully."},
-        403: {"description": "Caller cannot delete this user"},
-        404: {"description": "User not found"},
-    },
-)
-async def api_delete_user(
-    *,
-    request: Request,
-    db_session: AsyncSession = Depends(get_db_session),
-    current_user: PublicUser = Depends(get_current_user),
-    user_id: int,
-):
-    """
-    Delete User
-    """
-    result = await delete_user_by_id(request, db_session, current_user, user_id)
-    _invalidate_session_cache(user_id)
-    return result
 
 
 @router.get(
