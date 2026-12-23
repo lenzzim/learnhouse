@@ -1,6 +1,7 @@
 import { getUriWithOrg, getAPIUrl } from '@services/config/config'
 import { dispatchAuthExpired } from '@/lib/auth/events'
 import { hasSessionMarker } from '@services/auth/sessionMarker'
+import { CODIGOS_PORTAO, EVENTO_PORTAO_LEGAL } from '@/lib/discipulei/legal'
 
 /**
  * Validates that a URL is a safe API URL by checking it starts with the configured API base URL.
@@ -211,6 +212,15 @@ export const errorHandling = async (res: any) => {
     const error: any = new Error(message)
     error.status = res.status
     error.detail = detail
+    // Portão legal (N60): 403 com código de aceite pendente / idade bloqueada
+    // avisa a casca do app, que mostra a tela de aceite. O erro segue sendo lançado.
+    if (
+      typeof window !== 'undefined' &&
+      res.status === 403 &&
+      (CODIGOS_PORTAO as readonly string[]).includes(detail?.code)
+    ) {
+      window.dispatchEvent(new CustomEvent(EVENTO_PORTAO_LEGAL, { detail: { code: detail.code } }))
+    }
     // Only treat a 401 as an EXPIRED session (→ force login) when the user
     // actually had one. An anonymous visitor on public content legitimately gets
     // 401s from auth-required endpoints (progress, enrollment, …) and must NOT be
