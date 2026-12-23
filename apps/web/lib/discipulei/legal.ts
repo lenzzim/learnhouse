@@ -44,9 +44,13 @@ type CampoLegal = 'birth_month' | 'aceitou_termos' | 'consentiu_fe'
 export function validarCamposLegais(
   v: { birth_month: string; aceitou_termos: boolean; consentiu_fe: boolean },
   hoje: Date,
+  /** Falso quando a conta já tem o mês de nascimento (portão de aceite). */
+  exigirNascimento = true,
 ): Partial<Record<CampoLegal, string>> {
   const erros: Partial<Record<CampoLegal, string>> = {}
-  if (!v.birth_month) erros.birth_month = 'legal.erros.mes_obrigatorio'
+  if (!exigirNascimento) {
+    // sem mês pedido: não valida nascimento
+  } else if (!v.birth_month) erros.birth_month = 'legal.erros.mes_obrigatorio'
   else if (!temIdadeMinima(v.birth_month, hoje)) erros.birth_month = 'legal.erros.menor_16'
   if (!v.aceitou_termos) erros.aceitou_termos = 'legal.erros.aceite_obrigatorio'
   if (!v.consentiu_fe) erros.consentiu_fe = 'legal.erros.fe_obrigatoria'

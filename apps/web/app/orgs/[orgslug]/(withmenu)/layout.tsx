@@ -20,6 +20,7 @@ import ConviteInstalar from '@components/Discipulei/ConviteInstalar'
 import ConvitesEstudoGlobais from '@components/Discipulei/ConvitesEstudoGlobais'
 import PassoWhatsapp from '@components/Discipulei/WhatsApp/PassoWhatsapp'
 import AvisoAceite from '@components/Discipulei/Social/AvisoAceite'
+import PortaoLegal from '@components/Discipulei/Legal/PortaoLegal'
 // Discipulei: shell de app (barra lateral / barra de abas) no lugar do OrgMenu.
 import ShellDiscipulei from '@components/Discipulei/Navegacao/ShellDiscipulei'
 import useAdminStatus from '@components/Hooks/useAdminStatus'
@@ -175,6 +176,8 @@ function LayoutContent({ children, orgslug }: { children: ReactNode; orgslug: st
       {!chromeless && <PassoWhatsapp />}
       {/* Discipulei (N55): aviso de aceite do perfil visível; não bloqueia o uso. */}
       {!chromeless && <AvisoAceite />}
+      {/* Discipulei (N60): aceite dos termos e bloqueio por idade; cobre também /account/*. */}
+      {!chromeless && <PortaoLegal />}
     </div>
   )
 }

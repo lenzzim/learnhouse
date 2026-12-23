@@ -213,3 +213,38 @@ test('locales têm legal.exclusao e legal.admin nos três idiomas', () => {
     for (const a of ['pending', 'done', 'canceled']) assert.ok(j.legal.admin.abas[a], `${l} abas.${a}`)
   }
 })
+
+test('validarCamposLegais sem exigir nascimento não cobra birth_month', () => {
+  const v = { birth_month: '', aceitou_termos: true, consentiu_fe: true }
+  const hoje = new Date(2026, 11, 22)
+  assert.equal(validarCamposLegais(v, hoje, false).birth_month, undefined)
+  assert.equal(validarCamposLegais(v, hoje).birth_month, 'legal.erros.mes_obrigatorio')
+})
+
+test('layout (withmenu) monta PortaoLegal fora do modo chromeless', () => {
+  const src = readFileSync('app/orgs/[orgslug]/(withmenu)/layout.tsx', 'utf8')
+  assert.ok(src.includes('PortaoLegal'))
+  assert.ok(/!chromeless && <PortaoLegal/.test(src))
+})
+
+test('PortaoLegal escuta o evento, trata blocked_age e legacy; telas existem', () => {
+  const src = readFileSync('components/Discipulei/Legal/PortaoLegal.tsx', 'utf8')
+  assert.ok(src.includes('EVENTO_PORTAO_LEGAL'))
+  assert.ok(src.includes("'blocked_age'"))
+  assert.ok(src.includes('legacy'))
+  const aceite = readFileSync('components/Discipulei/Legal/TelaAceite.tsx', 'utf8')
+  assert.ok(aceite.includes('aceitarTermos') && aceite.includes('needs_age') && aceite.includes('dispensavel'))
+  const bloqueio = readFileSync('components/Discipulei/Legal/TelaBloqueioIdade.tsx', 'utf8')
+  assert.ok(bloqueio.includes('PedidoExclusao') && bloqueio.includes('signOut'))
+})
+
+test('locales têm legal.portao e legal.bloqueio nos três idiomas', () => {
+  for (const l of ['pt', 'en', 'es']) {
+    const j = JSON.parse(readFileSync(`locales/${l}.json`, 'utf8'))
+    for (const k of ['titulo', 'corpo', 'aceitar', 'agora_nao', 'sair']) assert.ok(j.legal.portao?.[k], `${l} portao.${k}`)
+    for (const k of ['titulo', 'corpo', 'pedir_exclusao', 'sair']) assert.ok(j.legal.bloqueio?.[k], `${l} bloqueio.${k}`)
+  }
+  const pt = JSON.parse(readFileSync('locales/pt.json', 'utf8'))
+  assert.equal(pt.legal.bloqueio.titulo, 'Sua conta está pausada')
+  assert.equal(pt.legal.portao.titulo, 'Antes de continuar')
+})

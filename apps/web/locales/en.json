@@ -7981,6 +7981,21 @@
     "titulo_privacidade": "Privacy policy",
     "versao_vigente": "Version {versao} · in force since {data}",
     "voltar": "Back to Discipulei",
+    "portao": {
+      "titulo": "Before you continue",
+      "corpo": "Discipulei has its own terms of use and privacy policy. Read and accept them to use the community and the Notebook.",
+      "aceitar": "Accept and continue",
+      "enviando": "Sending…",
+      "agora_nao": "Not now",
+      "sair": "Sign out",
+      "erro": "Could not record your acceptance. Please try again."
+    },
+    "bloqueio": {
+      "titulo": "Your account is paused",
+      "corpo": "Based on the birth date provided, you are not 16 yet, the minimum age to use Discipulei. Your account and notes are kept safe and work again when you turn 16. If you prefer, you can request deletion of your account.",
+      "pedir_exclusao": "Request deletion of my account",
+      "sair": "Sign out"
+    },
     "campos": {
       "nascimento": "Month and year of birth",
       "nascimento_ajuda": "You must be 16 or older.",

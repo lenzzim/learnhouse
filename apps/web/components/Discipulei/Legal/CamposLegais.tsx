@@ -23,6 +23,8 @@ type Props = {
   /** Chaves i18n por campo (saída de `validarCamposLegais`); só aparecem se o campo foi tocado. */
   erros: Partial<Record<keyof ValoresLegais, string>>
   onChange: (campo: keyof ValoresLegais, valor: string | boolean) => void
+  /** Falso quando a conta já tem o mês de nascimento (portão de aceite). */
+  mostrarNascimento?: boolean
 }
 
 const entrada =
@@ -39,7 +41,7 @@ function Erro({ chave }: { chave?: string }) {
   )
 }
 
-export default function CamposLegais({ valores, erros, onChange }: Props) {
+export default function CamposLegais({ valores, erros, onChange, mostrarNascimento = true }: Props) {
   const { t } = useTranslation()
   const meses = useMemo(() => mesesDeNascimento(new Date()), [])
 
@@ -48,6 +50,7 @@ export default function CamposLegais({ valores, erros, onChange }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
+      {mostrarNascimento && (
       <div>
         <label htmlFor="birth_month" className="block mb-1.5 text-[13px] font-semibold text-black/70">
           {t('legal.campos.nascimento')}
@@ -70,6 +73,7 @@ export default function CamposLegais({ valores, erros, onChange }: Props) {
         <p className="mt-1 text-xs text-black/50">{t('legal.campos.nascimento_ajuda')}</p>
         <Erro chave={erros.birth_month} />
       </div>
+      )}
 
       <div>
         <label className="flex items-start gap-2 text-[13px] text-black/70">

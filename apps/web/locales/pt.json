@@ -7981,6 +7981,21 @@
     "titulo_privacidade": "Política de privacidade",
     "versao_vigente": "Versão {versao} · em vigor desde {data}",
     "voltar": "Voltar ao Discipulei",
+    "portao": {
+      "titulo": "Antes de continuar",
+      "corpo": "O Discipulei tem termos de uso e política de privacidade próprios. Leia e aceite para usar a comunidade e o Caderno.",
+      "aceitar": "Aceitar e continuar",
+      "enviando": "Enviando…",
+      "agora_nao": "Agora não",
+      "sair": "Sair",
+      "erro": "Não foi possível registrar o aceite. Tente de novo."
+    },
+    "bloqueio": {
+      "titulo": "Sua conta está pausada",
+      "corpo": "Pela data de nascimento informada, você ainda não tem 16 anos, a idade mínima para usar o Discipulei. Sua conta e suas notas ficam guardadas e voltam a funcionar quando você fizer 16 anos. Se preferir, você pode pedir a exclusão da conta.",
+      "pedir_exclusao": "Pedir exclusão da minha conta",
+      "sair": "Sair"
+    },
     "campos": {
       "nascimento": "Mês e ano de nascimento",
       "nascimento_ajuda": "Você precisa ter 16 anos ou mais.",
