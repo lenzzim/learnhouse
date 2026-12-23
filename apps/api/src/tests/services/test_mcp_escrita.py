@@ -189,6 +189,23 @@ async def test_publicar_agora_e_programado(aplicacao, db, org, regular_user):
     assert (await db.exec(select(Discussion).where(Discussion.title == "Depois"))).first() is None
 
 
+async def test_imagem_escrita_no_texto_avisa_e_o_post_sai(aplicacao, db, org, regular_user):
+    from src.services.mcp.ferramentas_escrita import MSG_IMAGEM_NO_TEXTO
+    await _preparar(db, org, regular_user)
+    r = await chamar(aplicacao, org, PUBLICAR, "publicar_post", {
+        "espaco": "community_geral", "titulo": "Com foto",
+        "texto": "Olha só\n\n![foto](https://exemplo.test/foto.png)"})
+    assert not r.is_error, texto(r)
+    assert r.structured_content["status"] == "publicado"
+    assert r.structured_content["aviso"] == MSG_IMAGEM_NO_TEXTO
+    d = (await db.exec(select(Discussion).where(Discussion.discussion_uuid == r.structured_content["post"]))).one()
+    assert '"image"' not in d.content
+
+    sem = await chamar(aplicacao, org, PUBLICAR, "publicar_post", {
+        "espaco": "community_geral", "titulo": "Sem foto", "texto": "Só texto"})
+    assert "aviso" not in sem.structured_content
+
+
 async def test_publicar_recusa_em_portugues(aplicacao, db, org, regular_user):
     await _preparar(db, org, regular_user)
     r = await chamar(aplicacao, org, PUBLICAR, "publicar_post",

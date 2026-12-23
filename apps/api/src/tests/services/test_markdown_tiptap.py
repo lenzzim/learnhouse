@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from src.services.mcp.markdown_tiptap import markdown_para_tiptap
+from src.services.mcp.markdown_tiptap import imagens_descartadas, markdown_para_tiptap
 from src.services.notes.parsing import tiptap_to_markdown
 
 
@@ -246,3 +246,11 @@ def test_espaco_antes_do_asterisco_nao_quebra_o_italico():
     volta, md = _ida_e_volta([p])
     assert md == "o *leite espiritual puro* da palavra\n"
     assert volta[0]["content"][1] == {"type": "text", "text": "leite espiritual puro", "marks": [{"type": "italic"}]}
+
+
+def test_imagens_descartadas_conta_as_que_nao_entram():
+    md = "Oi\n![foto](https://x.test/a.png)\ntexto ![b](https://x.test/b.png) fim"
+    assert imagens_descartadas(md) == 2
+    assert imagens_descartadas(md, frozenset({"https://x.test/a.png"})) == 1
+    assert imagens_descartadas("Só texto, [link](https://x.test) e !exclamação") == 0
+    assert imagens_descartadas("") == 0
