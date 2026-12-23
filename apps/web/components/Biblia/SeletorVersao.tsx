@@ -3,7 +3,7 @@ import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { VERSOES, versaoPorId, type Idioma, type VersaoInfo } from '@/lib/biblia/versoes'
 import { filtrarLicenciadas } from '@/lib/biblia/fontes'
-import Seletor, { type OpcaoSeletor } from '@components/Discipulei/Seletor/Seletor'
+import Seletor, { type OpcaoSeletor, type SeletorProps } from '@components/Discipulei/Seletor/Seletor'
 import { useVersoesLicenciadas } from './useFonteBiblia'
 
 const IDIOMAS: Idioma[] = ['pt', 'en', 'es']
@@ -26,6 +26,7 @@ export function SeletorVersao({
   className,
   curto = false,
   semLicenciadas = false,
+  gatilho,
 }: {
   valor: string
   onChange: (id: string) => void
@@ -37,6 +38,7 @@ export function SeletorVersao({
   curto?: boolean
   /** esconde as versões licenciadas */
   semLicenciadas?: boolean
+  gatilho?: SeletorProps['gatilho']
 }) {
   const { t } = useTranslation()
   const estado = useVersoesLicenciadas()
@@ -69,6 +71,7 @@ export function SeletorVersao({
       disposicao="lista"
       busca={opcoes.length > 12}
       onMudar={onChange}
+      gatilho={gatilho}
     />
   )
 }

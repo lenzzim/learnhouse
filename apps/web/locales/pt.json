@@ -6605,6 +6605,8 @@
   "biblia": {
     "titulo": "Bíblia",
     "recentes": "Recentes",
+    "livro_capitulo": "Livro e capítulo",
+    "mais_opcoes": "Mais opções",
     "livro": "Livro",
     "capitulo": "Capítulo",
     "capitulo_n": "Capítulo {{n}}",

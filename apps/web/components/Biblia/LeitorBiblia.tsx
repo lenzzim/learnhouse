@@ -3,8 +3,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslation } from 'react-i18next'
-import { ChevronLeft, ChevronRight, Languages } from 'lucide-react'
-import { BookmarkSimple, Highlighter } from '@phosphor-icons/react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { BookmarkSimple } from '@phosphor-icons/react'
 import toast from 'react-hot-toast'
 import {
   LIVROS,
@@ -35,10 +35,8 @@ import { carregarOriginalNaLingua, type OriginalNaLingua } from '@/lib/biblia/da
 import { ErroFonte, getChapterComRecuo, rotuloVerso, versoIncluidoEm, type Capitulo, type Recuo } from '@/lib/biblia/fontes'
 import { AvisoRecuo, DicaEntrarNvi } from './AvisoRecuo'
 import { mensagemErroBiblia, useAcessoBiblia, useFums } from './useFonteBiblia'
-import { SeletorVersao } from './SeletorVersao'
-import Seletor, { type OpcaoSeletor } from '@components/Discipulei/Seletor/Seletor'
+import { BarraLeitor } from './BarraLeitor'
 import { useBibliaIdioma, useNomesLivros } from './useBibliaIdioma'
-import { OutrasTraducoes } from './OutrasTraducoes'
 import { OriginalVerso } from './OriginalVerso'
 import { PainelVerbete } from './PainelVerbete'
 import { textoCredito } from './VerbeteNaLingua'
@@ -47,7 +45,6 @@ import { BarraVersiculos } from './BarraVersiculos'
 import { MeusDestaques } from './MeusDestaques'
 import { useMarcas } from './useMarcas'
 import { CHAVE_ULTIMO_CAPITULO } from '@/lib/discipulei/nav'
-import { CampoBuscaBiblia } from '@components/Busca/CampoBuscaBiblia'
 import { useCantoInferior, useCantoOcupado } from '@components/Discipulei/useCantoInferior'
 import { useInterfaceOculta, useLeituraImersiva } from '@components/Discipulei/Navegacao/LeituraImersiva'
 
@@ -73,8 +70,6 @@ import { useInterfaceOculta, useLeituraImersiva } from '@components/Discipulei/N
 const CHAVE_ULTIMO = CHAVE_ULTIMO_CAPITULO
 const CHAVE_VERSAO = 'discipulei_biblia_versao'
 const CHAVE_ORIGINAL = 'discipulei_biblia_original'
-const AT = LIVROS.filter((l) => l.testamento === 'AT')
-const NT = LIVROS.filter((l) => l.testamento === 'NT')
 
 function lerArmazenado(chave: string): string | null {
   try {
@@ -115,9 +110,6 @@ function useCarregar<T>(chave: string | null, carregar: () => Promise<T>, tentat
   return estado
 }
 
-// 44 px de alvo no celular (auditoria v4), 40 px no computador
-const campoClasse =
-  'h-11 lg:h-10 rounded-lg border border-[var(--line-strong)] bg-[var(--panel)] px-3 text-sm text-[var(--text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]'
 const botaoClasse =
   'inline-flex items-center gap-1.5 rounded-lg border border-[var(--line)] px-3 py-2 text-sm text-[var(--text-2)] transition-colors hover:border-[var(--line-strong)] hover:text-[var(--text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]'
 const chipClasse =
@@ -274,6 +266,8 @@ export default function LeitorBiblia() {
   const [ancora, setAncora] = useState<number | null>(null)
   const [foco, setFoco] = useState<number | null>(null)
   const [listaAberta, setListaAberta] = useState(false)
+  // Seletor de livro e capítulo: a barra o desenha; outros gatilhos também abrem.
+  const [capituloAberto, setCapituloAberto] = useState(false)
   const artigoRef = useRef<HTMLElement | null>(null)
   useEffect(() => {
     setSelecao([])
@@ -635,84 +629,45 @@ export default function LeitorBiblia() {
     })
   }
 
-  const opcoesLivros: OpcaoSeletor[] = [
-    ...AT.map((l) => ({ valor: l.id, rotulo: nomeLivro(l), grupo: t('biblia.antigo_testamento') })),
-    ...NT.map((l) => ({ valor: l.id, rotulo: nomeLivro(l), grupo: t('biblia.novo_testamento') })),
-  ]
-  const opcoesCapitulos: OpcaoSeletor[] = livroInfo.versos.map((_, i) => ({ valor: String(i + 1), rotulo: String(i + 1) }))
+  const mudarVersao = (id: string) => {
+    gravarArmazenado(CHAVE_VERSAO, id)
+    setVersaoSalva(id)
+    router.replace(montarHref(atual, id), { scroll: false })
+  }
 
   return (
+    <>
+    <BarraLeitor
+      rotuloCapitulo={`${nomeLivro(livroInfo)} ${atual.capitulo}`}
+      livroId={livroInfo.id}
+      capitulo={atual.capitulo}
+      nomes={nomes}
+      capituloAberto={capituloAberto}
+      aoMudarCapituloAberto={setCapituloAberto}
+      aoEscolherCapitulo={(r) => irPara(montarHref(r))}
+      versaoA={versaoA.id}
+      versaoB={versaoB?.id ?? null}
+      aoMudarVersao={mudarVersao}
+      aoMudarComparar={(id) => router.replace(montarHref(atual, versaoA.id, id), { scroll: false })}
+      mostrarOriginal={mostrarOriginal}
+      aoAlternarOriginal={alternarOriginalGlobal}
+      aoAbrirDestaques={montado && logado ? () => setListaAberta(true) : undefined}
+      referenciaPassagem={refPassagem}
+      hrefEntrar={hrefEntrar}
+    />
     <div
-      className={`mx-auto w-full px-4 pt-6 text-[var(--text)] sm:pt-10 ${versaoB ? 'max-w-[1040px]' : 'max-w-[680px]'} ${
+      className={`mx-auto w-full px-4 pt-4 text-[var(--text)] sm:pt-6 ${versaoB ? 'max-w-[1040px]' : 'max-w-[680px]'} ${
         selecao.length ? 'pb-72 lg:pb-32' : 'pb-16'
       }`}
     >
-      <header className="mb-6 flex flex-col gap-4">
-        <h1 className="text-3xl">
+      <header className="mb-6 flex flex-col gap-2">
+        {/* A barra e o começo do texto dizem onde se está; o título fica para leitores de tela. */}
+        <h1 className="sr-only">
           {nomeLivro(livroInfo)} {atual.capitulo}
         </h1>
-        <CampoBuscaBiblia versao={versaoA.id} />
-        <div className="flex flex-wrap gap-2">
-          <Seletor
-            rotulo={t('biblia.livro')}
-            className={`${campoClasse} w-auto min-w-0 flex-auto sm:flex-none`}
-            valor={livroInfo.id}
-            opcoes={opcoesLivros}
-            disposicao="lista"
-            busca
-            onMudar={(id) => irPara(montarHref({ livroId: id, capitulo: 1 }))}
-          />
-          <Seletor
-            rotulo={t('biblia.capitulo')}
-            className={`${campoClasse} w-auto min-w-[4.5rem]`}
-            valor={String(atual.capitulo)}
-            opcoes={opcoesCapitulos}
-            disposicao="grade"
-            onMudar={(n) => irPara(montarHref({ livroId: livroInfo.id, capitulo: Number(n) }))}
-          />
-          <SeletorVersao
-            rotulo={t('biblia.versao')}
-            className={`${campoClasse} w-auto min-w-0 max-w-full`}
-            valor={versaoA.id}
-            onChange={(id) => {
-              gravarArmazenado(CHAVE_VERSAO, id)
-              setVersaoSalva(id)
-              router.replace(montarHref(atual, id), { scroll: false })
-            }}
-          />
-          <SeletorVersao
-            rotulo={t('biblia.comparar_com')}
-            className={`${campoClasse} w-auto min-w-0 max-w-full`}
-            valor={versaoB?.id ?? ''}
-            opcaoVazia={t('biblia.nao_comparar')}
-            excluir={versaoA.id}
-            onChange={(id) => router.replace(montarHref(atual, versaoA.id, id), { scroll: false })}
-          />
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            aria-pressed={mostrarOriginal}
-            onClick={alternarOriginalGlobal}
-            className={`${botaoClasse} ${mostrarOriginal ? 'border-[var(--line-strong)] bg-[var(--surface)] text-[var(--text)]' : ''}`}
-          >
-            <Languages size={16} aria-hidden="true" />
-            {t('biblia.mostrar_original')}
-          </button>
-          <div className="flex flex-wrap items-center gap-2">
-            {montado && logado && (
-              <button type="button" onClick={() => setListaAberta(true)} className={botaoClasse}>
-                <Highlighter size={16} aria-hidden="true" />
-                {t('biblia.meus_destaques')}
-              </button>
-            )}
-            <OutrasTraducoes referencia={refPassagem} flutuante />
-          </div>
-        </div>
-        <p className="-mt-1 text-xs text-[var(--text-3)]">{t('biblia.dica_selecionar')}</p>
-        {temLicenciada && <p className="-mt-1 text-xs text-[var(--text-3)]">{t('biblia.nota_licenciadas')}</p>}
+        <p className="text-xs text-[var(--text-3)]">{t('biblia.dica_selecionar')}</p>
+        {temLicenciada && <p className="text-xs text-[var(--text-3)]">{t('biblia.nota_licenciadas')}</p>}
         <DicaEntrarNvi
-          className="-mt-1"
           mostrar={montado && !logado && idioma === 'pt' && versaoA.id === versaoAberta && !vParam && !versaoSalva}
         />
       </header>
@@ -845,6 +800,11 @@ export default function LeitorBiblia() {
         <MeusDestaques
           aberto={listaAberta}
           aoMudar={setListaAberta}
+          // Abriu pelo ⋯, que já fechou: o foco volta para ele.
+          aoFecharFoco={(e) => {
+            e.preventDefault()
+            document.querySelector<HTMLElement>('[data-gatilho-menu]')?.focus({ preventScroll: true })
+          }}
           token={acesso.token}
           nomes={nomes}
           hrefVerso={(codigo) => {
@@ -854,5 +814,6 @@ export default function LeitorBiblia() {
         />
       )}
     </div>
+    </>
   )
 }

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { getUriWithOrg } from '@services/config/config'
 import { useJoinBannerVisible, JOIN_BANNER_HEIGHT } from '@components/Objects/Banners/OrgJoinBanner'
-import { ROTA_INICIAL, rotaAprender, rotaOculta } from '@/lib/discipulei/nav'
+import { ROTA_INICIAL, rotaAprender, rotaLeitorBiblia, rotaOculta } from '@/lib/discipulei/nav'
 import { useDadosNav } from './useDadosNav'
 import { EscreverProvider } from './EscreverContexto'
 import { BarraLateral } from './BarraLateral'
@@ -16,7 +16,8 @@ import { LeituraImersivaProvider } from './LeituraImersiva'
  * Shell de app da comunidade Discipulei, no lugar do OrgMenu do upstream no
  * layout (withmenu). O OrgMenu continua intacto no repositório.
  *
- * - < 1024px: barra superior + barra de abas embaixo.
+ * - < 1024px: barra superior + barra de abas embaixo (no leitor da Bíblia a
+ *   barra superior cede o lugar à BarraLeitor).
  * - >= 1024px: barra lateral fixa à esquerda (256px).
  * - Leitura imersiva (< 1024px): telas de leitura recolhem as duas barras ao
  *   rolar (LeituraImersiva.tsx). O espaço reservado embaixo não encolhe junto,
@@ -59,12 +60,19 @@ export function ShellDiscipulei({ orgslug, children }: { orgslug: string; childr
     <EscreverProvider orgslug={orgslug}>
       <LeituraImersivaProvider>
       {topo > 0 && <div style={{ height: topo }} aria-hidden="true" />}
-      <BarraSuperior orgslug={orgslug} topo={topo} aoBuscar={() => setBuscaAberta(true)} />
+      {/* No leitor da Bíblia quem ocupa o topo é a BarraLeitor. */}
+      {!rotaLeitorBiblia(pathname) && <BarraSuperior orgslug={orgslug} topo={topo} aoBuscar={() => setBuscaAberta(true)} />}
       <BarraLateral orgslug={orgslug} topo={topo} aoBuscar={() => setBuscaAberta(true)} />
       <div
         data-area={rotaAprender(pathname) ? 'aprender' : undefined}
         className="flex min-w-0 flex-1 flex-col lg:ps-64"
-        style={{ paddingBottom: 'var(--altura-barra-inferior-reservada, 0px)' }}
+        style={
+          {
+            paddingBottom: 'var(--altura-barra-inferior-reservada, 0px)',
+            // Altura da faixa "Entrar na organização", para o que gruda no topo.
+            '--topo-faixa': `${topo}px`,
+          } as React.CSSProperties
+        }
       >
         {children}
       </div>

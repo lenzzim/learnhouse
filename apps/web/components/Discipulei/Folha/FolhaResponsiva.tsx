@@ -18,7 +18,9 @@ import { BOTAO_ICONE, SERIF } from '../Navegacao/estilos'
  * pílula de baixo) só existem abaixo de lg.
  *
  * O conteúdo é uma coluna flex de altura limitada: quem entra cuida da própria
- * rolagem. No computador, o elemento com data-foco-inicial recebe o foco.
+ * rolagem. No computador, o elemento com data-foco-inicial recebe o foco;
+ * com data-foco-inicial="sempre", também no celular (o teclado sobe junto).
+ * `compacta` faz a altura seguir o conteúdo, sempre ou só no computador.
  */
 
 const CONSULTA_COMPUTADOR = '(min-width: 1024px)'
@@ -63,10 +65,11 @@ export interface FolhaResponsivaProps {
   titulo: string
   /** Desenhada no lugar; no computador o popover se prende a ela. */
   ancora?: React.ReactNode
+  compacta?: 'sempre' | 'computador'
   children: React.ReactNode
 }
 
-export default function FolhaResponsiva({ aberto, aoMudar, titulo, ancora, children }: FolhaResponsivaProps) {
+export default function FolhaResponsiva({ aberto, aoMudar, titulo, ancora, compacta, children }: FolhaResponsivaProps) {
   const { t } = useTranslation()
   const computador = useComputador()
   const base = useId()
@@ -75,6 +78,7 @@ export default function FolhaResponsiva({ aberto, aoMudar, titulo, ancora, child
   const [dir, setDir] = useState<'ltr' | 'rtl'>('ltr')
 
   const popover = computador && !!ancora
+  const curta = compacta === 'sempre' || (compacta === 'computador' && computador)
   const folhaAberta = aberto && !computador
 
   useLayoutEffect(() => {
@@ -148,8 +152,9 @@ export default function FolhaResponsiva({ aberto, aoMudar, titulo, ancora, child
     // Ainda é quem abriu: o Radix só move o foco depois deste aviso.
     origem.current = document.activeElement as HTMLElement | null
     const conteudo = e.target as HTMLElement
-    // No celular o foco fica na folha, para o teclado não subir sozinho.
-    const alvo = computador ? conteudo.querySelector<HTMLElement>('[data-foco-inicial]') : null
+    // No celular o foco fica na folha, para o teclado não subir sozinho (a não
+    // ser que o campo peça).
+    const alvo = conteudo.querySelector<HTMLElement>(computador ? '[data-foco-inicial]' : '[data-foco-inicial="sempre"]')
     ;(alvo ?? conteudo).focus({ preventScroll: true })
   }
 
@@ -184,7 +189,12 @@ export default function FolhaResponsiva({ aberto, aoMudar, titulo, ancora, child
             onOpenAutoFocus={aoAbrirFoco}
             onCloseAutoFocus={aoFecharFoco}
             style={{ zIndex: Z_FOLHA, boxShadow: 'var(--sombra-lg)' }}
-            className="flex h-[min(70vh,34rem,var(--radix-popover-content-available-height,34rem))] w-[min(26rem,calc(100vw_-_1.5rem))] flex-col overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--panel)] pt-1 text-[var(--text)] outline-none!"
+            className={cn(
+              'flex w-[min(26rem,calc(100vw_-_1.5rem))] flex-col overflow-hidden rounded-2xl border border-[var(--line-strong)] bg-[var(--panel)] pt-1 text-[var(--text)] outline-none!',
+              curta
+                ? 'max-h-[min(70vh,34rem,var(--radix-popover-content-available-height,34rem))]'
+                : 'h-[min(70vh,34rem,var(--radix-popover-content-available-height,34rem))]',
+            )}
           >
             {conteudo}
           </PopoverPrimitive.Content>
@@ -205,10 +215,11 @@ export default function FolhaResponsiva({ aberto, aoMudar, titulo, ancora, child
             onOpenAutoFocus={aoAbrirFoco}
             onCloseAutoFocus={aoFecharFoco}
             className={cn(
-              'folha-inferior fixed flex h-[85dvh] flex-col overflow-hidden border-[var(--line-strong)] bg-[var(--panel)] text-[var(--text)] outline-none!',
+              'folha-inferior fixed flex flex-col overflow-hidden border-[var(--line-strong)] bg-[var(--panel)] text-[var(--text)] outline-none!',
               computador
                 ? 'top-1/2 start-1/2 w-[min(26rem,calc(100vw_-_1.5rem))] -translate-x-1/2 -translate-y-1/2 rounded-3xl border rtl:translate-x-1/2'
                 : 'inset-x-0 bottom-0 rounded-t-3xl border-t pb-[max(0.5rem,env(safe-area-inset-bottom))]',
+              curta ? 'max-h-[85dvh]' : 'h-[85dvh]',
             )}
             style={{ zIndex: Z_FOLHA, boxShadow: 'var(--sombra-lg)' }}
           >

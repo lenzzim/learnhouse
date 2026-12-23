@@ -11,9 +11,18 @@ import { VERSOES_EXTERNAS, urlYouVersion } from '@/lib/biblia/versoes'
  * embutidas — só o link, em nova aba. ARA, ARC e NTLH (API.Bible) e a NVI
  * (YouVersion Platform) agora são lidas no próprio app.
  * `flutuante`: a lista abre sobre o conteúdo (leitor); senão empurra para
- * baixo (popover, onde não há espaço para outra camada).
+ * baixo (popover, onde não há espaço para outra camada). `emLista`: seção já
+ * aberta, com uma linha de toque por versão (menu ⋯ do leitor).
  */
-export function OutrasTraducoes({ referencia, flutuante = false }: { referencia: Referencia; flutuante?: boolean }) {
+export function OutrasTraducoes({
+  referencia,
+  flutuante = false,
+  emLista = false,
+}: {
+  referencia: Referencia
+  flutuante?: boolean
+  emLista?: boolean
+}) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDetailsElement | null>(null)
 
@@ -26,6 +35,34 @@ export function OutrasTraducoes({ referencia, flutuante = false }: { referencia:
     document.addEventListener('pointerdown', onFora)
     return () => document.removeEventListener('pointerdown', onFora)
   }, [])
+
+  if (emLista) {
+    return (
+      <div>
+        <p className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-[var(--text-3)]">
+          {t('biblia.outras_traducoes')}
+        </p>
+        <ul>
+          {VERSOES_EXTERNAS.map((v) => (
+            <li key={v.sigla}>
+              <a
+                href={urlYouVersion(referencia, v)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-h-12 items-center gap-3 rounded-lg px-3 text-[15px] text-[var(--text)] hover:bg-[var(--surface)] focus-visible:outline-2 focus-visible:outline-[var(--text)]"
+              >
+                <span className="min-w-0 flex-1 truncate">
+                  {v.sigla} <span className="text-[var(--text-3)]">{v.nome}</span>
+                </span>
+                <ExternalLink size={16} aria-hidden="true" className="shrink-0 text-[var(--text-3)]" />
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p className="px-3 pb-2 pt-1 text-xs text-[var(--text-3)]">{t('biblia.abre_youversion')}</p>
+      </div>
+    )
+  }
 
   return (
     <details ref={ref} className={`group ${flutuante ? 'relative' : ''}`}>
