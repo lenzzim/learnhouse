@@ -81,6 +81,12 @@ export function proximoIndice(
   for (let i = atual + passo; i >= 0 && i < total; i += passo) {
     if (livre(i)) return i
   }
+  // Grade com a última linha incompleta (31 dias em 7 colunas): descer de
+  // uma coluna que não existe lá cai no último item livre das linhas abaixo.
+  if (tecla === 'ArrowDown' && colunas > 1) {
+    const inicioProxima = (Math.floor(atual / colunas) + 1) * colunas
+    for (let i = total - 1; i >= inicioProxima; i--) if (livre(i)) return i
+  }
   return atual
 }
 
@@ -89,11 +95,14 @@ export function indicePorDigitacao(
   prefixo: string,
   desde: number,
 ): number {
-  const p = normalizarBusca(prefixo)
+  // Só o início é aparado: o espaço no fim do buffer de digitação faz parte
+  // do prefixo ("atos " acha "Atos dos Apóstolos", não "Atos").
+  const p = normalizarBusca(prefixo + '.').slice(0, -1)
   const n = opcoes.length
   if (!p || n === 0) return -1
   for (let k = 1; k <= n; k++) {
     const i = (((desde + k) % n) + n) % n
+    if (opcoes[i].desativada) continue
     if (normalizarBusca(opcoes[i].rotulo).startsWith(p)) return i
   }
   return -1

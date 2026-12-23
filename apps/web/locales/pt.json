@@ -8271,5 +8271,11 @@
       "anterior": "Anterior",
       "proxima": "Próxima"
     }
+  },
+  "seletor": {
+    "buscar": "Buscar",
+    "nada_encontrado": "Nada encontrado",
+    "fechar": "Fechar",
+    "escolher": "Escolher"
   }
 }

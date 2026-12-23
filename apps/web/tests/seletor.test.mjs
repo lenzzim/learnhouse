@@ -49,3 +49,26 @@ test('indicePorDigitacao', () => {
   assert.equal(indicePorDigitacao(ops, 'jo', 1), 2)
   assert.equal(indicePorDigitacao(ops, 'zz', 0), -1)
 })
+
+test('indicePorDigitacao mantém espaço no fim do prefixo (rótulos de várias palavras)', () => {
+  const ops = ['Atos', 'Atos dos Apóstolos'].map((rotulo, i) => ({ valor: String(i), rotulo }))
+  assert.equal(indicePorDigitacao(ops, 'atos ', -1), 1)
+  assert.equal(indicePorDigitacao(ops, '  atos', -1), 0)
+})
+
+test('indicePorDigitacao pula opção desativada', () => {
+  const ops = [
+    { valor: 'a', rotulo: 'Jó', desativada: true },
+    { valor: 'b', rotulo: 'Joel' },
+  ]
+  assert.equal(indicePorDigitacao(ops, 'jo', -1), 1)
+  assert.equal(indicePorDigitacao([ops[0]], 'jo', -1), -1)
+})
+
+test('proximoIndice: ArrowDown na grade cai no último item da linha incompleta', () => {
+  // 31 dias, 7 colunas: a última linha tem só 29 e 30.
+  assert.equal(proximoIndice(24, 'ArrowDown', 31, 7, new Set()), 30)
+  assert.equal(proximoIndice(27, 'ArrowDown', 31, 7, new Set([30])), 29)
+  assert.equal(proximoIndice(29, 'ArrowDown', 31, 7, new Set()), 29)
+  assert.equal(proximoIndice(20, 'ArrowDown', 31, 7, new Set()), 27)
+})
