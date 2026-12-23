@@ -393,10 +393,11 @@
     "invite_required_desc": "An invite code is required to join {{org}}",
     "invite_code": "Invite Code",
     "validate_invite": "Validate Invite",
-    "terms_text": "By continuing, you agree to LearnHouse's",
-    "terms_of_service": "Terms of Service",
+    "terms_text": "By continuing, you agree to Discipulei's",
+    "terms_of_service": "Terms of use",
     "and": "and",
-    "privacy_policy": "Privacy Policy",
+    "privacy_policy": "Privacy policy",
+    "terms_suffix": "",
     "source_code": "Source code",
     "image_title_forgot": "Reset your password.",
     "image_subtitle_forgot": "We'll help you get back into your account in no time.",
@@ -7974,5 +7975,11 @@
       "moderadores_ajuda": "People in this group see the queue, hide content, warn and remove people. Blog authors do not moderate because of that. To add or remove someone, edit the group in Users › Groups."
     },
     "interacao_indisponivel": "You can't comment on or react to this content."
+  },
+  "legal": {
+    "titulo_termos": "Terms of use",
+    "titulo_privacidade": "Privacy policy",
+    "versao_vigente": "Version {versao} · in force since {data}",
+    "voltar": "Back to Discipulei"
   }
 }

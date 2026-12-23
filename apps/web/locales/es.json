@@ -393,9 +393,10 @@
     "error_generic": "Algo salió mal. Por favor, inténtalo de nuevo.",
     "sign_in": "Iniciar sesión",
     "terms_text": "Al continuar, aceptas los",
-    "terms_of_service": "Términos del servicio",
+    "terms_of_service": "Términos de uso",
     "and": "y la",
     "privacy_policy": "Política de privacidad",
+    "terms_suffix": "de Discipulei",
     "source_code": "Código fuente",
     "image_title_forgot": "Restablece tu contraseña.",
     "image_subtitle_forgot": "Te ayudaremos a recuperar el acceso a tu cuenta en un instante.",
@@ -7979,5 +7980,11 @@
       "moderadores_ajuda": "Quien está en este grupo ve la cola, oculta contenido, avisa y quita personas. Los autores del blog no moderan por eso. Para agregar o quitar a alguien, edita el grupo en Usuarios › Grupos."
     },
     "interacao_indisponivel": "No es posible comentar ni reaccionar a este contenido."
+  },
+  "legal": {
+    "titulo_termos": "Términos de uso",
+    "titulo_privacidade": "Política de privacidad",
+    "versao_vigente": "Versión {versao} · en vigor desde {data}",
+    "voltar": "Volver a Discipulei"
   }
 }

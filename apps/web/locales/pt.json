@@ -392,10 +392,11 @@
     "try_again_in": "tente novamente em {{minutes}} min",
     "error_generic": "Algo deu errado. Por favor, tente novamente.",
     "sign_in": "Entrar",
-    "terms_text": "Ao continuar, concorda com os",
-    "terms_of_service": "Termos de serviço",
+    "terms_text": "Ao continuar, você concorda com os",
+    "terms_of_service": "Termos de uso",
     "and": "e a",
     "privacy_policy": "Política de privacidade",
+    "terms_suffix": "do Discipulei",
     "source_code": "Código-fonte",
     "image_title_forgot": "Redefina sua senha.",
     "image_subtitle_forgot": "Vamos ajudar você a voltar para sua conta rapidinho.",
@@ -7974,5 +7975,11 @@
       "moderadores_ajuda": "Quem está neste grupo vê a fila, oculta conteúdo, avisa e remove pessoas. Os autores do blog não moderam por isso. Para incluir ou tirar alguém, edite o grupo em Usuários › Grupos."
     },
     "interacao_indisponivel": "Não é possível comentar ou reagir neste conteúdo."
+  },
+  "legal": {
+    "titulo_termos": "Termos de uso",
+    "titulo_privacidade": "Política de privacidade",
+    "versao_vigente": "Versão {versao} · em vigor desde {data}",
+    "voltar": "Voltar ao Discipulei"
   }
 }

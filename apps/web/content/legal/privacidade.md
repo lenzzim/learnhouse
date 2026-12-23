@@ -67,6 +67,8 @@ A exclusão apaga ou anonimiza os seus dados pessoais e é irreversível. Cópia
 
 Fica guardado apenas o registro do pedido de exclusão (que ele existiu e quando foi concluído), para podermos comprovar que cumprimos o seu direito. Esse registro não contém o seu conteúdo.
 
+Quando uma denúncia sobre uma publicação ou um comentário guardou provas para a moderação, esse registro de moderação, inclusive uma cópia do conteúdo denunciado, pode ser mantido depois da exclusão da conta, por [DONO: prazo de guarda dos registros de moderação], para proteger a comunidade e cumprir obrigações legais.
+
 ## Cookies
 
 Usamos só cookies de sessão (para manter você conectado) e de preferência (como idioma e tema). Não usamos cookies de publicidade nem de rastreamento entre sites.

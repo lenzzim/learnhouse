@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import {
   VERSOES_LEGAIS,
   IDADE_MINIMA,
@@ -85,4 +85,47 @@ test('portão e códigos de erro', () => {
 test('requests.ts dispara o evento do portão', () => {
   const src = readFileSync('services/utils/ts/requests.ts', 'utf8')
   assert.ok(src.includes('EVENTO_PORTAO_LEGAL'))
+})
+
+test('rodapé legal aponta para os textos do Discipulei, não para learnhouse.io', () => {
+  const src = readFileSync('components/Footers/LegalFooters.tsx', 'utf8')
+  assert.ok(!src.includes('learnhouse.io'))
+  assert.ok(src.includes("'/termos'"))
+  assert.ok(src.includes("'/privacidade'"))
+  assert.ok(src.includes('SOURCE_URL'))
+  assert.ok(src.includes('auth.terms_suffix'))
+})
+
+test('locales: textos do aceite sem LearnHouse e com sufixo', () => {
+  const pt = JSON.parse(readFileSync('locales/pt.json', 'utf8'))
+  assert.equal(pt.auth.terms_of_service, 'Termos de uso')
+  assert.equal(pt.auth.terms_suffix, 'do Discipulei')
+  const arquivos = readdirSync('locales').filter((f) => f.endsWith('.json'))
+  assert.ok(arquivos.length >= 22)
+  for (const f of arquivos) {
+    const j = JSON.parse(readFileSync(`locales/${f}`, 'utf8'))
+    assert.ok(!j.auth.terms_text.includes('LearnHouse'), `${f} terms_text`)
+    assert.equal(typeof j.auth.terms_suffix, 'string', `${f} terms_suffix`)
+  }
+})
+
+test('locales pt/en/es têm o bloco legal das páginas públicas', () => {
+  for (const l of ['pt', 'en', 'es']) {
+    const j = JSON.parse(readFileSync(`locales/${l}.json`, 'utf8'))
+    for (const k of ['titulo_termos', 'titulo_privacidade', 'versao_vigente', 'voltar']) {
+      assert.ok(j.legal?.[k], `${l} legal.${k}`)
+    }
+    assert.ok(j.legal.versao_vigente.includes('{versao}') && j.legal.versao_vigente.includes('{data}'))
+  }
+})
+
+test('next.config.js inclui os textos legais no standalone', () => {
+  assert.ok(readFileSync('next.config.js', 'utf8').includes('content/legal'))
+})
+
+test('páginas /termos e /privacidade existem fora de (withmenu)', () => {
+  for (const p of ['termos', 'privacidade']) {
+    assert.ok(existsSync(`app/orgs/[orgslug]/${p}/page.tsx`), p)
+    assert.ok(!existsSync(`app/orgs/[orgslug]/(withmenu)/${p}/page.tsx`), p)
+  }
 })
