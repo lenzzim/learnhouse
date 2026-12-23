@@ -243,3 +243,61 @@
 - [ ] **Step 4:** `node --test tests/entrada-visitante.test.mjs lib/discipulei/entrada.test.mjs` → PASS; typecheck.
 - [ ] **Step 5:** Captura da home sem sessão local (390 e 1280, escuro e claro). Expected: nenhum dourado; nenhuma `lp-*.jpg`; nenhuma lista de cursos.
 - [ ] **Step 6:** Commit `feat(web): entrada do visitante P&B (porta curta)`; **parar e pedir ao dono** ok para push e PR 3.
+
+## PR 4 — leitura imersiva (branch `leitura-imersiva`, a partir do PR 1)
+
+Spec §11.
+
+### Task 12: lógica pura de quando esconder
+
+**Files:**
+- Create: `apps/web/lib/discipulei/leituraImersiva.ts` (sem imports)
+- Test: `apps/web/tests/leituraImersiva.test.mjs`
+
+**Interfaces:**
+- Produces:
+  - `type EstadoImersivo = { oculto: boolean; ultimoY: number; acumulado: number }`
+  - `const LIMITES = { topo: 80, descer: 24, subir: 12, fim: 48 }`
+  - `ESTADO_INICIAL: EstadoImersivo = { oculto: false, ultimoY: 0, acumulado: 0 }`
+  - `proximoEstado(e: EstadoImersivo, y: number, alturaVisivel: number, alturaTotal: number): EstadoImersivo` — `acumulado` soma deslocamentos na mesma direção e zera ao inverter; esconde quando `y > topo` e descida acumulada ≥ `descer`; mostra quando subida acumulada ≥ `subir`, ou `y ≤ topo`, ou `alturaTotal − (y + alturaVisivel) ≤ fim`.
+
+- [ ] **Step 1: Write the failing tests:** de `ESTADO_INICIAL`, `y` 0→100 (visível 800, total 5000) → `oculto true`; 0→60 → `false` (ainda no topo); oculto em 1000 → 990 → `false` após acumular 12 (995 ainda `true`); oculto em 4150 com total 5000 e visível 800 → `false` (fim); descida 1000→1010→1005→1030: a inversão zera o acumulado (oculta só quando a nova descida acumular 24).
+- [ ] **Step 2:** `node --test tests/leituraImersiva.test.mjs` → FAIL.
+- [ ] **Step 3:** Implementar.
+- [ ] **Step 4:** → PASS.
+- [ ] **Step 5:** Commit `feat(web): lógica da leitura imersiva`.
+
+### Task 13: provedor, barras do shell e telas
+
+**Files:**
+- Create: `apps/web/components/Discipulei/Navegacao/LeituraImersiva.tsx`
+- Modify: `components/Discipulei/Navegacao/ShellDiscipulei.tsx` (envolve com o provedor; raiz recebe `data-interface-oculta` quando oculto), `components/Discipulei/Navegacao/BarrasCelular.tsx` (classes de transição nas duas barras), `styles/discipulei-dark.css` (abaixo de 1024px, com `[data-interface-oculta]`: `--altura-barra-inferior: 0px`, `.barra-inferior` `translateY(100%)`, barra superior `translateY(-100%)`; `transition: transform 200ms ease`; `@media (prefers-reduced-motion: reduce)` sem transição), `components/Biblia/LeitorBiblia.tsx`, `app/orgs/[orgslug]/(withmenu)/community/[communityuuid]/discussion/[discussionuuid]/discussion.tsx`, `components/Caderno/EditorNota.tsx` (rolagem `#caderno-rolagem`)
+
+**Interfaces:**
+- Consumes: Task 12 (`proximoEstado`, `ESTADO_INICIAL`).
+- Produces:
+  - `LeituraImersivaProvider({ children })`
+  - `useLeituraImersiva(rolagem?: React.RefObject<HTMLElement | null>): void` — liga enquanto montado; sem `rolagem` usa `window`; ao desmontar mostra as barras.
+  - `useInterfaceOculta(): boolean`
+  - Bloqueios (não esconde e, se oculto, mostra): existe `[data-seletor-conteudo]` no documento, existe `[role="dialog"][data-state="open"]`, ou `document.activeElement` está dentro da barra superior/inferior (`focusin` nas barras mostra). Escuta `scroll` com `passive: true` e `requestAnimationFrame`.
+
+- [ ] **Step 1:** Implementar o provedor e o hook; ligar nas três telas; CSS.
+- [ ] **Step 2:** Página descartável `app/examples/leitura/page.tsx` com o shell (ou réplica das duas barras com as mesmas classes) e texto longo, em janela e em contêiner com rolagem própria.
+- [ ] **Step 3:** Capturas 390×844: topo da página (barras visíveis) → rolar 400px para baixo (barras fora, `--altura-barra-inferior` = 0) → rolar 20px para cima (barras de volta) → fim da página (visíveis). Com um Seletor aberto, rolar não esconde. Com `prefers-reduced-motion` emulado, sem transição. 1280×800: nada muda.
+- [ ] **Step 4:** `node --test tests/leituraImersiva.test.mjs`; typecheck; `C:/Users/thele/.bun/bin/bun.exe test tests` sem falhas novas.
+- [ ] **Step 5:** Commit `feat(web): leitura imersiva na Bíblia, posts e Caderno`.
+
+### Task 14: barra de seleção compacta e navegação flutuante
+
+**Files:**
+- Modify: `components/Biblia/BarraVersiculos.tsx`, `components/Biblia/LeitorBiblia.tsx` (botões ‹ › flutuantes, a partir de `anterior`/`proximo` já calculados ~346), `apps/web/locales/{pt,en,es,ar}.json` (`biblia.mais_acoes` "Mais ações", `biblia.abrir_acoes` "Abrir ações da seleção")
+
+**Interfaces:**
+- Consumes: Task 13 (`useInterfaceOculta`).
+- Produces: `PropsBarraVersiculos` inalterado (mesmas ações e callbacks).
+
+- [ ] **Step 1:** Barra em uma linha no celular: rótulo truncado + contagem, botão "Destacar" que abre as 4 cores e "remover" numa linha acima (fecha ao escolher ou tocar fora, ignorando `[data-seletor-conteudo]`), copiar, compartilhar, anotar (menu atual), "⋯" com favoritar/comparar/original, ✕. Altura total ≤ 64px + área segura. Computador: barra flutuante atual, sem regressão.
+- [ ] **Step 2:** Com `useInterfaceOculta()` verdadeiro, a barra vira pílula (referência · contagem; botão com `aria-label` `biblia.abrir_acoes`); tocar na pílula reabre a barra completa até a próxima descida.
+- [ ] **Step 3:** ‹ › redondos de 44px, `fixed`, `bottom: calc(var(--altura-barra-inferior,0px) + 1rem)`, `start-4`/`end-4`, só abaixo de 1024px, somem (opacidade + `pointer-events-none`) quando oculto ou quando há seleção; `aria-label` igual aos links atuais. RTL: ‹ › trocam de lado.
+- [ ] **Step 4:** Capturas 390×844 com 2 versículos selecionados: barra completa (≤ 64px), rolando para baixo (pílula), toque na pílula (barra), "Destacar" (cores), "⋯" (menu); `lng=ar`; 1280 sem mudança. Typecheck; `bun test tests`.
+- [ ] **Step 5:** Commit `feat(web): barra de seleção compacta e capítulos flutuantes na Bíblia`; **parar e pedir ao dono** ok para push e PR 4.

@@ -264,3 +264,16 @@ aprovar o texto final dos dois documentos.
 - **Fotos (7.1)**: origem no repositório do site, na máquina do dono
   (`…/04. Discipulei/discipulei-site/assets/img/hero-discipulado-pb.jpg` e `-mobile-pb.jpg`);
   copiar para `apps/web/public/discipulei/` (pasta nova).
+
+## 11. Parte 4 — leitura imersiva (PR 4, aprovado pelo dono em 23/12)
+
+**Pedido:** na Bíblia, a barra de seleção (3 linhas, ~150px) e as barras fixas (topo 56px, abas 64px) cobrem ~1/3 da tela e nunca somem. O dono quer que se retraiam com a rolagem, como em apps de leitura, **na Bíblia, nos posts e nas notas do Caderno** [DONO, 23/12].
+
+**Design aprovado:**
+1. `useLeituraImersiva(rolagem?)`: cada tela liga; marca o app com `data-interface-oculta`; topo e abas deslizam para fora no celular/tablet (< 1024px). Esconde ao rolar > ~24px para baixo depois dos primeiros 80px; mostra ao rolar ~12px para cima, perto do topo ou a ≤ 48px do fim. `prefers-reduced-motion`: sem animação. Não esconde com menu, Seletor (`[data-seletor-conteudo]`) ou modal aberto, nem com foco do teclado numa das barras. Computador: nada muda.
+2. Com as abas ocultas, `--altura-barra-inferior` vale 0 e o que é fixo embaixo desce junto.
+3. Barra de seleção da Bíblia em uma linha (referência · Destacar → cores · copiar · compartilhar · anotar · "⋯" com favoritar/comparar/original · ✕); rolando para baixo vira pílula "João 3:16-17 · 2"; toque reabre.
+4. Bíblia: capítulo anterior/próximo em botões redondos flutuantes (‹ ›) nos cantos de baixo, que somem junto.
+5. Telas: Bíblia (janela), post na comunidade (`community/[communityuuid]/discussion/[discussionuuid]`, janela), nota e TCD do Caderno (`#caderno-rolagem`). O link público `/p/` só se renderizar dentro do shell com barras.
+
+**Descartadas:** cada tela esconder as próprias barras (lógica triplicada); esconder por toque no texto (o toque já seleciona versículo e escreve na nota).
