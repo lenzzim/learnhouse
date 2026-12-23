@@ -2,7 +2,8 @@ from typing import Optional, TYPE_CHECKING
 from datetime import datetime
 from pydantic import BaseModel, EmailStr
 from sqlmodel import Field, SQLModel
-from sqlalchemy import JSON, Column, Index, String
+import sqlalchemy as sa
+from sqlalchemy import JSON, Boolean, Column, Index, String
 from sqlalchemy.dialects.postgresql import JSONB
 from src.db.roles import RoleRead
 
@@ -34,6 +35,13 @@ class UserCreate(UserBase):
     # request could write an arbitrary blob. Values here are validated against
     # the org's declared fields before anything is stored.
     custom_fields: Optional[dict] = None
+    # N60: legal acceptance sent with the email signup. ``birth_month`` is
+    # copied to the user row; the others are only validated and recorded in the
+    # append-only acceptance table (they are not columns of ``User``).
+    birth_month: Optional[str] = None
+    terms_version: Optional[int] = None
+    privacy_version: Optional[int] = None
+    faith_consent: bool = False
 
 
 class UserUpdate(UserBase):
@@ -185,6 +193,8 @@ class User(UserBase, table=True):
     signup_method: Optional[str] = None
     is_superadmin: bool = Field(default=False)
     birth_month: Optional[str] = Field(default=None, sa_column=Column(String(7), nullable=True))
+    # N60: conta existente no deploy da exclusão/termos (aceite de termos dispensado até nova versão).
+    terms_legacy: bool = Field(default=False, sa_column=Column(Boolean, nullable=False, server_default=sa.false()))
     password_changed_at: Optional[datetime] = Field(default=None)
     creation_date: str = ""
     update_date: str = ""

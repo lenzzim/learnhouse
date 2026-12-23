@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * Selo "para quem é" do espaço: Aberto a todos / Só membros / Só {grupo}.
+ * Selo "para quem é" do espaço: Aberto a todos os membros / Só membros / Só {grupo}.
  * Derivado do acesso real (campo `audience` da API); texto sempre visível,
  * ícone discreto, P&B.
  */
@@ -10,6 +10,7 @@ import React from 'react'
 import { useTranslation } from 'react-i18next'
 import { Globe, Lock, Users } from 'lucide-react'
 import type { TFunction } from 'i18next'
+import { SECOES } from '@/lib/communities/areas'
 import { audienciaDe, ehGrupoDiscipulos, type Audiencia } from '@/lib/communities/audiencia'
 
 type ComAudiencia = Parameters<typeof audienciaDe>[0]
@@ -30,7 +31,8 @@ export function rotuloAudiencia(a: Audiencia, t: TFunction, idioma: string): str
 }
 
 /** Título da seção de um grupo restrito ("Área dos Discípulos", "Homens"...). */
-export function tituloSecao(grupos: string[], t: TFunction, idioma: string): string {
+export function tituloSecao(grupos: string[], t: TFunction, idioma: string, chave?: string): string {
+  if (chave && chave !== 'comunidade' && (SECOES as readonly string[]).includes(chave)) return t(`communities.secoes.${chave}`)
   if (grupos.length === 0) return t('communities.secao_comunidade')
   if (ehGrupoDiscipulos(grupos)) return t('communities.area_discipulos')
   return juntarNomes(grupos, idioma)

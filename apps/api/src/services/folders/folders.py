@@ -169,6 +169,7 @@ async def _resolve_items(
     content_rows: list[FolderContent],
     include_private: bool,
     sort_mode: str = "manual",
+    hide_communities: bool = False,
 ) -> List[FolderContentItem]:
     """Resolve FolderContent rows into typed items, batching per resource type.
 
@@ -189,6 +190,8 @@ async def _resolve_items(
 
     items: List[FolderContentItem] = []
     for prefix, uuids in by_prefix.items():
+        if hide_communities and prefix == "community_":
+            continue
         resource_type, model, uuid_field = registry[prefix]
         uuid_col = getattr(model, uuid_field)
         rows = (
@@ -236,6 +239,7 @@ async def _folder_to_read(
     folder: Folder,
     include_private: bool,
     with_children: bool = True,
+    hide_communities: bool = False,
 ) -> FolderRead:
     from sqlalchemy import func
 
@@ -277,7 +281,8 @@ async def _folder_to_read(
             )
         ).scalars().all()
         items = await _resolve_items(
-            db_session, list(content_rows), include_private, sort_mode
+            db_session, list(content_rows), include_private, sort_mode,
+            hide_communities=hide_communities,
         )
         breadcrumbs = await _build_breadcrumbs(db_session, folder)
 
@@ -292,6 +297,15 @@ async def _folder_to_read(
 
 def _is_anonymous(current_user) -> bool:
     return resolve_acting_user_id(current_user) == 0
+
+
+def _hides_communities(current_user) -> bool:
+    """N59: a comunidade é só para quem tem login.
+
+    O visitante (``AnonymousUser``) não recebe áreas da comunidade dentro das
+    pastas da biblioteca, nem as públicas. Token de API não muda.
+    """
+    return isinstance(current_user, AnonymousUser)
 
 
 async def _may_see_private(current_user, org_id: int, db_session: AsyncSession) -> bool:
@@ -404,7 +418,10 @@ async def get_folder(
     )
 
     include_private = not _is_anonymous(current_user)
-    return await _folder_to_read(db_session, folder, include_private=include_private)
+    return await _folder_to_read(
+        db_session, folder, include_private=include_private,
+        hide_communities=_hides_communities(current_user),
+    )
 
 
 async def update_folder(
@@ -574,8 +591,12 @@ async def get_folders(
     statement = statement.offset((page - 1) * limit).limit(limit)
     folders = (await db_session.execute(statement)).scalars().all()
 
+    hide_communities = _hides_communities(current_user)
     return [
-        await _folder_to_read(db_session, folder, include_private=include_private)
+        await _folder_to_read(
+            db_session, folder, include_private=include_private,
+            hide_communities=hide_communities,
+        )
         for folder in folders
     ]
 
@@ -916,7 +937,10 @@ async def search_library(
 
     items: list = []
     seen: set[str] = set()
+    hide_communities = _hides_communities(current_user)
     for prefix, rrows in by_prefix.items():
+        if hide_communities and prefix == "community_":
+            continue
         rtype, model, uuid_field = registry[prefix]
         uuid_col = getattr(model, uuid_field)
         uuids = list({r.resource_uuid for r in rrows})
@@ -967,7 +991,8 @@ async def get_org_root_items(
     ).scalars().all()
     sort_mode = await _get_folders_sort_mode(db_session, int(org_id))
     return await _resolve_items(
-        db_session, list(content_rows), include_private=include_private, sort_mode=sort_mode
+        db_session, list(content_rows), include_private=include_private, sort_mode=sort_mode,
+        hide_communities=_hides_communities(current_user),
     )
 
 

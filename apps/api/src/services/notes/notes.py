@@ -1399,7 +1399,11 @@ async def resolve_share(db: AsyncSession, current_user: CurrentUser, token: str)
 async def publish_note(request: Request, db: AsyncSession, current_user: CurrentUser, note_uuid: str, data) -> PublishResult:
     from src.services.communities.discussions import create_discussion
 
+    from src.services.legal.portao import check_legal_access
+
     user_id = await require_user_id(current_user)
+    # Publicar é escrever na comunidade: conta antiga sem aceite não passa (N60).
+    await check_legal_access(db, user_id, scope="write")
     note = await get_owned_note(db, note_uuid, user_id)
     if note.deleted_at:
         raise HTTPException(status_code=404, detail=NOT_FOUND)

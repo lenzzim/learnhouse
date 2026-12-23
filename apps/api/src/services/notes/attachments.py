@@ -517,8 +517,11 @@ async def discussion_attachment(
     request: Request, db: AsyncSession, current_user, attachment_uuid: str
 ) -> NoteAttachment:
     """Cópia publicada: quem pode ler a discussion pode ver a imagem."""
+    from src.db.communities.communities import Community
     from src.db.communities.discussions import Discussion
+    from src.db.users import AnonymousUser
     from src.services.communities.discussions import get_discussion
+    from src.services.communities.publicacao import leitura_completa_vale
 
     att = None
     if _UUID_RE.match(attachment_uuid or ""):
@@ -530,13 +533,18 @@ async def discussion_attachment(
         )).scalars().first()
     if not att or not att.discussion_id:
         raise HTTPException(status_code=404, detail="Attachment not found")
-    discussion_uuid = (await db.execute(
-        select(Discussion.discussion_uuid).where(Discussion.id == att.discussion_id)
-    )).scalar()
-    if not discussion_uuid:
+    d = (await db.execute(select(Discussion).where(Discussion.id == att.discussion_id))).scalars().first()
+    if not d or not d.discussion_uuid:
         raise HTTPException(status_code=404, detail="Attachment not found")
+    # N59: o visitante (sem login) não lê a comunidade; só vê a imagem do post
+    # cuja leitura completa vale agora no link público (mesma regra do
+    # ``/compartilhado``). Fora disso, recebe a mesma recusa de antes.
+    if isinstance(current_user, AnonymousUser):
+        c = (await db.execute(select(Community).where(Community.id == d.community_id))).scalars().first()
+        if await leitura_completa_vale(db, d, c):
+            return att
     # Mesma checagem da leitura da discussion (privada, comunidade, org).
-    await get_discussion(request, discussion_uuid, current_user, db)
+    await get_discussion(request, d.discussion_uuid, current_user, db)
     return att
 
 

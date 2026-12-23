@@ -178,6 +178,11 @@ def _viewer_id(current_user: CurrentUser) -> int:
     return int(getattr(current_user, "id", 0) or 0)
 
 
+def _is_visitor(current_user: CurrentUser) -> bool:
+    """N59: visitante = sem login (``AnonymousUser``). O token de API não é visitante."""
+    return isinstance(current_user, AnonymousUser)
+
+
 async def _get_org(db: AsyncSession, org_id: int) -> Organization:
     org = (await db.execute(select(Organization).where(Organization.id == org_id))).scalars().first()
     if not org:
@@ -426,6 +431,8 @@ async def list_events(
     mês), passados e futuros, em ordem. Filtros opcionais: região e tipo.
     """
     await _get_org(db, org_id)
+    if _is_visitor(current_user):
+        return []
     now = utcnow()
     stmt = select(CommunityEvent).where(CommunityEvent.org_id == org_id)
     if region_uuid:
@@ -468,6 +475,8 @@ async def list_regions(db: AsyncSession, org_id: int) -> list:
 
 
 async def get_event(db: AsyncSession, current_user: CurrentUser, event_uuid: str) -> EventRead:
+    if _is_visitor(current_user):
+        raise HTTPException(status_code=404, detail="Event not found")
     ev = await _event_or_404(db, event_uuid)
     return (await _reads(db, [ev], _viewer_id(current_user), ev.org_id))[0]
 
@@ -954,6 +963,8 @@ async def _can_see_private(db: AsyncSession, viewer_id: int, ev: CommunityEvent)
 
 async def event_ics(db: AsyncSession, current_user: CurrentUser, event_uuid: str) -> Tuple[str, str]:
     """(nome do arquivo, conteúdo). Endereço e link só para quem pode ver."""
+    if _is_visitor(current_user):
+        raise HTTPException(status_code=404, detail="Event not found")
     ev = await _event_or_404(db, event_uuid)
     private = await _can_see_private(db, _viewer_id(current_user), ev)
     region = (await agenda.regions_by_id(db, ev.org_id)).get(ev.region_id or 0)

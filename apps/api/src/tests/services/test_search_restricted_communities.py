@@ -192,12 +192,13 @@ class TestSearchDiscussionsRespectCommunityAccess:
         assert result.total_communities == 0
 
     @pytest.mark.asyncio
-    async def test_anonymous_sees_only_public_communities(self, db, world, mock_request):
+    async def test_anonymous_sees_no_community_content(self, db, world, mock_request):
+        # N59: comunidade só com login — nem a pública aparece para o visitante.
         result = await _search(mock_request, db, world["anon"])
-        assert _d_uuids(result) == [PUBLIC_D]
-        assert result.total_discussions == 1
-        assert _c_uuids(result) == ["community_geral"]
-        assert result.total_communities == 1
+        assert _d_uuids(result) == []
+        assert result.total_discussions == 0
+        assert _c_uuids(result) == []
+        assert result.total_communities == 0
 
     @pytest.mark.asyncio
     async def test_signed_in_non_member_sees_only_public(self, db, world, mock_request):
@@ -263,6 +264,11 @@ class TestSearchDiscussionsRespectCommunityAccess:
 
 
 class TestCommunityListingRespectsOrgMembership:
+    @pytest.mark.asyncio
+    async def test_anonymous_lists_nothing(self, db, org, world, mock_request):
+        # N59: comunidade só com login.
+        assert await get_communities_by_org(mock_request, org.id, world["anon"], db) == []
+
     @pytest.mark.asyncio
     async def test_member_outside_group(self, db, org, world, mock_request):
         result = await get_communities_by_org(mock_request, org.id, world["member"], db)

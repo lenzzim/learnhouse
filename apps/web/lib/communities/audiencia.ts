@@ -9,7 +9,8 @@
  * grupo nem recebe a seção.
  */
 
-import { ordenarComFixados } from './fixados'
+import { ordenarComFixados } from './fixados.ts'
+import { agruparPorSecao, type AreaComSecao } from './areas.ts'
 
 export type TipoAudiencia = 'open' | 'members' | 'group'
 
@@ -56,27 +57,25 @@ export function ehGrupoDiscipulos(grupos: string[]): boolean {
 }
 
 /**
- * Seções na ordem: "Comunidade" primeiro, depois os grupos em ordem
- * alfabética. Dentro de cada seção mantém a ordem recebida, com os fixados
- * no topo.
+ * Seções na ordem de areas.ts (comunidade, discipulos, homens_mulheres,
+ * desafios; depois os grupos calculados em ordem alfabética). Área sem `secao`
+ * cai na seção calculada como antes: `comunidade` ou `grupo:<nomes>`. Dentro
+ * de cada seção: fixados, `ordem` e data de criação. Com `ordenar: false`
+ * mantém a ordem recebida (ordenação escolhida na tela), só com fixados no topo.
  */
-export function agruparEmSecoes<T extends ComAudiencia>(lista: T[]): Secao<T>[] {
-  const secoes = new Map<string, Secao<T>>()
-  for (const c of lista) {
+export function agruparEmSecoes<T extends ComAudiencia & AreaComSecao>(lista: T[], ordenar: boolean = true): Secao<T>[] {
+  const gruposDe = (c: T) => {
     const a = audienciaDe(c)
-    const grupos = a.kind === 'group' ? a.groups : []
-    const chave = grupos.length ? `grupo:${grupos.join('|')}` : SECAO_COMUNIDADE
-    let secao = secoes.get(chave)
-    if (!secao) {
-      secao = { chave, grupos, itens: [] }
-      secoes.set(chave, secao)
-    }
-    secao.itens.push(c)
+    return a.kind === 'group' ? a.groups : []
   }
-  const ordenadas = [...secoes.values()].sort((a, b) => {
-    if (a.chave === SECAO_COMUNIDADE) return -1
-    if (b.chave === SECAO_COMUNIDADE) return 1
-    return a.grupos.join(', ').localeCompare(b.grupos.join(', '))
-  })
-  return ordenadas.map((s) => ({ ...s, itens: ordenarComFixados(s.itens, () => 0) }))
+  const calculada = (c: T) => {
+    const grupos = gruposDe(c)
+    return grupos.length ? `grupo:${grupos.join('|')}` : SECAO_COMUNIDADE
+  }
+  const base = ordenar ? lista : ordenarComFixados(lista, () => 0)
+  return agruparPorSecao(base, calculada, ordenar).map(({ secao, areas }) => ({
+    chave: secao,
+    grupos: secao.startsWith('grupo:') ? gruposDe(areas[0]) : [],
+    itens: areas,
+  }))
 }

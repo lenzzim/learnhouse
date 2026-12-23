@@ -241,9 +241,8 @@ class TestCommunitiesService:
                 mock_request, org.id, admin_user, db
             )
 
-        assert [community.community_uuid for community in anon_result] == [
-            public_community.community_uuid
-        ]
+        # N59: comunidade só com login — o visitante não lista nem a pública.
+        assert anon_result == []
         assert {community.community_uuid for community in regular_result} == {
             public_community.community_uuid,
             private_community.community_uuid,
@@ -489,8 +488,10 @@ class TestCommunitiesService:
                 mock_request, private_community.community_uuid, regular_user, db
             )
 
-        assert anonymous_rights["permissions"]["read"] is True
-        assert anonymous_rights["access"]["via_public"] is True
+        # N59: comunidade só com login — o visitante não lê nem a pública.
+        assert anonymous_rights["is_anonymous"] is True
+        assert anonymous_rights["permissions"]["read"] is False
+        assert anonymous_rights["access"]["via_public"] is False
         assert private_rights["permissions"]["read"] is False
         assert private_rights["permissions"]["create_discussion"] is False
         assert private_rights["access"]["via_public"] is False

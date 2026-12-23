@@ -64,7 +64,7 @@ def _load2():
 def test_migration_first_accepted_at_adds_column_and_backfills():
     mod = _load2()
     assert mod.revision == "f9a1c3e5b7d6"
-    assert mod.down_revision == "e7f9a1c3b5d4"
+    assert mod.down_revision == "a3c5e7f9b1d2"
     engine = sa.create_engine("sqlite://")
     with engine.begin() as conn:
         conn.execute(sa.text(

@@ -28,6 +28,7 @@ from src.db.users import User
 
 CONSENT_VERSION: int = 1
 ADULT_AGE: int = 18
+MIN_SIGNUP_AGE: int = 16
 
 _BIRTH_MONTH_RE = re.compile(r"([0-9]{4})-([0-9]{2})")
 _MIN_YEAR = 1900
@@ -60,6 +61,17 @@ def is_adult(birth_month: Optional[str], today: date) -> bool:
     except ValueError:
         return False
     return (today.year * 12 + today.month) - (year * 12 + month) >= ADULT_AGE * 12 + 1
+
+
+def meets_min_age(birth_month: Optional[str], today: date) -> bool:
+    """Idade mínima de cadastro (16): só no mês seguinte ao do 16º aniversário."""
+    if not birth_month:
+        return False
+    try:
+        year, month = parse_birth_month(birth_month, today)
+    except ValueError:
+        return False
+    return (today.year * 12 + today.month) - (year * 12 + month) >= MIN_SIGNUP_AGE * 12 + 1
 
 
 # ---------------------------------------------------------------------------
