@@ -38,7 +38,8 @@ export function useDadosNav() {
       const lista = await getCommunities(orgId as number, 1, 100, null, token)
       return Array.isArray(lista) ? lista : []
     },
-    enabled: !!orgId && status !== 'loading',
+    // N59: visitante não lista áreas (a API devolve lista vazia); nem pede.
+    enabled: autenticado && !!orgId,
     staleTime: 60_000,
   })
 

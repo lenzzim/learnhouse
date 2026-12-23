@@ -6,42 +6,40 @@
 // CopyrightFooter — the "© {year} LearnHouse, Inc." line for app surfaces
 //                (the apex /home hub, the onboarding page, …).
 //
-// Legal pages live on the marketing/platform site, so links resolve via
-// getPlatformUrl() with a sensible public fallback.
+// Discipulei (N60): os links apontam para os textos do próprio Discipulei
+// (/termos e /privacidade), abertos na mesma aba.
 import React from 'react'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
-import { getPlatformUrl } from '@services/config/config'
 
-const TERMS_URL = getPlatformUrl('/terms') || 'https://www.learnhouse.io/terms'
-const PRIVACY_URL = getPlatformUrl('/privacy') || 'https://www.learnhouse.io/privacy'
+const TERMS_URL = '/termos'
+const PRIVACY_URL = '/privacidade'
 // Discipulei: AGPL-3.0, seção 13 — quem usa pela rede tem acesso ao
 // código-fonte desta versão modificada. Link discreto na linha legal do login.
 const SOURCE_URL = 'https://github.com/lenzzim/learnhouse'
 
 export function AuthFooter({ className = '' }: { className?: string }) {
   const { t } = useTranslation()
+  // "do Discipulei" em pt/es; vazio em inglês (já vem no terms_text).
+  const sufixo = t('auth.terms_suffix', { defaultValue: '' })
   return (
     <div className={`pb-8 pt-6 text-center px-6 ${className}`}>
       <p className="text-[13px] text-black/30 font-medium">
-        {t('auth.terms_text', { defaultValue: "By continuing, you agree to LearnHouse's" })}{' '}
+        {t('auth.terms_text', { defaultValue: "By continuing, you agree to Discipulei's" })}{' '}
         <Link
           href={TERMS_URL}
-          target="_blank"
-          rel="noopener noreferrer"
           className="text-black/50 hover:text-black/70 transition-colors"
         >
-          {t('auth.terms_of_service', { defaultValue: 'Terms of Service' })}
+          {t('auth.terms_of_service', { defaultValue: 'Terms of use' })}
         </Link>{' '}
         {t('auth.and', { defaultValue: 'and' })}{' '}
         <Link
           href={PRIVACY_URL}
-          target="_blank"
-          rel="noopener noreferrer"
           className="text-black/50 hover:text-black/70 transition-colors"
         >
-          {t('auth.privacy_policy', { defaultValue: 'Privacy Policy' })}
+          {t('auth.privacy_policy', { defaultValue: 'Privacy policy' })}
         </Link>
+        {sufixo ? ` ${sufixo}` : ''}
         .{' · '}
         <a
           href={SOURCE_URL}
@@ -78,16 +76,12 @@ export function CopyrightFooter({
         <nav className="flex items-center gap-x-5">
           <Link
             href={TERMS_URL}
-            target="_blank"
-            rel="noopener noreferrer"
             className={`${link} transition-colors`}
           >
-            {t('auth.terms_of_service', { defaultValue: 'Terms of Service' })}
+            {t('auth.terms_of_service', { defaultValue: 'Terms of use' })}
           </Link>
           <Link
             href={PRIVACY_URL}
-            target="_blank"
-            rel="noopener noreferrer"
             className={`${link} transition-colors`}
           >
             {t('auth.privacy_policy', { defaultValue: 'Privacy Policy' })}

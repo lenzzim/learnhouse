@@ -202,7 +202,7 @@ export function BarraLateral({
                             id={`nav-secao-${i}`}
                             className="px-3 pb-0.5 pt-2 text-xs font-semibold text-[var(--text-3)]"
                           >
-                            {tituloSecao(secao.grupos, t, i18n.language)}
+                            {tituloSecao(secao.grupos, t, i18n.language, secao.chave)}
                           </p>
                         )}
                         <ul
@@ -251,8 +251,8 @@ export function BarraLateral({
               </Link>
             </li>
           )}
-          {/* Agenda é aberta: aparece também para visitantes. */}
-          {(
+          {/* N59: a Agenda fecha junto com a comunidade; só para quem entrou. */}
+          {autenticado && (
             <li>
               <Link
                 href={getUriWithOrg(orgslug, '/agenda')}

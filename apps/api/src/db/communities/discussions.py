@@ -81,6 +81,10 @@ class Discussion(DiscussionBase, table=True):
     share_disabled: bool = Field(
         default=False, sa_column=Column(Boolean, nullable=False, default=False, server_default="false")
     )
+    # N59: o autor libera a leitura completa do post na página pública /p/.
+    leitura_completa_publica: bool = Field(
+        default=False, sa_column=Column(Boolean, nullable=False, default=False, server_default="false")
+    )
     # Moderação (denúncias e filtro de termos): NULL = visível; ``review``,
     # ``auto_hidden`` ou ``hidden`` = fora do ar para todos, menos o autor e a
     # Equipe (ver ``src/db/communities/moderacao.py``). Ocultar nunca apaga.

@@ -2,7 +2,7 @@
 import React, { useEffect, use } from 'react';
 import { motion } from 'motion/react'
 import { getUriWithOrg } from '@services/config/config'
-import { KeyRound, ScanEye, ShieldCheck, SquareUserRound, UserPlus, Users, Shield } from 'lucide-react'
+import { KeyRound, ScanEye, ShieldCheck, SquareUserRound, Trash2, UserPlus, Users, Shield } from 'lucide-react'
 import { Breadcrumbs } from '@components/Objects/Breadcrumbs/Breadcrumbs'
 import OrgUsers from '@components/Dashboard/Pages/Users/OrgUsers/OrgUsers'
 import OrgAccess from '@components/Dashboard/Pages/Users/OrgAccess/OrgAccess'
@@ -12,6 +12,7 @@ import OrgRoles from '@components/Dashboard/Pages/Users/OrgRoles/OrgRoles'
 import OrgAuditLogs from '@components/Dashboard/Pages/Org/OrgAuditLogs/OrgAuditLogs'
 import OrgTwoFactorPolicy from '@components/Dashboard/Pages/Users/Security/OrgTwoFactorPolicy'
 import OrgSignInMethods from '@components/Dashboard/Pages/Users/Security/OrgSignInMethods'
+import PedidosExclusaoAdmin from '@components/Discipulei/Legal/PedidosExclusaoAdmin'
 import { ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { DashTabBar, DashTabItem } from '@components/Dashboard/Shared/DashTabBar/DashTabBar'
@@ -57,6 +58,10 @@ function UsersSettingsPage(props: { params: Promise<SettingsParams> }) {
       setH2Label(t('dashboard.users.settings.pages.two_factor.subtitle', {
         defaultValue: 'Require two-factor authentication for members of this organization',
       }))
+    }
+    if (params.subpage == 'exclusoes') {
+      setH1Label(t('legal.admin.titulo'))
+      setH2Label(t('legal.admin.descricao'))
     }
     if (params.subpage == 'sign-in') {
       setH1Label(t('dashboard.users.settings.pages.sign_in.title', { defaultValue: 'Sign-in' }))
@@ -123,6 +128,13 @@ function UsersSettingsPage(props: { params: Promise<SettingsParams> }) {
       active: params.subpage === 'two-factor',
     },
     {
+      key: 'exclusoes',
+      label: t('legal.admin.titulo'),
+      icon: <Trash2 size={16} />,
+      href: getUriWithOrg(params.orgslug, '') + `/dash/users/settings/exclusoes`,
+      active: params.subpage === 'exclusoes',
+    },
+    {
       key: 'audit-logs',
       label: t('dashboard.users.settings.tabs.audit_logs'),
       icon: <ShieldAlert size={16} />,
@@ -166,6 +178,7 @@ function UsersSettingsPage(props: { params: Promise<SettingsParams> }) {
         {params.subpage == 'roles' ? <><div className="h-6"></div><OrgRoles /></> : ''}
         {params.subpage == 'audit-logs' ? <><div className="h-6"></div><OrgAuditLogs /></> : ''}
         {params.subpage == 'sign-in' ? <><div className="h-6"></div><OrgSignInMethods /></> : ''}
+        {params.subpage == 'exclusoes' ? <><div className="h-6"></div><PedidosExclusaoAdmin /></> : ''}
         {params.subpage == 'two-factor' ? <><div className="h-6"></div><OrgTwoFactorPolicy /></> : ''}
       </motion.div>
     </div>

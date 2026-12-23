@@ -46,7 +46,7 @@ def _notif_cols(conn):
 
 def test_upgrade_cria_tabela_e_coluna():
     mod = _load()
-    assert mod.down_revision == "e7f9a1c3b5d4"
+    assert mod.down_revision == "f9a1c3e5b7d6"
     engine = sa.create_engine("sqlite://")
     with engine.begin() as conn:
         _base_schema(conn)

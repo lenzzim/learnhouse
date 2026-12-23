@@ -24,6 +24,8 @@ import CustomSignupFields, {
 } from '@components/Auth/CustomSignupFields'
 import { readSignupFields, type SignupFieldItem } from '@services/settings/org'
 import { ROTA_INICIAL } from '@/lib/discipulei/nav'
+import CamposLegais from '@components/Discipulei/Legal/CamposLegais'
+import { VERSOES_LEGAIS, validarCamposLegais, chaveErroLegal } from '@/lib/discipulei/legal'
 
 const validate = (values: any, t: any, customFields: SignupFieldItem[]) => {
   const errors: any = {}
@@ -55,6 +57,12 @@ const validate = (values: any, t: any, customFields: SignupFieldItem[]) => {
   const customFieldErrors = validateCustomFields(customFields, values.custom_fields, t)
   if (Object.keys(customFieldErrors).length > 0) {
     errors.custom_fields = customFieldErrors
+  }
+
+  // Campos legais (N60): nascimento 16+, aceite e consentimento de fé.
+  const legais = validarCamposLegais(values, new Date())
+  for (const [campo, chave] of Object.entries(legais)) {
+    if (chave) errors[campo] = chave
   }
 
   return errors
@@ -96,6 +104,9 @@ function InviteOnlySignUpComponent(props: InviteOnlySignUpProps) {
       bio: '',
       first_name: '',
       last_name: '',
+      birth_month: '',
+      aceitou_termos: false,
+      consentiu_fe: false,
       custom_fields: initialCustomFieldValues(customFields),
       turnstileToken: null as string | null,
     },
@@ -107,7 +118,14 @@ function InviteOnlySignUpComponent(props: InviteOnlySignUpProps) {
       setIsSubmitting(true)
       track(AnalyticsEvent.SignupSubmitted, { invite_code_present: true, has_bio: !!values.bio })
       try {
-        let res = await signUpWithInviteCode(values, props.inviteCode)
+        const { aceitou_termos: _aceite, consentiu_fe, ...resto } = values
+        const corpo = {
+          ...resto,
+          terms_version: VERSOES_LEGAIS.termos,
+          privacy_version: VERSOES_LEGAIS.privacidade,
+          faith_consent: consentiu_fe,
+        }
+        let res = await signUpWithInviteCode(corpo, props.inviteCode)
         let message = await res.json().catch(() => ({}))
         if (res.status == 200) {
           track(AnalyticsEvent.SignupSucceeded, { email_verified: message.email_verified })
@@ -116,7 +134,8 @@ function InviteOnlySignUpComponent(props: InviteOnlySignUpProps) {
           // Surface the backend's actual detail for ANY non-2xx instead of
           // masking everything past a few statuses behind a generic message.
           track(AnalyticsEvent.SignupFailed, { status_code: res.status })
-          setError(getErrorMessage(message?.detail, t('common.something_went_wrong')))
+          const chaveLegal = chaveErroLegal(message?.detail?.code)
+          setError(chaveLegal ? t(chaveLegal) : getErrorMessage(message?.detail, t('common.something_went_wrong')))
           // Turnstile tokens are single-use — fetch a fresh one for the retry.
           turnstileRef.current?.reset()
         }
@@ -343,6 +362,19 @@ function InviteOnlySignUpComponent(props: InviteOnlySignUpProps) {
           </FormField>
 
           <CustomSignupFields fields={customFields} formik={formik} />
+
+          <CamposLegais
+            valores={formik.values}
+            erros={{
+              birth_month: formik.touched.birth_month ? (formik.errors.birth_month as string | undefined) : undefined,
+              aceitou_termos: formik.touched.aceitou_termos ? (formik.errors.aceitou_termos as string | undefined) : undefined,
+              consentiu_fe: formik.touched.consentiu_fe ? (formik.errors.consentiu_fe as string | undefined) : undefined,
+            }}
+            onChange={(campo, valor) => {
+              formik.setFieldValue(campo, valor)
+              formik.setFieldTouched(campo, true, false)
+            }}
+          />
 
           <TurnstileWidget
             ref={turnstileRef}

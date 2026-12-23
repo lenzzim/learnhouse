@@ -587,8 +587,10 @@ class TestSearch:
                 result = await search_across_org(
                     mock_request, user, "test-org", "devocional", db
                 )
-            assert [d.discussion_uuid for d in result.discussions] == ["discussion_pub"]
-            assert result.total_discussions == 1
+            # N59: o visitante não recebe post nenhum (comunidade só com login).
+            esperado = ["discussion_pub"] if user is not s["anon"] else []
+            assert [d.discussion_uuid for d in result.discussions] == esperado
+            assert result.total_discussions == len(esperado)
 
     @pytest.mark.asyncio
     async def test_search_author_sees_own_private(self, db, setup, mock_request):

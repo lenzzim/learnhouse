@@ -85,6 +85,10 @@ export interface EstadoCompartilhar {
   disabled_by_author: boolean
   /** Só o autor liga/desliga. */
   can_toggle: boolean
+  /** N59: escolha salva do autor (leitura completa no link). Falso para os outros. */
+  leitura_completa?: boolean
+  /** N59 (§10.5): motivo de o autor não poder ligar ("AUTOR_NAO_ADULTO") ou null. Só para o autor. */
+  leitura_completa_bloqueio?: string | null
 }
 
 export interface ReacoesFe {
@@ -130,6 +134,14 @@ export function listarPessoas(
   if (opcoes.limit) p.set('limit', String(opcoes.limit))
   if (opcoes.seguindo) p.set('following', 'true')
   return chamar<Pessoa[]>(`${base()}/people?${p}`, 'GET', null, token)
+}
+
+export type Sugestao = Pessoa & { reason: string }
+
+export function listarSugestoes(orgId: number, opcoes: { limit?: number }, token?: string) {
+  const p = new URLSearchParams({ org_id: String(orgId) })
+  if (opcoes.limit) p.set('limit', String(opcoes.limit))
+  return chamar<Sugestao[]>(`${base()}/people/suggestions?${p}`, 'GET', null, token)
 }
 
 export function obterPessoa(orgId: number, userUuid: string, token?: string) {

@@ -298,7 +298,10 @@ class TestLeituraDireta:
     @pytest.mark.asyncio
     async def test_comunidade_comum_continua_aberta(self, db, world):
         assert (await get_community(_req(), C_GERAL, world["membro"], db)).community_uuid == C_GERAL
-        assert (await get_community(_req(), C_GERAL, world["anon"], db)).community_uuid == C_GERAL
+        # N59: comunidade só com login — o visitante não lê nem a comum.
+        with pytest.raises(HTTPException) as exc:
+            await get_community(_req(), C_GERAL, world["anon"], db)
+        assert exc.value.status_code == 403
 
 
 # ---------------------------------------------------------------------------
@@ -354,9 +357,10 @@ class TestBuscaEListagem:
 
     @pytest.mark.asyncio
     async def test_busca_visitante(self, db, world):
+        # N59: comunidade só com login — nem a comum aparece para o visitante.
         r = await _search(db, world["anon"])
-        assert _d(r) == [D_GERAL]
-        assert _c(r) == [C_GERAL]
+        assert _d(r) == []
+        assert _c(r) == []
 
     @pytest.mark.asyncio
     async def test_busca_admin_ve_tudo(self, db, world):
@@ -370,7 +374,7 @@ class TestBuscaEListagem:
 
         assert await uuids(world["inscrito"]) == sorted([C_GERAL, C_DESAFIO])
         assert await uuids(world["membro"]) == [C_GERAL]
-        assert await uuids(world["anon"]) == [C_GERAL]
+        assert await uuids(world["anon"]) == []  # N59: comunidade só com login
         assert await uuids(world["maria"]) == sorted([C_GERAL, C_MULHERES])
         assert await uuids(world["admin"]) == sorted([C_GERAL, C_DESAFIO, C_MULHERES])
 

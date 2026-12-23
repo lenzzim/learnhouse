@@ -282,8 +282,9 @@ async def test_fixados_primeiro_na_ordem_em_que_foram_fixados(db, mundo):
     await _fixar(db, m, C_BLOG, "2026-11-20T09:00:00-03:00")  # 12:00 UTC: fixado depois
     assert await _lista(db, m, m["admin"]) == [C_GERAL, C_BLOG, C_FECHADA, C_DESAFIO, C_MULHERES, C_ORACAO]
 
-    # Visitante e membro veem a mesma regra, só nos espaços que podem ver.
-    assert await _lista(db, m, m["anon"]) == [C_GERAL, C_BLOG, C_ORACAO]
+    # Membro vê a mesma regra, só nos espaços que pode ver. Visitante (sem
+    # login) não vê nenhum espaço (N59).
+    assert await _lista(db, m, m["anon"]) == []
     assert (await _lista(db, m, m["membro"]))[:2] == [C_GERAL, C_BLOG]
 
     # Gravado em UTC, largura fixa (a ordem do texto é a ordem do tempo).
@@ -359,14 +360,18 @@ async def test_audiencia_aberto_membros_e_grupo(db, mundo):
     espaco = await get_community(_req(), C_MULHERES, m["maria"], db)
     assert espaco.audience.kind == "group" and espaco.audience.groups == ["Mulheres"]
     assert (await get_community(_req(), C_FECHADA, m["membro"], db)).audience.kind == "members"
-    assert (await get_community(_req(), C_GERAL, m["anon"], db)).audience.kind == "open"
+    assert (await get_community(_req(), C_GERAL, m["membro"], db)).audience.kind == "open"
+    # N59: visitante não lê nem o espaço aberto.
+    with pytest.raises(HTTPException) as exc:
+        await get_community(_req(), C_GERAL, m["anon"], db)
+    assert exc.value.status_code == 403
 
 
 async def test_audiencia_varios_grupos_e_publico_nao_expoe_grupo(db, mundo):
     m = mundo
     db.add(UserGroupResource(usergroup_id=m["homens_g"].id, resource_uuid=C_MULHERES, org_id=m["org"].id,
                              creation_date=_now(), update_date=_now()))
-    # Grupo ligado a espaço público: continua "Aberto a todos", sem nome de grupo.
+    # Grupo ligado a espaço público: continua "Aberto a todos os membros", sem nome de grupo.
     db.add(UserGroupResource(usergroup_id=m["autores"].id, resource_uuid=C_GERAL, org_id=m["org"].id,
                              creation_date=_now(), update_date=_now()))
     await db.commit()
@@ -382,9 +387,9 @@ async def test_audiencia_nao_vaza_grupo_para_quem_nao_le(db, mundo):
         assert C_MULHERES not in a
         assert all(groups == [] for _, groups in a.values())
         assert "Mulheres" not in repr(await get_communities_by_org(_req(), m["org"].id, quem, db))
-    # Visitante e conta de outra org só veem espaços abertos.
-    for quem in (m["anon"], m["estranho"]):
-        assert {k for k, _ in (await _audiencias(db, m, quem)).values()} == {"open"}
+    # Conta de outra org só vê espaços abertos; visitante, nenhum (N59).
+    assert {k for k, _ in (await _audiencias(db, m, m["estranho"])).values()} == {"open"}
+    assert await _audiencias(db, m, m["anon"]) == {}
     # Membro logado vê "Só membros", mas não o espaço do grupo nem o nome dele.
     assert (await _audiencias(db, m, m["membro"]))[C_FECHADA] == ("members", [])
     with pytest.raises(HTTPException) as exc:
@@ -578,7 +583,8 @@ async def test_batepapo_link_oculto_para_visitante(db, mundo):
     m, org = mundo, mundo["org"]
     ev = await batepapos.create_event(_req(), db, m["admin"], org.id, _evento())
 
-    for quem in (m["anon"], m["estranho"]):
+    # N59: o visitante não vê a agenda (ver test_n59_agenda_visitante).
+    for quem in (m["estranho"],):
         lista = await batepapos.list_events(db, quem, org.id)
         assert [e.event_uuid for e in lista] == [ev.event_uuid]
         assert lista[0].meeting_url is None

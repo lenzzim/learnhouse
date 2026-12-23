@@ -27,6 +27,11 @@ interface SignupBody {
   first_name?: string
   last_name?: string
   bio?: string
+  /** AAAA-MM; a API exige 16+. */
+  birth_month?: string
+  terms_version?: number
+  privacy_version?: number
+  faith_consent?: boolean
   /** Answers to the org's admin-defined signup fields, keyed by field key. */
   custom_fields?: Record<string, unknown>
   turnstileToken?: string | null
@@ -53,6 +58,10 @@ export async function POST(request: NextRequest) {
     last_name,
     bio,
     custom_fields,
+    birth_month,
+    terms_version,
+    privacy_version,
+    faith_consent,
   } = body
 
   if (!email || !password || !username) {
@@ -106,6 +115,10 @@ export async function POST(request: NextRequest) {
     first_name,
     last_name,
     bio,
+    birth_month,
+    terms_version,
+    privacy_version,
+    faith_consent,
     ...(custom_fields ? { custom_fields } : {}),
   }
 

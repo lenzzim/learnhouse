@@ -11,6 +11,7 @@ import dynamic from 'next/dynamic'
 const PodcastPlayer = dynamic(() => import('@components/Objects/Podcasts/PodcastPlayer'), { ssr: false })
 import Image from 'next/image'
 import Link from 'next/link'
+import { useTranslation } from 'react-i18next'
 import { PageViewTracker } from '@components/Analytics/PageViewTracker'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { usePlan } from '@components/Hooks/usePlan'
@@ -19,6 +20,7 @@ import ConviteInstalar from '@components/Discipulei/ConviteInstalar'
 import ConvitesEstudoGlobais from '@components/Discipulei/ConvitesEstudoGlobais'
 import PassoWhatsapp from '@components/Discipulei/WhatsApp/PassoWhatsapp'
 import AvisoAceite from '@components/Discipulei/Social/AvisoAceite'
+import PortaoLegal from '@components/Discipulei/Legal/PortaoLegal'
 // Discipulei: shell de app (barra lateral / barra de abas) no lugar do OrgMenu.
 import ShellDiscipulei from '@components/Discipulei/Navegacao/ShellDiscipulei'
 import useAdminStatus from '@components/Hooks/useAdminStatus'
@@ -35,6 +37,7 @@ const hexToRgba = (hex: string, alpha: number): string => {
 }
 
 function OrgFooter() {
+  const { t } = useTranslation()
   const org = useOrg() as any
   const footerText = org?.config?.config?.customization?.general?.footer_text || org?.config?.config?.general?.footer_text || ''
   const plan = usePlan()
@@ -51,6 +54,16 @@ function OrgFooter() {
         {footerText && <p className="text-sm text-gray-500 text-center px-4">{footerText}</p>}
         {/* Contato publicado para denúncias (lojas de apps); some sem e-mail configurado. */}
         <LinkDenunciarProblema orgId={org?.id} />
+        {/* Discipulei (N60): textos legais próprios. */}
+        <nav className="flex items-center gap-x-3 text-xs text-gray-500">
+          <Link href="/termos" className="hover:text-gray-700 hover:underline">
+            {t('auth.terms_of_service', { defaultValue: 'Termos de uso' })}
+          </Link>
+          <span aria-hidden="true">·</span>
+          <Link href="/privacidade" className="hover:text-gray-700 hover:underline">
+            {t('auth.privacy_policy', { defaultValue: 'Política de privacidade' })}
+          </Link>
+        </nav>
         {showWatermark && (
           <Link href="https://learnhouse.app" target="_blank" rel="noopener noreferrer">
             <Image
@@ -163,6 +176,8 @@ function LayoutContent({ children, orgslug }: { children: ReactNode; orgslug: st
       {!chromeless && <PassoWhatsapp />}
       {/* Discipulei (N55): aviso de aceite do perfil visível; não bloqueia o uso. */}
       {!chromeless && <AvisoAceite />}
+      {/* Discipulei (N60): aceite dos termos e bloqueio por idade; cobre também /account/*. */}
+      {!chromeless && <PortaoLegal />}
     </div>
   )
 }

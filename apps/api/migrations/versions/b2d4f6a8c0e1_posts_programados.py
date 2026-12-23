@@ -8,7 +8,7 @@ Idempotente: se o ``create_all`` já criou a tabela, o índice ou a coluna, só 
 que falta é criado. O downgrade remove apenas o que esta migration adicionou.
 
 Revision ID: b2d4f6a8c0e1
-Revises: e7f9a1c3b5d4
+Revises: f9a1c3e5b7d6
 Create Date: 2026-12-21
 
 """
@@ -21,7 +21,7 @@ import sqlmodel  # noqa: F401
 
 # revision identifiers, used by Alembic.
 revision: str = 'b2d4f6a8c0e1'
-down_revision: Union[str, None] = 'e7f9a1c3b5d4'
+down_revision: Union[str, None] = 'f9a1c3e5b7d6'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

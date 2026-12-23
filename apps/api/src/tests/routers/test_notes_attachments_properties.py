@@ -28,6 +28,7 @@ from src.db.user_organizations import UserOrganization
 from src.db.users import AnonymousUser, PublicUser, User
 from src.routers.notes import router as notes_router
 from src.security.auth import get_current_user
+from src.tests.services.legal_apoio import aceitar
 from src.services.notes import attachments as att_svc
 from src.services.notes.properties import (
     frontmatter_to_properties,
@@ -100,6 +101,8 @@ class _Switch:
 async def env(db, org, other_org, admin_user, regular_user, user_role, tmp_path, monkeypatch):
     monkeypatch.setenv("LEARNHOUSE_NOTE_MEDIA_DIR", str(tmp_path / "note_media"))
     other = await _make_user(db, id=3, username="outro", org_id=org.id, role_id=user_role.id)
+    for _u in (regular_user, admin_user, other):
+        await aceitar(db, _u.id)  # publicar exige aceite atual (N60)
     switch = _Switch(regular_user)
     app = FastAPI()
     app.include_router(notes_router, prefix=API)
@@ -328,6 +331,13 @@ class TestPublish:
                 got = await e["c"].get(f"{API}/discussion-attachments/{copy_uuid}")
                 assert got.status_code == 200, got.text
                 assert got.headers["x-content-type-options"] == "nosniff"
+                if who is e["anon"]:
+                    # N59: visitante (leitura completa) não guarda cópia nem indexa.
+                    assert got.headers["cache-control"] == "no-store"
+                    assert got.headers["x-robots-tag"] == "noindex"
+                else:
+                    assert got.headers["cache-control"] == "private, max-age=300"
+                    assert "x-robots-tag" not in got.headers
                 # o anexo privado original continua fechado
                 assert (await e["c"].get(f"{API}/attachments/{a1}")).status_code in (401, 403, 404)
                 # e a cópia não abre pela rota do dono

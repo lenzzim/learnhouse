@@ -50,6 +50,7 @@ from src.security.rbac.constants import ADMIN_OR_MAINTAINER_ROLE_IDS
 from src.services.communities.bloqueios import relation_ids
 from src.services.communities.discussions import create_discussion, pin_discussion
 from src.services.communities.publicacao import eh_lider_do_espaco
+from src.services.legal.portao import check_legal_access
 from src.services.mcp.imagens import materializar_imagens_do_programado
 from src.services.notes.notes import publish_note
 
@@ -60,6 +61,7 @@ FALHA_SEM_PERMISSAO = "sem permissão para publicar neste espaço"
 FALHA_NOTA = "nota não encontrada"
 FALHA_NAO_LIDER = "você não é mais líder deste espaço"
 FALHA_MODERACAO = "conteúdo recusado pela moderação"
+FALHA_TERMOS = "é preciso aceitar os termos de uso e a política de privacidade vigentes"
 
 _LOTE = 1000
 
@@ -130,6 +132,12 @@ async def _publicar(
     user = (await db.execute(select(User).where(User.id == sp.author_id))).scalars().first()
     if not user:
         raise _Falha(FALHA_SEM_PERMISSAO)
+    # N60: publicar é escrita na comunidade; vale o aceite vigente no horário
+    # da publicação, não o do agendamento.
+    try:
+        await check_legal_access(db, user.id, scope="write")
+    except HTTPException as exc:
+        raise _Falha(FALHA_TERMOS) from exc
     # O mesmo tipo de usuário que ``get_current_user`` entrega às rotas.
     autor = PublicUser(**user.model_dump())
     community = (await db.execute(select(Community).where(Community.id == sp.community_id))).scalars().first()
