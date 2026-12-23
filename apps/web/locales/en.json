@@ -8271,5 +8271,11 @@
       "anterior": "Previous",
       "proxima": "Next"
     }
+  },
+  "seletor": {
+    "buscar": "Search",
+    "nada_encontrado": "Nothing found",
+    "fechar": "Close",
+    "escolher": "Choose"
   }
 }

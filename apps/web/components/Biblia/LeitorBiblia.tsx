@@ -36,6 +36,7 @@ import { ErroFonte, getChapterComRecuo, rotuloVerso, versoIncluidoEm, type Capit
 import { AvisoRecuo, DicaEntrarNvi } from './AvisoRecuo'
 import { mensagemErroBiblia, useAcessoBiblia, useFums } from './useFonteBiblia'
 import { SeletorVersao } from './SeletorVersao'
+import Seletor, { type OpcaoSeletor } from '@components/Discipulei/Seletor/Seletor'
 import { useBibliaIdioma, useNomesLivros } from './useBibliaIdioma'
 import { OutrasTraducoes } from './OutrasTraducoes'
 import { OriginalVerso } from './OriginalVerso'
@@ -628,6 +629,12 @@ export default function LeitorBiblia() {
     })
   }
 
+  const opcoesLivros: OpcaoSeletor[] = [
+    ...AT.map((l) => ({ valor: l.id, rotulo: nomeLivro(l), grupo: t('biblia.antigo_testamento') })),
+    ...NT.map((l) => ({ valor: l.id, rotulo: nomeLivro(l), grupo: t('biblia.novo_testamento') })),
+  ]
+  const opcoesCapitulos: OpcaoSeletor[] = livroInfo.versos.map((_, i) => ({ valor: String(i + 1), rotulo: String(i + 1) }))
+
   return (
     <div
       className={`mx-auto w-full px-4 pt-6 text-[var(--text)] sm:pt-10 ${versaoB ? 'max-w-[1040px]' : 'max-w-[680px]'} ${
@@ -640,42 +647,26 @@ export default function LeitorBiblia() {
         </h1>
         <CampoBuscaBiblia versao={versaoA.id} />
         <div className="flex flex-wrap gap-2">
-          <select
-            aria-label={t('biblia.livro')}
-            className={`${campoClasse} min-w-0 flex-1 sm:flex-none`}
-            value={livroInfo.id}
-            onChange={(e) => irPara(montarHref({ livroId: e.target.value, capitulo: 1 }))}
-          >
-            <optgroup label={t('biblia.antigo_testamento')}>
-              {AT.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {nomeLivro(l)}
-                </option>
-              ))}
-            </optgroup>
-            <optgroup label={t('biblia.novo_testamento')}>
-              {NT.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {nomeLivro(l)}
-                </option>
-              ))}
-            </optgroup>
-          </select>
-          <select
-            aria-label={t('biblia.capitulo')}
-            className={campoClasse}
-            value={atual.capitulo}
-            onChange={(e) => irPara(montarHref({ livroId: livroInfo.id, capitulo: Number(e.target.value) }))}
-          >
-            {livroInfo.versos.map((_, i) => (
-              <option key={i} value={i + 1}>
-                {t('biblia.capitulo_n', { n: i + 1 })}
-              </option>
-            ))}
-          </select>
+          <Seletor
+            rotulo={t('biblia.livro')}
+            className={`${campoClasse} w-auto min-w-0 flex-auto sm:flex-none`}
+            valor={livroInfo.id}
+            opcoes={opcoesLivros}
+            disposicao="lista"
+            busca
+            onMudar={(id) => irPara(montarHref({ livroId: id, capitulo: 1 }))}
+          />
+          <Seletor
+            rotulo={t('biblia.capitulo')}
+            className={`${campoClasse} w-auto min-w-[4.5rem]`}
+            valor={String(atual.capitulo)}
+            opcoes={opcoesCapitulos}
+            disposicao="grade"
+            onMudar={(n) => irPara(montarHref({ livroId: livroInfo.id, capitulo: Number(n) }))}
+          />
           <SeletorVersao
             rotulo={t('biblia.versao')}
-            className={`${campoClasse} min-w-0 max-w-full`}
+            className={`${campoClasse} w-auto min-w-0 max-w-full`}
             valor={versaoA.id}
             onChange={(id) => {
               gravarArmazenado(CHAVE_VERSAO, id)
@@ -685,7 +676,7 @@ export default function LeitorBiblia() {
           />
           <SeletorVersao
             rotulo={t('biblia.comparar_com')}
-            className={`${campoClasse} min-w-0 max-w-full`}
+            className={`${campoClasse} w-auto min-w-0 max-w-full`}
             valor={versaoB?.id ?? ''}
             opcaoVazia={t('biblia.nao_comparar')}
             excluir={versaoA.id}

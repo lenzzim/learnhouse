@@ -187,7 +187,7 @@ export function PopoverVersiculo({ codigo, ancora, id, popoverRef, onMouseEnter,
           rotulo={t('biblia.versao')}
           valor={versao}
           onChange={setVersao}
-          className="h-7 rounded-md border border-[var(--line)] bg-[var(--panel)] px-1.5 text-xs text-[var(--text-2)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+          className="w-auto max-w-[9rem] shrink-0 px-2.5 text-xs text-[var(--text-2)]"
         />
       </div>
       <div

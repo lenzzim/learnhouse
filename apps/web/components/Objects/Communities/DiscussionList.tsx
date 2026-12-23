@@ -1,4 +1,5 @@
 'use client'
+import Seletor from '@components/Discipulei/Seletor/Seletor'
 import React, { useState, useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MessageCircle, Plus, Loader2, Search, X, Trash2, CheckSquare, Square, SlidersHorizontal, Check } from 'lucide-react'
@@ -110,22 +111,21 @@ export function DiscussionList({
   const seletorAutor = isUserPartOfTheOrg && !!currentUserUuid && (
     <label className="inline-flex items-center gap-2 text-xs text-gray-500">
       <span className="sr-only md:not-sr-only">{t('social.autor.rotulo')}</span>
-      <select
-        value={valorAutor}
-        onChange={(e) => mudarAutor(e.target.value)}
-        className="min-h-11 md:min-h-0 md:h-8 rounded-md border border-gray-200 bg-gray-50 px-2 text-sm md:text-xs text-gray-700"
-      >
-        <option value="">{t('social.autor.todos')}</option>
-        <option value="__meus__">{t('social.autor.meus')}</option>
-        {autor && valorAutor === autor.uuid && !autoresConhecidos[autor.uuid] && (
-          <option value={autor.uuid}>{t('social.autor.de', { nome: autor.nome || t('common.unknown') })}</option>
-        )}
-        {opcoesAutor.map(([uuid, nome]) => (
-          <option key={uuid} value={uuid}>
-            {t('social.autor.de', { nome })}
-          </option>
-        ))}
-      </select>
+      <Seletor
+        rotulo={t('social.autor.rotulo')}
+        valor={valorAutor}
+        opcoes={[
+          { valor: '', rotulo: t('social.autor.todos') },
+          { valor: '__meus__', rotulo: t('social.autor.meus') },
+          ...(autor && valorAutor === autor.uuid && !autoresConhecidos[autor.uuid]
+            ? [{ valor: autor.uuid, rotulo: t('social.autor.de', { nome: autor.nome || t('common.unknown') }) }]
+            : []),
+          ...opcoesAutor.map(([uuid, nome]) => ({ valor: uuid, rotulo: t('social.autor.de', { nome }) })),
+        ]}
+        busca={opcoesAutor.length + 2 > 12}
+        onMudar={mudarAutor}
+        className="w-auto max-w-[14rem] px-3 text-sm"
+      />
     </label>
   )
 

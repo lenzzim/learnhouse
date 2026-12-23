@@ -199,6 +199,7 @@ export function BotaoInserirVersiculo({
     if (!aberto) return
     const onFora = (e: PointerEvent) => {
       const alvo = e.target as Node
+      if ((alvo as Element).closest?.('[data-seletor-conteudo]')) return // lista do Seletor (portal)
       if (!raizRef.current?.contains(alvo) && !painelRef.current?.contains(alvo)) setAberto(false)
     }
     document.addEventListener('pointerdown', onFora)
@@ -265,7 +266,7 @@ export function BotaoInserirVersiculo({
           role="dialog"
           aria-label={t('biblia.inserir_versiculo')}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') {
+            if (e.key === 'Escape' && !(e.target as Element).closest?.('[data-seletor-conteudo]')) {
               e.preventDefault()
               e.stopPropagation() // não fecha o modal em volta
               fechar()
@@ -289,7 +290,7 @@ export function BotaoInserirVersiculo({
               rotulo={t('biblia.versao')}
               valor={versao}
               onChange={setEscolhida}
-              className="h-7 rounded-md border border-[var(--line)] bg-[var(--panel)] px-1.5 text-xs text-[var(--text-2)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+              className="w-auto max-w-[9rem] shrink-0 px-2.5 text-xs text-[var(--text-2)]"
             />
           </div>
           <input

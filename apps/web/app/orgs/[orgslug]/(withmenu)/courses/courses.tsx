@@ -1,4 +1,5 @@
 'use client'
+import Seletor from '@components/Discipulei/Seletor/Seletor'
 import CreateCourseModal from '@components/Objects/Modals/Course/Create/CreateCourse'
 import Modal from '@components/Objects/StyledElements/Modal/Modal'
 import React, { useState, useMemo, useEffect } from 'react'
@@ -242,19 +243,17 @@ function Courses(props: CourseProps) {
                 <div className="relative flex items-center gap-1.5">
                   <div className="relative">
                     <Users className="absolute start-2.5 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4 pointer-events-none" />
-                    <select
-                      aria-label={t('courses.usergroup_filter.info_title')}
-                      value={selectedUsergroupId}
-                      onChange={(e) => handleUsergroupChange(e.target.value)}
-                      className="ps-8 pe-8 py-2.5 bg-white nice-shadow rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-black focus:ring-offset-2 border-0 appearance-none cursor-pointer min-w-[160px]"
-                    >
-                      <option value="">{t('courses.usergroup_filter.all_courses')}</option>
-                      {usergroups.map((ug: any) => (
-                        <option key={ug.id} value={String(ug.id)}>
-                          {ug.name}
-                        </option>
-                      ))}
-                    </select>
+                    <Seletor
+                      rotulo={t('courses.usergroup_filter.info_title')}
+                      valor={selectedUsergroupId}
+                      opcoes={[
+                        { valor: '', rotulo: t('courses.usergroup_filter.all_courses') },
+                        ...usergroups.map((ug: any) => ({ valor: String(ug.id), rotulo: ug.name })),
+                      ]}
+                      busca={usergroups.length + 1 > 12}
+                      onMudar={handleUsergroupChange}
+                      className="w-auto min-w-[160px] px-3 ps-9 text-sm"
+                    />
                   </div>
                   <button
                     onClick={() => setShowUsergroupInfo(!showUsergroupInfo)}

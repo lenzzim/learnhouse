@@ -9,6 +9,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react'
+import Seletor from '@components/Discipulei/Seletor/Seletor'
 import { useTranslation } from 'react-i18next'
 import toast from 'react-hot-toast'
 import { useDadosNav } from '@components/Discipulei/Navegacao/useDadosNav'
@@ -165,13 +166,13 @@ export function FormularioEvento({
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={rotulo}>
           {t('agenda.form.tipo')}
-          <select className={CAMPO} value={tipo} onChange={(e) => setTipo(e.target.value as TipoEvento)}>
-            {TIPOS_EVENTO.map((k) => (
-              <option key={k} value={k}>
-                {t(`agenda.tipo.${k}`)}
-              </option>
-            ))}
-          </select>
+          <Seletor
+            rotulo={t('agenda.form.tipo')}
+            valor={tipo}
+            opcoes={TIPOS_EVENTO.map((k) => ({ valor: k, rotulo: t(`agenda.tipo.${k}`) }))}
+            onMudar={(v) => setTipo(v as TipoEvento)}
+            className="mt-1"
+          />
         </label>
         <fieldset>
           <legend className={rotulo}>{t('agenda.form.modo')}</legend>
@@ -226,25 +227,29 @@ export function FormularioEvento({
         </label>
         <label className={rotulo}>
           {t('batepapos.form.fuso')}
-          <select className={CAMPO} value={fuso} onChange={(e) => setFuso(e.target.value)}>
-            {fusos.map((f) => (
-              <option key={f} value={f}>
-                {f}
-              </option>
-            ))}
-          </select>
+          <Seletor
+            rotulo={t('batepapos.form.fuso')}
+            valor={fuso}
+            opcoes={fusos.map((f) => ({ valor: f, rotulo: f }))}
+            busca={fusos.length > 12}
+            onMudar={setFuso}
+            className="mt-1"
+          />
         </label>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={rotulo}>
           {t('batepapos.form.duracao')}
-          <select className={CAMPO} value={duracao} onChange={(e) => setDuracao(Number(e.target.value))}>
-            {(DURACOES.includes(duracao) ? DURACOES : [...DURACOES, duracao].sort((a, b) => a - b)).map((d) => (
-              <option key={d} value={d}>
-                {t('batepapos.duracao', { min: d })}
-              </option>
-            ))}
-          </select>
+          <Seletor
+            rotulo={t('batepapos.form.duracao')}
+            valor={String(duracao)}
+            opcoes={(DURACOES.includes(duracao) ? DURACOES : [...DURACOES, duracao].sort((a, b) => a - b)).map((d) => ({
+              valor: String(d),
+              rotulo: t('batepapos.duracao', { min: d }),
+            }))}
+            onMudar={(v) => setDuracao(Number(v))}
+            className="mt-1"
+          />
         </label>
         <label className={rotulo}>
           {t('batepapos.form.conduz')}
@@ -256,16 +261,18 @@ export function FormularioEvento({
           <div className="grid gap-4 sm:grid-cols-2">
             <label className={rotulo}>
               {t('agenda.form.regiao')}
-              <select className={CAMPO} value={regiao} onChange={(e) => setRegiao(e.target.value)} required>
-                <option value="">{t('agenda.form.escolha')}</option>
-                {(regioes.data ?? [])
-                  .filter((r) => !r.is_online)
-                  .map((r) => (
-                    <option key={r.region_uuid} value={r.region_uuid}>
-                      {r.name}
-                    </option>
-                  ))}
-              </select>
+              <Seletor
+                rotulo={t('agenda.form.regiao')}
+                valor={regiao}
+                opcoes={[
+                  { valor: '', rotulo: t('agenda.form.escolha') },
+                  ...(regioes.data ?? []).filter((r) => !r.is_online).map((r) => ({ valor: r.region_uuid, rotulo: r.name })),
+                ]}
+                busca={(regioes.data ?? []).filter((r) => !r.is_online).length + 1 > 12}
+                onMudar={setRegiao}
+                obrigatorio
+                className="mt-1"
+              />
             </label>
             <label className={rotulo}>
               {t('agenda.form.cidade')}
@@ -326,14 +333,17 @@ export function FormularioEvento({
       {!editando && comunidades.length > 0 && (
         <label className={rotulo}>
           {t('batepapos.form.divulgar')}
-          <select className={CAMPO} value={divulgar} onChange={(e) => setDivulgar(e.target.value)}>
-            <option value="">{t('batepapos.form.nao_divulgar')}</option>
-            {comunidades.map((c) => (
-              <option key={c.community_uuid} value={c.community_uuid}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          <Seletor
+            rotulo={t('batepapos.form.divulgar')}
+            valor={divulgar}
+            opcoes={[
+              { valor: '', rotulo: t('batepapos.form.nao_divulgar') },
+              ...comunidades.map((c) => ({ valor: c.community_uuid, rotulo: c.name })),
+            ]}
+            busca={comunidades.length + 1 > 12}
+            onMudar={setDivulgar}
+            className="mt-1"
+          />
           <span className={dica}>{t('batepapos.form.divulgar_dica')}</span>
         </label>
       )}

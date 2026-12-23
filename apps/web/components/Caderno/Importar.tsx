@@ -9,8 +9,9 @@ import { FolhaInferior } from '@components/Discipulei/Navegacao/FolhaInferior'
 import { criarNota, idDaNota } from '@services/caderno/notas'
 import { ACCEPT, formatoAceito, importarArquivo, type ErroImportacao } from '@/lib/caderno/importar'
 import { useCaderno } from './CadernoContexto'
+import Seletor from '@components/Discipulei/Seletor/Seletor'
 import { opcoesColecoes, useColecoes } from './ArvoreColecoes'
-import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CAMPO, SERIF } from './estilos'
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, SERIF } from './estilos'
 import { hrefCaderno } from './PainelEsquerdo'
 
 const Contexto = createContext<{ abrirSeletor: () => void }>({ abrirSeletor: () => {} })
@@ -181,12 +182,17 @@ export function ImportarProvider({ children }: { children: React.ReactNode }) {
         <label className="mb-1.5 block text-sm font-medium text-[var(--text)]" htmlFor="importar-colecao">
           {t('caderno.colecao')}
         </label>
-        <select id="importar-colecao" value={colecao} onChange={(e) => setColecao(e.target.value)} className={`${CAMPO} h-11`}>
-          <option value="">{t('caderno.sem_colecao')}</option>
-          {opcoesColecoes(colecoes.data ?? []).map((o) => (
-            <option key={o.uuid} value={o.uuid}>{o.rotulo}</option>
-          ))}
-        </select>
+        <Seletor
+          id="importar-colecao"
+          rotulo={t('caderno.colecao')}
+          valor={colecao}
+          opcoes={[
+            { valor: '', rotulo: t('caderno.sem_colecao') },
+            ...opcoesColecoes(colecoes.data ?? []).map((o) => ({ valor: o.uuid, rotulo: o.rotulo })),
+          ]}
+          busca={(colecoes.data?.length ?? 0) + 1 > 12}
+          onMudar={setColecao}
+        />
         <p className="mt-3 flex items-center gap-1.5 text-xs text-[var(--text-2)]">
           <Lock size={12} aria-hidden="true" />
           {t('caderno.importar_privada')}
