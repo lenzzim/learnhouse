@@ -3,12 +3,16 @@
 from datetime import datetime
 
 import pytest
-from fastapi import HTTPException
+from fastapi import FastAPI, HTTPException
+from httpx import ASGITransport, AsyncClient
 from sqlmodel import select
 
+from src.core.events.database import get_db_session
 from src.db.legal import AccountDeletionRequest
 from src.db.user_organizations import UserOrganization
 from src.db.users import User
+from src.routers.legal import router as legal_router
+from src.security.api_token_utils import get_authenticated_non_api_token_user
 from src.services.legal import pedidos
 
 
@@ -101,3 +105,65 @@ def test_notify_escapes_username(monkeypatch):
     assert "&lt;b&gt;x&lt;/b&gt;" in sent[0]["body"]
     assert "<b>x</b>" not in sent[0]["body"]
     assert sent[0]["subject"] == "Pedido de exclusão de conta no Discipulei"
+
+
+# ---------------------------------------------------------------------------
+# Rotas
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def make_client(db):
+    """Cliente HTTP com a sessão de teste e o usuário autenticado escolhido."""
+    app = FastAPI()
+    app.include_router(legal_router, prefix="/api/v1/legal")
+    app.dependency_overrides[get_db_session] = lambda: db
+
+    def build(user):
+        app.dependency_overrides[get_authenticated_non_api_token_user] = lambda: user
+        return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+
+    yield build
+    app.dependency_overrides.clear()
+
+
+async def test_route_post_twice_same_request(make_client, regular_user, notices):
+    async with make_client(regular_user) as c:
+        a = await c.post("/api/v1/legal/deletion-request")
+        b = await c.post("/api/v1/legal/deletion-request")
+        got = await c.get("/api/v1/legal/deletion-request")
+    assert a.status_code == 200 and b.status_code == 200
+    assert a.json()["request_uuid"] == b.json()["request_uuid"]
+    assert got.json()["request_uuid"] == a.json()["request_uuid"]
+
+
+async def test_route_delete_cancels(make_client, regular_user, notices):
+    async with make_client(regular_user) as c:
+        await c.post("/api/v1/legal/deletion-request")
+        r = await c.delete("/api/v1/legal/deletion-request")
+        again = await c.delete("/api/v1/legal/deletion-request")
+    assert r.status_code == 200 and r.json()["status"] == "canceled"
+    assert again.status_code == 409
+    assert again.json()["detail"]["code"] == "DELETION_NOT_PENDING"
+
+
+async def test_route_admin_list_forbidden_for_member(make_client, regular_user, org):
+    async with make_client(regular_user) as c:
+        r = await c.get(f"/api/v1/legal/admin/deletion-requests?org_id={org.id}")
+    assert r.status_code == 403
+    assert r.json()["detail"]["code"] == "DELETION_FORBIDDEN"
+
+
+async def test_route_admin_list_invalid_status(make_client, admin_user, org):
+    async with make_client(admin_user) as c:
+        r = await c.get(f"/api/v1/legal/admin/deletion-requests?org_id={org.id}&status=bogus")
+    assert r.status_code == 422
+
+
+async def test_route_admin_list_ok(make_client, admin_user, regular_user, org, notices):
+    async with make_client(regular_user) as c:
+        await c.post("/api/v1/legal/deletion-request")
+    async with make_client(admin_user) as c:
+        r = await c.get(f"/api/v1/legal/admin/deletion-requests?org_id={org.id}")
+    assert r.status_code == 200
+    assert [i["username"] for i in r.json()] == ["regular"]
+    assert r.json()[0]["can_conclude"] is True
