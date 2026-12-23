@@ -474,6 +474,7 @@ export default function Seletor({
             align="start"
             sideOffset={6}
             collisionPadding={12}
+            data-seletor-conteudo=""
             onOpenAutoFocus={aoAbrirFoco}
             onCloseAutoFocus={aoFecharFoco}
             style={{ zIndex: Z_SELETOR, boxShadow: 'var(--sombra-lg)' }}
@@ -493,12 +494,14 @@ export default function Seletor({
       <DialogPrimitive.Root open={aberto && !computador} onOpenChange={aoMudarAberto}>
         <DialogPrimitive.Portal>
           <DialogPrimitive.Overlay
+            data-seletor-conteudo=""
             className="lh-modal-overlay fixed inset-0 bg-[var(--overlay)]"
             style={{ zIndex: Z_SELETOR }}
           />
           <DialogPrimitive.Content
             dir={dir}
             aria-describedby={undefined}
+            data-seletor-conteudo=""
             onOpenAutoFocus={aoAbrirFoco}
             onCloseAutoFocus={aoFecharFoco}
             // Com busca, altura fixa: a folha não encolhe enquanto se digita.

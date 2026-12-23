@@ -227,12 +227,14 @@ export function ReferenciasNoTexto({
     if (!aberto) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
+      if ((e.target as Element).closest?.('[data-seletor-conteudo]')) return // Esc do Seletor fecha só o Seletor
       const ancora = abertoRef.current?.ancora
       fechar()
       ancora?.focus()
     }
     const onFora = (e: PointerEvent) => {
       const alvo = e.target as Node
+      if ((alvo as Element).closest?.('[data-seletor-conteudo]')) return // lista do Seletor (portal)
       if (popoverRef.current?.contains(alvo) || abertoRef.current?.ancora.contains(alvo)) return
       fechar()
     }
@@ -247,6 +249,7 @@ export function ReferenciasNoTexto({
   // Foco saindo do popover para fora dele e do link: fecha.
   const onFocusOutPopover = (e: React.FocusEvent) => {
     const para = e.relatedTarget as Node | null
+    if ((para as Element | null)?.closest?.('[data-seletor-conteudo]')) return // foco foi para a lista do Seletor
     if (para && (popoverRef.current?.contains(para) || abertoRef.current?.ancora.contains(para))) return
     agendar(fechar, ATRASO_FECHAR)
   }
@@ -270,7 +273,9 @@ export function ReferenciasNoTexto({
             onMouseEnter={limparTimer}
             onMouseLeave={() => {
               // com o foco dentro (seletor de versão aberto, menu de traduções), não fecha
-              if (!popoverRef.current?.contains(document.activeElement)) agendar(fechar, ATRASO_FECHAR)
+              const foco = document.activeElement
+              if (foco?.closest('[data-seletor-conteudo]')) return // lista do Seletor aberta (portal)
+              if (!popoverRef.current?.contains(foco)) agendar(fechar, ATRASO_FECHAR)
             }}
             onNavegar={navegar}
             edicao={acoesComFechar(edicao?.(aberto.ancora), fechar)}

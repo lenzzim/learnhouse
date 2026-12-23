@@ -176,7 +176,7 @@ export default function BuscaBiblia() {
         </div>
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <div className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
+          <div className="col-span-2 sm:col-span-1 flex flex-col gap-1 text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
             {t('busca.versao')}
             <Seletor
               rotulo={t('busca.versao')}
