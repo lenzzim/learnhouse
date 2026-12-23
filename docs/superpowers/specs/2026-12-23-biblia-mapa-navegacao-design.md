@@ -1,6 +1,6 @@
 # Bíblia com o mapa da YouVersion — Onda 1: navegação (design)
 
-> PROPOSTA — o dono revisa e decide. Escrito em 23/12/2026.
+> Aprovado pelo dono em 23/12/2026 (livro e capítulo na pílula de baixo no celular).
 
 ## 1. Intenção
 
@@ -58,19 +58,23 @@ Esboço no celular:
 
 ```
 ┌──────────────────────────────┐
-│ João 3 ▾     NVI ▾    🔍  ⋯ │  barra do leitor (fixa; some ao rolar)
+│ NVI ▾                 🔍  ⋯ │  barra do leitor (fixa; some ao rolar)
 ├──────────────────────────────┤
+│ João                         │  nome do livro
 │ 3                            │  número grande do capítulo
 │ ¹Havia um fariseu chamado... │
 │                              │
-│        ‹   João 3   ›        │  pílula de capítulo
+│        ‹   João 3   ›        │  pílula: livro e capítulo
 │ Início Bíblia ✎ Caderno Com. │  abas do app
 └──────────────────────────────┘
 ```
 
 ### 4.1 Barra do leitor (topo)
-- Da esquerda para a direita: **livro e capítulo ▾** ("João 3 ▾"), **versão ▾** ("NVI ▾"),
-  **busca** (lupa), **⋯** e, só para visitante, **Entrar** (9.1).
+- **Celular:** da esquerda para a direita, **versão ▾** ("NVI ▾"), **busca** (lupa), **⋯** e, só
+  para visitante, **Entrar** (9.1). Livro e capítulo **não** ficam aqui: ficam na pílula de baixo
+  (4.6), como na YouVersion [DONO, 23/12, após a análise do app].
+- **Computador** (sem pílula): **livro e capítulo ▾** ("João 3 ▾") à esquerda, depois versão, busca,
+  ⋯ e Entrar.
 - No celular, na tela da Bíblia, ela **ocupa o lugar** da `BarraSuperior` do app (logo, busca global
   e avatar saem só nesta tela, como a aba Bíblia da YouVersion). Nas outras telas nada muda.
 - É fixa no topo e entra no modo imersivo como a barra de cima atual (some ao rolar para baixo, volta
@@ -115,6 +119,7 @@ Leva o que hoje fica solto no cabeçalho, nesta ordem:
 
 ### 4.6 Pílula de capítulo (embaixo, celular)
 - No lugar dos dois botões redondos: uma pílula `‹  João 3  ›` centralizada logo acima das abas.
+  No celular ela é **o caminho para livro e capítulo** [DONO, 23/12].
 - ‹ e › vão ao capítulo anterior/seguinte (atravessando livros, como hoje); tocar no nome abre o
   seletor da 4.2.
 - Some quando há versículo selecionado (a barra de seleção ocupa o lugar) e no modo imersivo, como os
@@ -122,8 +127,8 @@ Leva o que hoje fica solto no cabeçalho, nesta ordem:
 - Primeiro capítulo de Gênesis: ‹ desativado; último de Apocalipse: › desativado.
 
 ### 4.7 Texto
-- **Número grande do capítulo** no começo do texto (`SERIF`, grande, `--text-3`), no lugar do título
-  "João 3" do cabeçalho (o nome do livro já está na barra).
+- **Nome do livro** pequeno (`SERIF`, `--text-2`) e, abaixo, o **número grande do capítulo**
+  (`SERIF`, grande, `--text-3`) no começo do texto, no lugar do título "João 3" do cabeçalho.
 - O resto do texto (versículos, subtítulos, original) não muda nesta onda.
 - Os botões "‹ Jo 2 / Jo 4 ›" do fim do texto continuam (úteis no computador e no fim da leitura).
 
