@@ -48,6 +48,7 @@ from src.routers.playgrounds import playgrounds_generator as playgrounds_generat
 from src.core.ee_hooks import register_ee_routers
 from src.core.deployment_mode import get_deployment_mode
 from src.services.dev.dev import isDevModeEnabledOrRaise
+from src.services.legal.portao import legal_gate
 from src.routers.utils import router as utils_router
 from src.security.auth import get_current_user
 from src.security.api_token_utils import (
@@ -241,12 +242,18 @@ v1_router.include_router(
     communities_router_module.router,
     prefix="/communities",
     tags=["communities"],
-    dependencies=[Depends(require_plan_for_community("standard", "Communities"))]
+    dependencies=[
+        Depends(require_plan_for_community("standard", "Communities")),
+        Depends(legal_gate("community")),
+    ]
 )
 v1_router.include_router(
     discussions_router_module.router,
     tags=["discussions"],
-    dependencies=[Depends(require_plan_for_community("standard", "Communities"))]
+    dependencies=[
+        Depends(require_plan_for_community("standard", "Communities")),
+        Depends(legal_gate("community")),
+    ]
 )
 # Comunidade "social contido" (N39): Pessoas, seguir, menções, notificações,
 # Amém/Orando e resposta útil. Mesma régua de plano das comunidades.
@@ -254,7 +261,10 @@ v1_router.include_router(
     social_router_module.router,
     prefix="/social",
     tags=["social"],
-    dependencies=[Depends(require_plan_for_community("standard", "Communities"))]
+    dependencies=[
+        Depends(require_plan_for_community("standard", "Communities")),
+        Depends(legal_gate("community")),
+    ]
 )
 # Comunidade v5: WhatsApp na entrada, grupo de autores, salvos e compartilhar
 # (N42, N44, N45), no mesmo prefixo do social.
@@ -262,7 +272,10 @@ v1_router.include_router(
     membros_router_module.router,
     prefix="/social",
     tags=["social"],
-    dependencies=[Depends(require_plan_for_community("standard", "Communities"))]
+    dependencies=[
+        Depends(require_plan_for_community("standard", "Communities")),
+        Depends(legal_gate("community")),
+    ]
 )
 # Denunciar, bloquear e fila de moderação (requisito das lojas para conteúdo
 # gerado por usuário), no mesmo prefixo do social.
@@ -270,7 +283,10 @@ v1_router.include_router(
     moderacao_router_module.router,
     prefix="/social",
     tags=["social"],
-    dependencies=[Depends(require_plan_for_community("standard", "Communities"))]
+    dependencies=[
+        Depends(require_plan_for_community("standard", "Communities")),
+        Depends(legal_gate("community")),
+    ]
 )
 # Agenda de eventos (antes Bate-papo Online, N45). ``/batepapos`` continua
 # servindo as mesmas rotas para clientes antigos (PWA em cache).
@@ -278,18 +294,29 @@ v1_router.include_router(
     batepapos_router_module.router,
     prefix="/agenda",
     tags=["agenda"],
-    dependencies=[Depends(require_plan_for_community("standard", "Communities"))]
+    dependencies=[
+        Depends(require_plan_for_community("standard", "Communities")),
+        Depends(legal_gate("community")),
+    ]
 )
 v1_router.include_router(
     batepapos_router_module.router,
     prefix="/batepapos",
     tags=["agenda"],
     include_in_schema=False,
-    dependencies=[Depends(require_plan_for_community("standard", "Communities"))]
+    dependencies=[
+        Depends(require_plan_for_community("standard", "Communities")),
+        Depends(legal_gate("community")),
+    ]
 )
 # Caderno Bíblico: sem gate de plano. Cada rota exige sessão de pessoa (exceto
 # GET /notes/shared/{token}) e só devolve as notas da própria pessoa.
-v1_router.include_router(notes_router_module.router, prefix="/notes", tags=["notes"])
+v1_router.include_router(
+    notes_router_module.router,
+    prefix="/notes",
+    tags=["notes"],
+    dependencies=[Depends(legal_gate("notes"))],
+)
 v1_router.include_router(
     podcasts_router_module.router,
     prefix="/podcasts",
@@ -445,7 +472,12 @@ v1_router.include_router(plans.router, prefix="/plans", tags=["plans"])
 
 # Discipulei: destaques e favoritos do leitor (da própria pessoa, só sessão).
 # Antes do proxy da Bíblia para /biblia/marcas não cair nas rotas de versão.
-v1_router.include_router(bible_marks_router_module.router, prefix="/biblia/marcas", tags=["biblia"])
+v1_router.include_router(
+    bible_marks_router_module.router,
+    prefix="/biblia/marcas",
+    tags=["biblia"],
+    dependencies=[Depends(legal_gate("notes"))],
+)
 
 # Discipulei: versões licenciadas da Bíblia (proxy da API.Bible com cache).
 # /versoes é público; o texto exige sessão (dependência por rota).
