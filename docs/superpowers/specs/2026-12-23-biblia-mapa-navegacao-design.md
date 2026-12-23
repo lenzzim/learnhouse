@@ -70,7 +70,7 @@ Esboço no celular:
 
 ### 4.1 Barra do leitor (topo)
 - Da esquerda para a direita: **livro e capítulo ▾** ("João 3 ▾"), **versão ▾** ("NVI ▾"),
-  **busca** (lupa), **⋯**.
+  **busca** (lupa), **⋯** e, só para visitante, **Entrar** (9.1).
 - No celular, na tela da Bíblia, ela **ocupa o lugar** da `BarraSuperior` do app (logo, busca global
   e avatar saem só nesta tela, como a aba Bíblia da YouVersion). Nas outras telas nada muda.
 - É fixa no topo e entra no modo imersivo como a barra de cima atual (some ao rolar para baixo, volta
@@ -180,4 +180,8 @@ Leva o que hoje fica solto no cabeçalho, nesta ordem:
 ### 9.1 "Entrar" do convidado [DONO]
 Hoje o botão "Entrar" do visitante fica só na `BarraSuperior`, que sai da tela da Bíblia no celular.
 Quem chega por um link compartilhado precisa de um caminho para entrar ou criar conta.
+
+Resposta do dono (23/12): **"Entrar" na própria barra do leitor, só para visitantes**, à direita
+do ⋯ (pílula de contorno, ≥ 44px; leva à tela de entrar, que já oferece criar conta). Quem tem sessão
+não vê o botão.
 
