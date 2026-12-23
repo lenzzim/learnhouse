@@ -11,6 +11,7 @@ import React, { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { Info } from 'lucide-react'
+import CaixaMarcar from '@components/Discipulei/Legal/CaixaMarcar'
 import Seletor, { type OpcaoSeletor } from '@components/Discipulei/Seletor/Seletor'
 import { IDADE_MINIMA, diasNoMes, montarNascimento } from '@/lib/discipulei/legal'
 
@@ -180,13 +181,11 @@ export default function CamposLegais({ valores, erros, onChange, mostrarNascimen
       )}
 
       <div>
-        <label className="flex items-start gap-2 text-[13px] text-black/70">
-          <input
-            type="checkbox"
+        <label className="flex min-h-11 cursor-pointer items-start gap-2 text-[13px] text-black/70">
+          <CaixaMarcar
             name="aceitou_termos"
             checked={valores.aceitou_termos}
             onChange={(e) => onChange({ aceitou_termos: e.target.checked })}
-            className="mt-0.5 h-4 w-4 shrink-0"
           />
           <span>
             {partes.map((p, i) =>
@@ -208,13 +207,11 @@ export default function CamposLegais({ valores, erros, onChange, mostrarNascimen
       </div>
 
       <div className="rounded-2xl border-2 border-black bg-black/5 p-4">
-        <label className="flex items-start gap-2 text-[13px] font-medium text-black/70">
-          <input
-            type="checkbox"
+        <label className="flex min-h-11 cursor-pointer items-start gap-2 text-[13px] font-medium text-black/70">
+          <CaixaMarcar
             name="consentiu_fe"
             checked={valores.consentiu_fe}
             onChange={(e) => onChange({ consentiu_fe: e.target.checked })}
-            className="mt-0.5 h-4 w-4 shrink-0"
           />
           <span>{t('legal.campos.fe')}</span>
         </label>
