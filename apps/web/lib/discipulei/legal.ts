@@ -4,7 +4,7 @@
  */
 
 /** Mantenha igual a TERMS_VERSION / PRIVACY_VERSION da API e ao `versao` dos .md. */
-export const VERSOES_LEGAIS = { termos: 1, privacidade: 1 } as const
+export const VERSOES_LEGAIS = { termos: 2, privacidade: 2 } as const
 
 export const IDADE_MINIMA = 16
 

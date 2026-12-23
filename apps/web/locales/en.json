@@ -8214,7 +8214,7 @@
       "account_blocked_age": "This account is blocked because it does not meet the minimum age of 16.",
       "terms_version_outdated": "The terms have changed. Reload the page and accept the current version.",
       "faith_consent_required": "Authorization to process faith data is required.",
-      "birth_month_required": "Enter your month and year of birth.",
+      "birth_month_required": "Enter your day, month and year of birth.",
       "under_min_age": "You must be 16 or older to create an account.",
       "deletion_forbidden": "You are not allowed to complete this deletion.",
       "deletion_not_pending": "This deletion request is no longer pending.",

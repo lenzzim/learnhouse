@@ -14,6 +14,7 @@ from src.db.legal import TermsAcceptance
 from src.db.users import AnonymousUser, User, UserCreate
 from src.routers.users import router as users_router
 from src.security.auth import get_current_user
+from src.services.legal import versoes
 from src.services.legal.aceite import get_legal_status, validate_signup_legal
 
 
@@ -36,8 +37,8 @@ def _signup(**kw) -> UserCreate:
         password="Password123!",
         birth_month=ADULT,
         birth_day=15,
-        terms_version=1,
-        privacy_version=1,
+        terms_version=versoes.TERMS_VERSION,
+        privacy_version=versoes.PRIVACY_VERSION,
         faith_consent=True,
     )
     base.update(kw)

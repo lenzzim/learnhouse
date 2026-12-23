@@ -8214,7 +8214,7 @@
       "account_blocked_age": "Esta conta está bloqueada por não atingir a idade mínima de 16 anos.",
       "terms_version_outdated": "Os termos mudaram. Recarregue a página e aceite a versão atual.",
       "faith_consent_required": "A autorização para tratar dados sobre fé é obrigatória.",
-      "birth_month_required": "Informe o mês e o ano de nascimento.",
+      "birth_month_required": "Informe o dia, o mês e o ano de nascimento.",
       "under_min_age": "É preciso ter 16 anos ou mais para criar uma conta.",
       "deletion_forbidden": "Você não tem permissão para concluir esta exclusão.",
       "deletion_not_pending": "Este pedido de exclusão não está mais pendente.",
