@@ -4,6 +4,7 @@ import { useCantoInferior } from '@components/Discipulei/useCantoInferior'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { URL_STEPBIBLE, ehNovoTestamento, type PalavraOriginal } from '@/lib/biblia/original'
+import { transliteracaoNaLingua } from '@/lib/biblia/transliteracao'
 import { Z_INDEX } from '@/lib/z-index'
 import { FONTE_GREGO, FONTE_HEBRAICO } from './OriginalVerso'
 import { DefinicaoNaLingua, GlosaNaLingua, temTraducao, textoCredito, useVerbeteNaLingua } from './VerbeteNaLingua'
@@ -63,7 +64,7 @@ export function PainelVerbete({
           <p className="text-3xl leading-tight" dir={nt ? 'ltr' : 'rtl'} style={{ fontFamily: fonte }}>
             {verbete?.lema || palavra[0]}
           </p>
-          <p className="mt-1 text-sm text-[var(--text-2)]">{verbete?.translit || palavra[1]}</p>
+          <p className="mt-1 text-sm text-[var(--text-2)]">{transliteracaoNaLingua(verbete?.translit || palavra[1], idioma, nt)}</p>
         </div>
         <button
           ref={fecharRef}

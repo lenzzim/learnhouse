@@ -16,7 +16,7 @@ No leitor da Bíblia, cada palavra do texto original mostra a transliteração, 
 
 - Dicionário da UBS (camada separada em CC BY-SA): adiado; entra depois só se houver procura (N56).
 - Outras línguas da interface (francês, árabe…): continuam em inglês.
-- A transliteração: é a mesma em qualquer língua e não muda.
+- A transliteração: é a mesma em qualquer língua e não muda. *(Revisto em 23/12/2026: o esquema do STEPBible segue a leitura do inglês; em português a transliteração passa a ser adaptada na tela, sem mudar os dados. Ver `apps/web/lib/biblia/transliteracao.ts`.)*
 - Levar estes dados para o app offline: o design do Caderno offline (N54) já deixa o léxico e o original para um download opcional futuro; quando ele existir, leva também os arquivos traduzidos.
 
 ## O que não pode acontecer
