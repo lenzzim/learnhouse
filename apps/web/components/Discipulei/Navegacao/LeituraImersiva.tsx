@@ -16,13 +16,25 @@ import { ESTADO_INICIAL, proximoEstado, type EstadoImersivo } from '@/lib/discip
  * - Abaixo de 1024px apenas: o CSS ignora o atributo no computador.
  */
 
-type Contexto = { oculto: boolean; definir: (oculto: boolean) => void }
+type Contexto = {
+  oculto: boolean
+  definir: (oculto: boolean) => void
+  /** A tela ativa registra como voltar ao estado visível na posição atual. */
+  registrarMostrar: (fn: (() => void) | null) => void
+  mostrar: () => void
+}
 
-const ContextoImersivo = createContext<Contexto>({ oculto: false, definir: () => {} })
+const ContextoImersivo = createContext<Contexto>({
+  oculto: false,
+  definir: () => {},
+  registrarMostrar: () => {},
+  mostrar: () => {},
+})
 
 export function LeituraImersivaProvider({ children }: { children: React.ReactNode }) {
   const [oculto, setOculto] = useState(false)
   const sentinela = useRef<HTMLSpanElement>(null)
+  const mostrarAtivo = useRef<(() => void) | null>(null)
 
   // `.discipulei-app` vive no layout, acima do shell: marca-se o elemento de fora.
   useEffect(() => {
@@ -32,7 +44,19 @@ export function LeituraImersivaProvider({ children }: { children: React.ReactNod
     return () => raiz.removeAttribute('data-interface-oculta')
   }, [oculto])
 
-  const valor = useMemo(() => ({ oculto, definir: setOculto }), [oculto])
+  // Funções estáveis: o efeito de `useLeituraImersiva` depende delas e não pode reiniciar a cada mudança.
+  const registrarMostrar = useCallback((fn: (() => void) | null) => {
+    mostrarAtivo.current = fn
+  }, [])
+  const mostrar = useCallback(() => {
+    mostrarAtivo.current?.()
+    setOculto(false)
+  }, [])
+
+  const valor = useMemo<Contexto>(
+    () => ({ oculto, definir: setOculto, registrarMostrar, mostrar }),
+    [oculto, registrarMostrar, mostrar],
+  )
   return (
     <ContextoImersivo.Provider value={valor}>
       <span ref={sentinela} hidden />
@@ -44,6 +68,14 @@ export function LeituraImersivaProvider({ children }: { children: React.ReactNod
 /** As barras do shell estão recolhidas agora? (Para o que flutua junto com elas.) */
 export function useInterfaceOculta(): boolean {
   return useContext(ContextoImersivo).oculto
+}
+
+/**
+ * Reabre as barras agora, na posição atual: zera o acumulado de descida, de
+ * modo que só a próxima descida (>= 24px) volta a escondê-las.
+ */
+export function useMostrarInterface(): () => void {
+  return useContext(ContextoImersivo).mostrar
 }
 
 const SELETOR_BARRAS = '[data-barra-imersiva]'
@@ -75,7 +107,7 @@ function bloqueado(): boolean {
  * desmontar, as barras voltam.
  */
 export function useLeituraImersiva(rolagem?: React.RefObject<HTMLElement | null>): void {
-  const { definir } = useContext(ContextoImersivo)
+  const { definir, registrarMostrar } = useContext(ContextoImersivo)
 
   useEffect(() => {
     const el = rolagem ? rolagem.current : null
@@ -118,6 +150,8 @@ export function useLeituraImersiva(rolagem?: React.RefObject<HTMLElement | null>
       if ((e.target as Element | null)?.closest?.(SELETOR_BARRAS)) agendar()
     }
 
+    registrarMostrar(() => aplicar({ oculto: false, ultimoY: ler().y, acumulado: 0 }))
+
     const alvo: HTMLElement | Window = el ?? window
     alvo.addEventListener('scroll', agendar, { passive: true })
     window.addEventListener('resize', agendar, { passive: true })
@@ -132,7 +166,8 @@ export function useLeituraImersiva(rolagem?: React.RefObject<HTMLElement | null>
       document.removeEventListener('focusin', aoFocar)
       observador.disconnect()
       if (quadro) cancelAnimationFrame(quadro)
+      registrarMostrar(null)
       definir(false)
     }
-  }, [rolagem, definir])
+  }, [rolagem, definir, registrarMostrar])
 }

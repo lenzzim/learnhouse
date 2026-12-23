@@ -49,7 +49,7 @@ import { useMarcas } from './useMarcas'
 import { CHAVE_ULTIMO_CAPITULO } from '@/lib/discipulei/nav'
 import { CampoBuscaBiblia } from '@components/Busca/CampoBuscaBiblia'
 import { useCantoInferior } from '@components/Discipulei/useCantoInferior'
-import { useLeituraImersiva } from '@components/Discipulei/Navegacao/LeituraImersiva'
+import { useInterfaceOculta, useLeituraImersiva } from '@components/Discipulei/Navegacao/LeituraImersiva'
 
 /**
  * Leitor da Bíblia. Esquema de URL único em todo o app:
@@ -159,6 +159,7 @@ export default function LeitorBiblia() {
   const { t, i18n } = useTranslation()
   // Leitura imersiva: a janela rola; topo e abas recolhem no celular.
   useLeituraImersiva()
+  const interfaceOculta = useInterfaceOculta()
   const idiomaOrig = idiomaOriginal(i18n.language)
   const router = useRouter()
   const params = useSearchParams()
@@ -348,6 +349,7 @@ export default function LeitorBiblia() {
 
   const anterior = capituloVizinho(livroInfo.id, atual.capitulo, -1)
   const proximo = capituloVizinho(livroInfo.id, atual.capitulo, 1)
+  const escondeFlutuantes = interfaceOculta || selecao.length > 0
 
   const numeroVerso = (n: number, cap: Capitulo | null = prontoA) => {
     const cor = corDe(n)
@@ -795,6 +797,27 @@ export default function LeitorBiblia() {
       {palavra && (
         <PainelVerbete palavra={palavra.palavra} glosaTraduzida={palavra.glosaTraduzida} onFechar={fecharPalavra} />
       )}
+
+
+      {/* Capítulo anterior/próximo flutuantes (celular/tablet): descem junto com as abas e somem com a seleção. */}
+      {estadoTexto?.tipo === 'pronto' &&
+        ([
+          { alvo: anterior, chave: 'anterior', lado: 'start-4', Icone: ChevronLeft },
+          { alvo: proximo, chave: 'proximo', lado: 'end-4', Icone: ChevronRight },
+        ] as const).map(({ alvo, chave, lado, Icone }) =>
+          alvo ? (
+            <Link
+              key={chave}
+              href={montarHref(alvo)}
+              aria-label={`${t(`biblia.${chave}`)}: ${formatarReferencia(alvo, false, nomes)}`}
+              tabIndex={escondeFlutuantes ? -1 : undefined}
+              className={`fixed z-30 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--panel)] text-[var(--text)] transition-[bottom,opacity] duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] motion-reduce:transition-none lg:hidden ${lado} ${escondeFlutuantes ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
+              style={{ bottom: 'calc(var(--altura-barra-inferior, 0px) + 1rem)', boxShadow: 'var(--sombra-md)' }}
+            >
+              <Icone size={20} aria-hidden="true" className="rtl:-scale-x-100" />
+            </Link>
+          ) : null,
+        )}
 
       {selecao.length > 0 && estadoTexto?.tipo === 'pronto' && (
         <BarraVersiculos
