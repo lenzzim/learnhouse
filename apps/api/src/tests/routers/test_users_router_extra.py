@@ -49,6 +49,7 @@ async def client(app):
 # Complete adult email signup (N60): birth month, current versions, faith consent.
 _LEGAL_OK = {
     "birth_month": "1990-01",
+    "birth_day": 15,
     "terms_version": TERMS_VERSION,
     "privacy_version": PRIVACY_VERSION,
     "faith_consent": True,
