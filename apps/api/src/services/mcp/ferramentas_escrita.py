@@ -50,8 +50,8 @@ from src.services.mcp.config import (
     LIMITE_IMAGENS_DIA,
     LIMITE_PUBLICACOES_DIA,
 )
-from src.services.mcp.ferramentas_leitura import MSG_FALHA, MSG_NOTA, MSG_POST
-from src.services.mcp.markdown_tiptap import markdown_para_tiptap
+from src.services.mcp.ferramentas_leitura import FORMATO_MARKDOWN, MSG_FALHA, MSG_NOTA, MSG_POST, url_do_post
+from src.services.mcp.markdown_tiptap import imagens_do_conteudo, markdown_para_tiptap
 from src.services.mcp.servidor import (
     ContextoMcp,
     RecusaMcp,
@@ -139,9 +139,9 @@ def _recusando(nao_encontrado: str) -> Iterator[None]:
         raise RecusaMcp(_mensagem(exc, nao_encontrado)) from None
 
 
-def _tiptap(texto: str) -> str:
+def _tiptap(texto: str, imagens_permitidas: frozenset = frozenset()) -> str:
     try:
-        return markdown_para_tiptap(texto or "")
+        return markdown_para_tiptap(texto or "", imagens_permitidas)
     except ValueError as exc:
         raise RecusaMcp(str(exc)) from None
 
@@ -216,10 +216,11 @@ async def _arquivo_em_uso(db, chave: str) -> bool:
         return True
 
 
-def _resposta(sp: ScheduledPostRead) -> dict[str, Any]:
+def _resposta(sp: ScheduledPostRead, espaco: str) -> dict[str, Any]:
     saida: dict[str, Any] = {"programado": sp.scheduled_uuid, "status": sp.status}
     if sp.discussion_uuid:
         saida["post"] = sp.discussion_uuid
+        saida["url"] = url_do_post(espaco, sp.discussion_uuid)
     else:
         saida["quando_local"] = sp.publish_at_local
     return saida
@@ -253,7 +254,7 @@ async def _agendar(
         )
     acao = acao_agora if imediato else ("aviso" if dados.is_aviso else "agendar")
     await registrar_acao(db, ctx, acao, lido.scheduled_uuid)
-    return _resposta(lido)
+    return _resposta(lido, espaco)
 
 
 # -- espaços ------------------------------------------------------------------
@@ -292,10 +293,10 @@ async def espacos_onde_posso_publicar() -> list[dict[str, Any]]:
 
 @ferramenta(
     description=(
-        "Publica um post num espaço (código de espaços_onde_posso_publicar). O texto é em Markdown "
-        "(títulos, negrito, itálico, listas, citações, links). Sem 'quando', publica agora; com "
-        "'quando' (AAAA-MM-DDTHH:MM, horário de Brasília, de 5 minutos a 90 dias à frente) agenda. "
-        "Limite de 20 publicações por dia."
+        "Publica um post num espaço (código de espacos_onde_posso_publicar). Sem 'quando', publica agora "
+        "e devolve o código e o endereço (url) do post; com 'quando' (AAAA-MM-DDTHH:MM, horário de "
+        "Brasília, de 5 minutos a 90 dias à frente) agenda. Limite de 20 publicações por dia. "
+        "Texto em " + FORMATO_MARKDOWN
     )
 )
 async def publicar_post(espaco: str, titulo: str, texto: str, quando: Optional[str] = None) -> dict[str, Any]:
@@ -341,7 +342,7 @@ async def publicar_nota_do_caderno(nota: str, espaco: str, quando: Optional[str]
     description=(
         "Publica um aviso fixado num espaço (só líderes do espaço) e notifica os membros. Sem 'quando', "
         "publica agora; com 'quando' (AAAA-MM-DDTHH:MM, horário de Brasília) agenda. "
-        "No máximo 3 avisos por dia em cada espaço."
+        "No máximo 3 avisos por dia em cada espaço. Texto em " + FORMATO_MARKDOWN
     )
 )
 async def publicar_aviso(espaco: str, titulo: str, texto: str, quando: Optional[str] = None) -> dict[str, Any]:
@@ -365,7 +366,7 @@ async def publicar_aviso(espaco: str, titulo: str, texto: str, quando: Optional[
         "Edita um post ou aviso agendado que ainda não saiu (código de meus_programados; aviso precisa "
         "da área Avisos): título, texto "
         "(Markdown) e/ou horário (AAAA-MM-DDTHH:MM, Brasília). Se o agendamento vinha de uma nota e "
-        "o texto for trocado, ele deixa de acompanhar a nota."
+        "o texto for trocado, ele deixa de acompanhar a nota. Texto em " + FORMATO_MARKDOWN
     )
 )
 async def editar_programado(
@@ -441,7 +442,9 @@ async def anexar_imagem(programado: str, imagem_base64: str, tipo: str) -> dict[
     description=(
         "Edita um post publicado da própria pessoa (código de meus_posts): título, texto (Markdown) e/ou uma "
         "imagem (png, jpeg ou webp, até 5 MB, em base64, que entra no fim do texto). Tudo numa só "
-        "edição; cada post aceita um número limitado de edições (veja meus_posts)."
+        "edição; cada post aceita um número limitado de edições (veja meus_posts). O texto novo substitui "
+        "o post inteiro: para mudar só uma parte, parta do texto de ler_post (as imagens que o post já tem, "
+        "linhas ![...](caderno:anexo/...), voltam como imagem). Texto em " + FORMATO_MARKDOWN
     )
 )
 async def editar_post(
@@ -453,7 +456,8 @@ async def editar_post(
 ) -> dict[str, Any]:
     if titulo is None and texto is None and imagem_base64 is None:
         raise RecusaMcp(MSG_NADA_A_EDITAR)
-    conteudo = _tiptap(texto) if texto is not None else None
+    if texto is not None:
+        _tiptap(texto)  # texto longo demais: recusa antes de abrir a sessão
     dados = _dados_da_imagem(imagem_base64, tipo) if imagem_base64 is not None else None
     async with sessao() as db:
         ctx = await contexto(db, ESCOPO_POSTS_MEUS)
@@ -471,6 +475,8 @@ async def editar_post(
         ).scalars().first()
         if discussion is None:
             raise RecusaMcp(MSG_POST)
+        # As imagens que o post já tem voltam como imagem (ida e volta com ler_post).
+        conteudo = _tiptap(texto, imagens_do_conteudo(discussion.content)) if texto is not None else None
         if dados is not None:
             await _conferir_limite(db, ctx, ACOES_IMAGEM, LIMITE_IMAGENS_DIA)
         # Antes de gravar qualquer arquivo: a edição precisa poder acontecer.
@@ -504,8 +510,12 @@ async def editar_post(
         if dados is not None:
             await registrar_acao(db, ctx, "imagem", post)
         await db.refresh(discussion)
+        espaco_uuid = (
+            await db.execute(select(Community.community_uuid).where(Community.id == discussion.community_id))
+        ).scalar_one()
         return {
             "post": post,
             "titulo": discussion.title,
             "edicoes_restantes": edicoes_restantes(discussion, ctx.user_id),
+            "url": url_do_post(espaco_uuid, post),
         }

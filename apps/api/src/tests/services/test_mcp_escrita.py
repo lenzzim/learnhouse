@@ -6,6 +6,7 @@ MCP do SDK. A configuração compartilhada fica em ``mcp_apoio``.
 
 import base64
 import io
+import re
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, patch
 from zoneinfo import ZoneInfo
@@ -172,6 +173,7 @@ async def test_publicar_agora_e_programado(aplicacao, db, org, regular_user):
     assert not agora.is_error, texto(agora)
     saida = agora.structured_content
     assert saida["status"] == "publicado" and saida["post"].startswith("discussion_")
+    assert saida["url"] == f"https://exemplo.test/community/geral/discussion/{saida['post'].removeprefix('discussion_')}"
     d = (await db.exec(select(Discussion).where(Discussion.discussion_uuid == saida["post"]))).one()
     assert d.author_id == regular_user.id and d.title == "Bom dia" and '"bold"' in d.content
     sp = (await db.exec(select(ScheduledPost).where(ScheduledPost.scheduled_uuid == saida["programado"]))).one()
@@ -183,7 +185,7 @@ async def test_publicar_agora_e_programado(aplicacao, db, org, regular_user):
     assert not futuro.is_error, texto(futuro)
     assert futuro.structured_content["status"] == "pendente"
     assert futuro.structured_content["quando_local"] == quando
-    assert "post" not in futuro.structured_content
+    assert "post" not in futuro.structured_content and "url" not in futuro.structured_content
     assert (await db.exec(select(Discussion).where(Discussion.title == "Depois"))).first() is None
 
 
@@ -284,7 +286,10 @@ async def test_editar_post_texto_e_imagem_conta_uma_edicao(aplicacao, db, org, r
         "imagem_base64": _b64(_png()), "tipo": "png",
     })
     assert not r.is_error, texto(r)
-    assert r.structured_content == {"post": "discussion_meu", "titulo": "Novo", "edicoes_restantes": 1}
+    assert r.structured_content == {
+        "post": "discussion_meu", "titulo": "Novo", "edicoes_restantes": 1,
+        "url": "https://exemplo.test/community/geral/discussion/meu",
+    }
     d = (await db.exec(select(Discussion).where(Discussion.discussion_uuid == "discussion_meu"))).one()
     await db.refresh(d)
     assert d.edit_count == 1 and d.title == "Novo"
@@ -797,3 +802,78 @@ async def test_editar_post_falha_depois_de_gravar_mantem_o_arquivo(aplicacao, db
     await db.refresh(d)
     assert anexo.attachment_uuid in d.content
     assert list(armazenamento) == [anexo.storage_key]
+
+
+# -- relatório do conector (23/12/2026) ---------------------------------------
+
+import json
+
+from src.tests.services.mcp_apoio import cliente_mcp, conectar
+
+
+def _par(texto, *marcas):
+    no = {"type": "text", "text": texto}
+    if marcas:
+        no["marks"] = list(marcas)
+    return {"type": "paragraph", "content": [no]}
+
+
+_ANEXO = "noteatt_00000000-0000-0000-0000-0000000000aa"
+_BLOCOS_COM_VERSICULO = [
+    _par("Bom dia"),
+    {"type": "blockquote", "content": [_par("— Mateus 5:3 (NVI)")]},
+    {"type": "blockquote", "content": [_par("Bem-aventurados os pobres em espírito"), _par("— Mateus 5:3 (BLIVRE)")]},
+    {"type": "paragraph", "content": [
+        {"type": "text", "text": "graça", "marks": [{"type": "highlight", "attrs": {"cor": "azul"}}]},
+    ]},
+    {"type": "image", "attrs": {"anexo": _ANEXO, "alt": "Monte"}},
+]
+
+
+async def test_ler_post_e_editar_sem_mudar_nao_perde_versiculo_marca_nem_imagem(aplicacao, db, org, regular_user):
+    """Ida e volta ler_post -> editar_post com o mesmo texto: o conteúdo do editor fica igual."""
+    espaco = await _preparar(db, org, regular_user)
+    d = await _post(db, espaco, regular_user.id, "discussion_meu")
+    d.content = json.dumps({"type": "doc", "content": _BLOCOS_COM_VERSICULO}, ensure_ascii=False)
+    db.add(d)
+    await db.commit()
+    token = await conectar(aplicacao, org, ["posts.meus"])
+    async with cliente_mcp(aplicacao, token) as sessao:
+        lido = await sessao.call_tool("ler_post", {"post": "discussion_meu"})
+        assert not lido.is_error, texto(lido)
+        r = await sessao.call_tool("editar_post", {"post": "discussion_meu", "texto": lido.structured_content["texto"]})
+    assert not r.is_error, texto(r)
+    await db.refresh(d)
+    assert json.loads(d.content)["content"] == _BLOCOS_COM_VERSICULO
+    assert d.edit_count == 1
+
+
+async def test_publicar_nota_do_caderno_mantem_a_citacao_biblica(aplicacao, db, org, regular_user):
+    """A nota sai com o próprio JSON (sem passar por Markdown): a citação fica como estava."""
+    await _preparar(db, org, regular_user)
+    nota = await _nota(db, regular_user.id, org.id, "note_v")
+    nota.content_json = json.dumps({"type": "doc", "content": _BLOCOS_COM_VERSICULO[:3]}, ensure_ascii=False)
+    db.add(nota)
+    await db.commit()
+    r = await chamar(aplicacao, org, PUBLICAR + ["caderno.ler"], "publicar_nota_do_caderno",
+                     {"nota": "note_v", "espaco": "community_geral"})
+    assert not r.is_error, texto(r)
+    assert r.structured_content["url"].startswith("https://exemplo.test/community/geral/discussion/")
+    d = (await db.exec(select(Discussion).where(Discussion.discussion_uuid == r.structured_content["post"]))).one()
+    assert json.loads(d.content)["content"] == _BLOCOS_COM_VERSICULO[:3]
+
+
+async def test_descricoes_citam_nomes_reais_e_o_formato(aplicacao, db, org, regular_user):
+    await adulto(db, regular_user, org)
+    token = await conectar(aplicacao, org, TRES)
+    async with cliente_mcp(aplicacao, token) as sessao:
+        ferramentas = {f.name: f for f in (await sessao.list_tools()).tools}
+    nomes = set(ferramentas)
+    for f in ferramentas.values():
+        for citado in re.findall(r"\b[a-zà-ú]+(?:_[a-zà-ú]+)+\b", f.description or ""):
+            assert citado in nomes or citado in (f.input_schema.get("properties") or {}) or citado in (
+                "citacoes_ao_vivo", "sem_titulo",
+            ), (f.name, citado)
+    assert "espacos_onde_posso_publicar" in ferramentas["publicar_post"].description
+    for nome in ("publicar_post", "editar_post", "ler_post", "caderno_ler_nota", "editar_programado"):
+        assert '<mark data-cor="' in ferramentas[nome].description, nome
