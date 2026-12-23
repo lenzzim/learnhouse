@@ -73,7 +73,7 @@ from src.services.mcp.ferramentas_leitura import (
     data_hora_brasilia,
     url_do_post,
 )
-from src.services.mcp.markdown_tiptap import imagens_do_conteudo, markdown_para_tiptap
+from src.services.mcp.markdown_tiptap import imagens_descartadas, imagens_do_conteudo, markdown_para_tiptap
 from src.services.search.passagens import indexar_discussao_seguro
 from src.services.mcp.servidor import (
     ContextoMcp,
@@ -103,11 +103,16 @@ MSG_SEM_IMAGEM = "Envie a imagem em imagem_base64 (com o tipo) ou em imagem_url.
 MSG_IMAGEM_NAO_SAIU = "O post saiu, mas a imagem não pôde ser anexada. Tente de novo com editar_post."
 MSG_IMAGEM_NAO_GUARDADA = "O agendamento foi criado, mas a imagem não pôde ser guardada. Tente de novo com anexar_imagem."
 MSG_ALT_AGENDADO = "O texto alternativo (alt) não fica guardado em post agendado; a imagem sai sem ele."
+MSG_IMAGEM_NO_TEXTO = (
+    "A imagem escrita no texto (![...](...)) não entra no post: ficou como texto. Mande a imagem em "
+    "imagem_url (link https direto para o arquivo) ou em imagem_base64, com editar_post."
+)
 
 _DESCRICAO_IMAGEM = (
     "Imagem: png, jpeg ou webp, até 5 MB, em imagem_base64 (com tipo) ou em imagem_url (link https público, "
     "baixado pelo Discipulei; endereços internos são recusados), nunca os dois; entra no fim do texto. "
-    "Limite de 10 imagens por dia."
+    "Limite de 10 imagens por dia. Imagem colada na conversa ou escrita no texto como ![...](...) não "
+    "chega ao post: só esses dois campos."
 )
 
 ACOES_PUBLICACAO = ("publicar", "agendar", "aviso")
@@ -178,6 +183,15 @@ def _tiptap(texto: str, imagens_permitidas: frozenset = frozenset()) -> str:
         return markdown_para_tiptap(texto or "", imagens_permitidas)
     except ValueError as exc:
         raise RecusaMcp(str(exc)) from None
+
+
+def _avisar_imagem_no_texto(
+    saida: dict[str, Any], texto: Optional[str], permitidas: frozenset = frozenset()
+) -> dict[str, Any]:
+    """Avisa (sem recusar) quando o texto traz imagem em Markdown que não vira imagem."""
+    if texto and imagens_descartadas(texto, permitidas):
+        saida["aviso"] = f"{saida['aviso']} {MSG_IMAGEM_NO_TEXTO}" if saida.get("aviso") else MSG_IMAGEM_NO_TEXTO
+    return saida
 
 
 def _dados_da_imagem(imagem_base64: str, tipo: Optional[str]) -> bytes:
@@ -381,7 +395,7 @@ async def publicar_post(
         resposta = await _agendar(db, ctx, espaco, dados, quando, "publicar")
         if limpa is not None:
             resposta.update(await _imagem_no_que_saiu(db, ctx, resposta, limpa, tipo or "", alt))
-        return resposta
+        return _avisar_imagem_no_texto(resposta, texto)
 
 
 async def _imagem_no_que_saiu(
@@ -465,7 +479,7 @@ async def publicar_aviso(espaco: str, titulo: str, texto: str, quando: Optional[
         if not await eh_lider_do_espaco(db, ctx.user_id, comunidade):
             raise RecusaMcp(MSG_SO_LIDER)
         dados = ScheduledPostCreate(title=titulo, content=conteudo, label="general", is_aviso=True)
-        return await _agendar(db, ctx, espaco, dados, quando, "aviso")
+        return _avisar_imagem_no_texto(await _agendar(db, ctx, espaco, dados, quando, "aviso"), texto)
 
 
 # -- programados --------------------------------------------------------------
@@ -503,7 +517,7 @@ async def editar_programado(
         }
         if era_nota and conteudo is not None:
             saida["aviso"] = MSG_AVISO_NOTA
-        return saida
+        return _avisar_imagem_no_texto(saida, texto)
 
 
 @ferramenta(
@@ -596,7 +610,8 @@ async def editar_post(
         if discussion is None:
             raise RecusaMcp(MSG_POST)
         # As imagens que o post já tem voltam como imagem (ida e volta com ler_post).
-        conteudo = _tiptap(texto, imagens_do_conteudo(discussion.content)) if texto is not None else None
+        permitidas = imagens_do_conteudo(discussion.content)
+        conteudo = _tiptap(texto, permitidas) if texto is not None else None
         if dados is not None or imagem_url is not None:
             await _conferir_limite(db, ctx, ACOES_IMAGEM, LIMITE_IMAGENS_DIA)
         # Antes de gravar (ou baixar) qualquer arquivo: a edição precisa poder acontecer.
@@ -637,12 +652,12 @@ async def editar_post(
         espaco_uuid = (
             await db.execute(select(Community.community_uuid).where(Community.id == discussion.community_id))
         ).scalar_one()
-        return {
+        return _avisar_imagem_no_texto({
             "post": post,
             "titulo": discussion.title,
             "edicoes_restantes": edicoes_restantes(discussion, ctx.user_id),
             "url": url_do_post(espaco_uuid, post),
-        }
+        }, texto, permitidas)
 
 
 # -- despublicar e republicar -------------------------------------------------
