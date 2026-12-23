@@ -6655,6 +6655,8 @@
     "n_selecionados_one": "آية واحدة محددة",
     "n_selecionados_other": "{{count}} آيات محددة",
     "limpar_selecao": "مسح التحديد",
+    "mais_acoes": "إجراءات أخرى",
+    "abrir_acoes": "فتح إجراءات التحديد",
     "destacar": "تمييز",
     "destacar_cor": "تمييز باللون {{cor}}",
     "destaque_cor": "تمييز {{cor}}",

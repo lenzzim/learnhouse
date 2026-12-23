@@ -6703,6 +6703,8 @@
     "n_selecionados_one": "{{count}} selected",
     "n_selecionados_other": "{{count}} selected",
     "limpar_selecao": "Clear selection",
+    "mais_acoes": "More actions",
+    "abrir_acoes": "Open selection actions",
     "destacar": "Highlight",
     "destacar_cor": "Highlight in {{cor}}",
     "destaque_cor": "{{cor}} highlight",

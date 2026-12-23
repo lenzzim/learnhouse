@@ -14,6 +14,7 @@ import { getUriWithOrg } from '@services/config/config'
 import { useLHSession } from '@components/Contexts/LHSessionContext'
 import { useTrackView, AnalyticsEvent } from '@services/analytics'
 import { useTranslation } from 'react-i18next'
+import { useLeituraImersiva } from '@components/Discipulei/Navegacao/LeituraImersiva'
 
 interface DiscussionPageClientProps {
   discussion: DiscussionWithAuthor
@@ -28,6 +29,8 @@ const DiscussionPageClient = ({
 }: DiscussionPageClientProps) => {
   const router = useRouter()
   const { t } = useTranslation()
+  // Leitura imersiva: a janela rola; topo e abas recolhem no celular.
+  useLeituraImersiva()
   const session = useLHSession() as any
   const [discussion, setDiscussion] = useState(initialDiscussion)
   // Discipulei: convite para estudar com alguém logo depois de publicar um devocional.

@@ -24,6 +24,7 @@ export function BarraSuperior({ orgslug, topo, aoBuscar }: { orgslug: string; to
   const { autenticado, status } = useDadosNav()
   return (
     <header
+      data-barra-imersiva="superior"
       className="sticky flex h-14 items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--panel)] ps-4 pe-2 lg:hidden"
       style={{
         top: topo,
@@ -97,6 +98,7 @@ export function BarraInferior({ orgslug }: { orgslug: string }) {
 
   return (
     <nav
+      data-barra-imersiva="inferior"
       aria-label={t('nav.navegacao_principal')}
       className="barra-inferior fixed inset-x-0 bottom-0 border-t border-[var(--line)] bg-[var(--panel)] lg:hidden"
       style={{
