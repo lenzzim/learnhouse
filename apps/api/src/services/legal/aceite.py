@@ -14,7 +14,13 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.db.legal import LegalStatusRead, TermsAccept, TermsAcceptance
 from src.db.users import User, UserCreate
-from src.services.communities.consentimento import meets_min_age, parse_birth_date, parse_birth_month
+from src.services.communities.consentimento import (
+    MSG_DATA_OBRIGATORIA,
+    exigir_data_completa,
+    meets_min_age,
+    parse_birth_date,
+    parse_birth_month,
+)
 from src.services.demo.flags import DEMO_SIGNUP_METHOD
 from src.services.legal import versoes
 
@@ -38,10 +44,6 @@ def _birth_known(value: Optional[str], today: date) -> bool:
     return True
 
 
-MSG_DATA_OBRIGATORIA = "Informe o dia, o mês e o ano de nascimento."
-MSG_DATA_INVALIDA = "Data de nascimento inválida."
-
-
 def _birthday(user: User, today: date) -> Optional[str]:
     """``MM-DD`` quando há mês e dia válidos e formando data real; senão ``None``."""
     if not user.birth_month or user.birth_day is None:
@@ -53,14 +55,7 @@ def _birthday(user: User, today: date) -> Optional[str]:
     return f"{born.month:02d}-{born.day:02d}"
 
 
-def _full_date(birth_month: Optional[str], birth_day: Optional[int], today: date) -> None:
-    """Exige data completa e real (dia, mês e ano); 422 se faltar ou for inválida."""
-    if not birth_month or birth_day is None:
-        raise _error(422, versoes.BIRTH_MONTH_REQUIRED, MSG_DATA_OBRIGATORIA)
-    try:
-        parse_birth_date(birth_month, birth_day, today)
-    except ValueError:
-        raise _error(422, versoes.BIRTH_MONTH_REQUIRED, MSG_DATA_INVALIDA)
+_full_date = exigir_data_completa
 
 
 async def _get_user(db: AsyncSession, user_id: int) -> User:

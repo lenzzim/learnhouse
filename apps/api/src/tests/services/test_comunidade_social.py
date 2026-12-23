@@ -173,7 +173,7 @@ async def mundo(db, org, other_org, admin_user, regular_user, user_role):
 
 
 async def _ligar(db, user, org, bio=""):
-    await consentimento.accept_consent(db, user, org.id, ConsentAccept(birth_month="1990-01"))
+    await consentimento.accept_consent(db, user, org.id, ConsentAccept(birth_month="1990-01", birth_day=15))
     if bio:
         await social.update_my_profile(db, user, org.id, ProfileUpdate(bio=bio))
 

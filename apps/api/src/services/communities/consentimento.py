@@ -25,6 +25,7 @@ from src.db.communities.social import (
 )
 from src.db.user_organizations import UserOrganization
 from src.db.users import User
+from src.services.legal import versoes
 
 CONSENT_VERSION: int = 1
 ADULT_AGE: int = 18
@@ -65,6 +66,22 @@ def parse_birth_date(birth_month: str, birth_day: int, today: Optional[date] = N
     if born > today:
         raise ValueError("data no futuro")
     return born
+
+
+MSG_DATA_OBRIGATORIA = "Informe o dia, o mês e o ano de nascimento."
+MSG_DATA_INVALIDA = "Data de nascimento inválida."
+
+
+def exigir_data_completa(birth_month: Optional[str], birth_day: Optional[int], today: Optional[date] = None) -> None:
+    """Exige dia, mês e ano formando data real; 422 ``BIRTH_MONTH_REQUIRED`` se faltar ou for inválida."""
+    if not birth_month or birth_day is None:
+        detail = {"code": versoes.BIRTH_MONTH_REQUIRED, "message": MSG_DATA_OBRIGATORIA}
+        raise HTTPException(status_code=422, detail=detail)
+    try:
+        parse_birth_date(birth_month, birth_day, today)
+    except ValueError:
+        detail = {"code": versoes.BIRTH_MONTH_REQUIRED, "message": MSG_DATA_INVALIDA}
+        raise HTTPException(status_code=422, detail=detail)
 
 
 def _age_reached(
@@ -157,12 +174,19 @@ async def accept_consent(db: AsyncSession, current_user, org_id: int, data: Cons
     if data.birth_month is not None or data.birth_day is not None:
         month = data.birth_month if data.birth_month is not None else user.birth_month
         try:
-            if data.birth_day is not None:
-                parse_birth_date(month or "", data.birth_day)
-            else:
+            parse_birth_month(user.birth_month or "")
+            stored_ok = True
+        except ValueError:
+            stored_ok = False
+        if data.birth_day is not None or not stored_ok:
+            # Sem data guardada, só mês não basta (igual ao aceite e ao cadastro).
+            exigir_data_completa(month, data.birth_day)
+        else:
+            try:
                 parse_birth_month(month)
-        except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc))
+            except ValueError:
+                detail = {"code": versoes.BIRTH_MONTH_REQUIRED, "message": MSG_DATA_INVALIDA}
+                raise HTTPException(status_code=422, detail=detail)
         if user.birth_month != month:
             user.birth_day = None  # dia antigo não vale para outro mês
         user.birth_month = month

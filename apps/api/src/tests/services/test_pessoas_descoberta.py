@@ -66,7 +66,7 @@ async def criar_usuario(db, org, role_id, *, id, username, first_name, last_name
 
 async def aceitar(db, org, user, birth_month=ADULTO):
     """Aceite de visibilidade (adulto por padrão)."""
-    return await consentimento.accept_consent(db, user, org.id, ConsentAccept(birth_month=birth_month))
+    return await consentimento.accept_consent(db, user, org.id, ConsentAccept(birth_month=birth_month, birth_day=15))
 
 
 async def criar_adulto_visivel(db, org, role_id, *, id, username, first_name, last_name):
