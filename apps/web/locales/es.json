@@ -8209,6 +8209,7 @@
     },
     "erros": {
       "mes_obrigatorio": "Indica el mes y el año de nacimiento.",
+      "data_obrigatoria": "Indica el día, el mes y el año de nacimiento.",
       "menor_16": "Debes tener 16 años o más para usar Discipulei.",
       "aceite_obrigatorio": "Acepta los Términos de uso y la Política de privacidad para continuar.",
       "fe_obrigatoria": "Sin la autorización para tratar datos sobre la fe no es posible usar la app.",

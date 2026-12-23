@@ -8204,6 +8204,7 @@
     },
     "erros": {
       "mes_obrigatorio": "Enter your month and year of birth.",
+      "data_obrigatoria": "Enter your day, month and year of birth.",
       "menor_16": "You must be 16 or older to use Discipulei.",
       "aceite_obrigatorio": "Accept the Terms of use and the Privacy policy to continue.",
       "fe_obrigatoria": "Without authorization to process faith data the app cannot be used.",

@@ -8,17 +8,68 @@ export const VERSOES_LEGAIS = { termos: 1, privacidade: 1 } as const
 
 export const IDADE_MINIMA = 16
 
+/** Dias do mês (mês 1–12), com fevereiro bissexto pelo calendário gregoriano. */
+export function diasNoMes(ano: number, mes: number): number {
+  if (mes === 2) return (ano % 4 === 0 && ano % 100 !== 0) || ano % 400 === 0 ? 29 : 28
+  return [4, 6, 9, 11].includes(mes) ? 30 : 31
+}
+
 /**
- * Mesma regra da API: só conta como 16 a partir do mês seguinte ao aniversário.
+ * Devolve o dia, ou null se ele não existe naquele mês/ano (31 de abril, 29/02 em ano comum).
+ * Ano nulo conta como bissexto; mês nulo só confere 1–31.
+ */
+export function ajustarDia(dia: number | null, ano: number | null, mes: number | null): number | null {
+  if (dia === null || !Number.isInteger(dia) || dia < 1 || dia > 31) return null
+  if (mes === null) return dia
+  return dia <= diasNoMes(ano ?? 2000, mes) ? dia : null
+}
+
+/**
+ * Mesma regra da API (`_age_reached`).
+ * Com dia: idade exata, 16 na própria data de aniversário; 29/02 conta de 01/03 em ano comum.
+ * Sem dia: só conta como 16 a partir do mês seguinte ao aniversário.
  * Mês ausente ou inválido = "não informado" = false.
  */
-export function temIdadeMinima(valor: string | null | undefined, hoje: Date): boolean {
+export function temIdadeMinima(
+  valor: string | null | undefined,
+  hoje: Date,
+  dia?: number | null,
+): boolean {
   const m = /^(\d{4})-(\d{2})$/.exec(valor ?? '')
   if (!m) return false
+  const ano = Number(m[1])
   const mes = Number(m[2])
   if (mes < 1 || mes > 12) return false
-  const decorridos = hoje.getFullYear() * 12 + hoje.getMonth() - (Number(m[1]) * 12 + (mes - 1))
-  return decorridos >= IDADE_MINIMA * 12 + 1
+  if (dia === null || dia === undefined) {
+    const decorridos = hoje.getFullYear() * 12 + hoje.getMonth() - (ano * 12 + (mes - 1))
+    return decorridos >= IDADE_MINIMA * 12 + 1
+  }
+  if (ajustarDia(dia, ano, mes) === null) return false
+  const anoAlvo = ano + IDADE_MINIMA
+  let mesAlvo = mes
+  let diaAlvo = dia
+  if (mes === 2 && dia === 29 && diasNoMes(anoAlvo, 2) === 28) {
+    mesAlvo = 3
+    diaAlvo = 1
+  }
+  const alvo = anoAlvo * 10000 + mesAlvo * 100 + diaAlvo
+  return hoje.getFullYear() * 10000 + (hoje.getMonth() + 1) * 100 + hoje.getDate() >= alvo
+}
+
+/**
+ * `birthday` ("MM-DD", de /legal/status) é hoje, pela data local do aparelho.
+ * 29/02 vale em 28/02 de ano não bissexto. Nulo ou malformado = false.
+ */
+export function aniversarioHoje(birthday: string | null | undefined, hoje: Date): boolean {
+  const m = /^(\d{2})-(\d{2})$/.exec(birthday ?? '')
+  if (!m) return false
+  const mes = Number(m[1])
+  const dia = Number(m[2])
+  if (mes < 1 || mes > 12 || dia < 1 || dia > diasNoMes(2000, mes)) return false
+  const mesHoje = hoje.getMonth() + 1
+  const diaHoje = hoje.getDate()
+  if (mes === mesHoje && dia === diaHoje) return true
+  return mes === 2 && dia === 29 && mesHoje === 2 && diaHoje === 28 && diasNoMes(hoje.getFullYear(), 2) === 28
 }
 
 /** Lê o front matter (`versao`, `vigente_desde`) de um texto legal em markdown. */
@@ -42,9 +93,9 @@ type CampoLegal = 'birth_month' | 'aceitou_termos' | 'consentiu_fe'
 
 /** Devolve chaves i18n por campo com problema; `{}` = tudo certo. */
 export function validarCamposLegais(
-  v: { birth_month: string; aceitou_termos: boolean; consentiu_fe: boolean },
+  v: { birth_month: string; birth_day?: number | null; aceitou_termos: boolean; consentiu_fe: boolean },
   hoje: Date,
-  /** Falso quando a conta já tem o mês de nascimento (portão de aceite). */
+  /** Falso quando a conta já tem a data de nascimento (portão de aceite). */
   exigirNascimento = true,
   /** Falso na tela de aceite do portão: o menor de 16 segue e o servidor responde `blocked_age`. */
   bloquearMenor16 = true,
@@ -52,8 +103,8 @@ export function validarCamposLegais(
   const erros: Partial<Record<CampoLegal, string>> = {}
   if (!exigirNascimento) {
     // sem mês pedido: não valida nascimento
-  } else if (!v.birth_month) erros.birth_month = 'legal.erros.mes_obrigatorio'
-  else if (bloquearMenor16 && !temIdadeMinima(v.birth_month, hoje)) erros.birth_month = 'legal.erros.menor_16'
+  } else if (!v.birth_month || v.birth_day == null) erros.birth_month = 'legal.erros.data_obrigatoria'
+  else if (bloquearMenor16 && !temIdadeMinima(v.birth_month, hoje, v.birth_day)) erros.birth_month = 'legal.erros.menor_16'
   if (!v.aceitou_termos) erros.aceitou_termos = 'legal.erros.aceite_obrigatorio'
   if (!v.consentiu_fe) erros.consentiu_fe = 'legal.erros.fe_obrigatoria'
   return erros
