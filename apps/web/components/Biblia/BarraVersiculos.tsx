@@ -20,8 +20,8 @@ import { useInterfaceOculta, useMostrarInterface } from '@components/Discipulei/
 /**
  * Barra de ações da seleção de versículos (P0 do plano do leitor, item 1).
  * Celular: uma linha só (≤ 64px + área segura) presa embaixo, acima das abas:
- * referência · Destacar (abre as 4 cores e "remover") · copiar · compartilhar
- * · anotar · "⋯" (favoritar, comparar, original) · ✕. Com a interface oculta
+ * referência · Destacar (abre as 4 cores e "remover") · copiar
+ * · anotar · "⋯" (compartilhar, favoritar, comparar, original) · ✕. Com a interface oculta
  * (leitura imersiva) vira uma pílula "João 3:16-17 · 2"; tocar reabre a barra.
  * Computador: barra flutuante com tudo à vista. Destacar, favoritar e anotar
  * pedem sessão.
@@ -141,7 +141,7 @@ export function BarraVersiculos(p: PropsBarraVersiculos) {
             else p.aoFechar()
           }
         }}
-        className={`fixed inset-x-0 z-40 border-t border-[var(--line-strong)] bg-[var(--panel)] px-3 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 font-sans text-[var(--text)] lg:inset-x-auto lg:left-1/2 lg:w-max lg:max-w-[calc(100vw-2rem)] lg:-translate-x-1/2 lg:rounded-2xl lg:border lg:px-2 lg:py-1.5 ${oculta ? 'max-lg:hidden' : ''}`}
+        className={`fixed inset-x-0 z-40 border-t border-[var(--line-strong)] bg-[var(--panel)] px-3 pb-[calc(0.25rem_+_max(0px,_env(safe-area-inset-bottom)_-_var(--altura-barra-inferior,0px)))] pt-1 font-sans text-[var(--text)] lg:inset-x-auto lg:left-1/2 lg:w-max lg:max-w-[calc(100vw-2rem)] lg:-translate-x-1/2 lg:rounded-2xl lg:border lg:px-2 lg:py-1.5 ${oculta ? 'max-lg:hidden' : ''}`}
         style={{ bottom: 'var(--altura-barra-inferior, 0px)', boxShadow: 'var(--sombra-lg)' }}
       >
         <div className="mx-auto flex max-w-[680px] items-center gap-0.5 lg:max-w-none lg:gap-1">
@@ -222,7 +222,7 @@ export function BarraVersiculos(p: PropsBarraVersiculos) {
               <Copy size={18} aria-hidden="true" />
               <span className="max-lg:sr-only">{t('biblia.copiar')}</span>
             </button>
-            <button type="button" onClick={p.aoCompartilhar} className={ALVO} aria-label={t('biblia.compartilhar')} title={t('biblia.compartilhar')}>
+            <button type="button" onClick={p.aoCompartilhar} className={`${ALVO} ${SO_COMPUTADOR}`} aria-label={t('biblia.compartilhar')} title={t('biblia.compartilhar')}>
               <ShareNetwork size={18} aria-hidden="true" />
               <span className="max-lg:sr-only">{t('biblia.compartilhar')}</span>
             </button>
@@ -286,6 +286,18 @@ export function BarraVersiculos(p: PropsBarraVersiculos) {
                   className={`${CAIXA_POPOVER} w-60`}
                   style={{ boxShadow: 'var(--sombra-md)' }}
                 >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setAberto(null)
+                      p.aoCompartilhar()
+                    }}
+                    className={ITEM_MENU}
+                  >
+                    <ShareNetwork size={18} aria-hidden="true" />
+                    {t('biblia.compartilhar')}
+                  </button>
                   <button
                     type="button"
                     role="menuitem"
