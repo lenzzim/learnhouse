@@ -8167,15 +8167,18 @@
   },
   "entrada": {
     "rotulo": "Christian community",
-    "titulo": "Discipulei is a place to read the Bible, write what God is saying and walk together with other disciples.",
-    "descricao": "Community conversations are for people with an account. Sign in or create yours to read, post and pray together.",
+    "titulo": "Read the Bible {{destaque}}, together with other disciples.",
+    "descricao": "Community conversations are for people with an account. Sign in or create yours — it's free.",
     "entrar": "Sign in",
     "criar_conta": "Create account",
     "areas_titulo": "Community areas",
     "areas_descricao": "Each area has its own topic. Sign in to see the conversations.",
-    "convite_fim": "Ready to join in?",
     "sessao_titulo": "We couldn't renew your session",
-    "sessao_descricao": "Sign in again to pick up where you left off."
+    "sessao_descricao": "Sign in again to pick up where you left off.",
+    "titulo_destaque": "up close",
+    "trilha_titulo": "Discipleship Track",
+    "trilha_texto": "Studies at your own pace to start walking with Jesus.",
+    "trilha_link": "Explore the Track"
   },
   "legal": {
     "titulo_termos": "Terms of use",
