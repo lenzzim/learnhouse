@@ -44,9 +44,8 @@ export function opcoesColecoes(lista: Colecao[]): { uuid: string; rotulo: string
 }
 
 /**
- * Escolha da coleção-destino ao mover. Abre sozinho e fecha ao perder o foco
- * (como o antigo <select>), mas ignora o foco que vai para a lista do Seletor,
- * que fica num portal fora desta caixa.
+ * Escolha da coleção-destino ao mover. Foca o gatilho ao montar e fecha com Esc
+ * ou clique fora (sem depender de blur, que o Seletor provoca ao abrir).
  */
 function SeletorMover({
   rotulo,
@@ -66,17 +65,23 @@ function SeletorMover({
   const caixa = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     caixa.current?.querySelector('button')?.focus()
+    // Clique fora da linha (e fora da lista do Seletor, que fica num portal) fecha.
+    const fora = (e: PointerEvent) => {
+      const alvo = e.target as HTMLElement | null
+      if (alvo?.closest?.('[data-seletor-conteudo]') || (alvo && caixa.current?.contains(alvo))) return
+      aoSair()
+    }
+    document.addEventListener('pointerdown', fora, true)
+    return () => document.removeEventListener('pointerdown', fora, true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const lista = [{ valor: '', rotulo: raiz }, ...opcoes.map((o) => ({ valor: o.uuid, rotulo: o.rotulo }))]
   return (
     <div
       ref={caixa}
-      onBlur={(e) => {
-        const alvo = e.target as HTMLElement
-        const para = e.relatedTarget as HTMLElement | null
-        if (alvo.closest?.('[data-seletor-conteudo]') || para?.closest?.('[data-seletor-conteudo]')) return
-        if (para && caixa.current?.contains(para)) return
-        aoSair()
+      onKeyDown={(e) => {
+        // O Esc de dentro da lista do Seletor (portal) borbulha até aqui: só o Esc do gatilho fecha o mover.
+        if (e.key === 'Escape' && !(e.target as HTMLElement).closest?.('[data-seletor-conteudo]')) aoSair()
       }}
     >
       <Seletor
