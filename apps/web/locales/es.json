@@ -7985,6 +7985,30 @@
     "titulo_termos": "Términos de uso",
     "titulo_privacidade": "Política de privacidad",
     "versao_vigente": "Versión {versao} · en vigor desde {data}",
-    "voltar": "Volver a Discipulei"
+    "voltar": "Volver a Discipulei",
+    "campos": {
+      "nascimento": "Mes y año de nacimiento",
+      "nascimento_ajuda": "Debes tener 16 años o más.",
+      "aceite": "He leído y acepto los {termos} y la {privacidade}.",
+      "fe": "Autorizo a Discipulei a tratar datos sobre mi fe — lo que escribo en notas, publicaciones y desafíos — para que la app funcione. Es un dato sensible según la LGPD (art. 11). Sin esta autorización no es posible usar la app.",
+      "selecione": "Selecciona"
+    },
+    "erros": {
+      "mes_obrigatorio": "Indica el mes y el año de nacimiento.",
+      "menor_16": "Debes tener 16 años o más para usar Discipulei.",
+      "aceite_obrigatorio": "Acepta los Términos de uso y la Política de privacidad para continuar.",
+      "fe_obrigatoria": "Sin la autorización para tratar datos sobre la fe no es posible usar la app.",
+      "terms_acceptance_required": "Debes aceptar los Términos de uso y la Política de privacidad vigentes.",
+      "account_blocked_age": "Esta cuenta está bloqueada por no alcanzar la edad mínima de 16 años.",
+      "terms_version_outdated": "Los términos cambiaron. Recarga la página y acepta la versión actual.",
+      "faith_consent_required": "La autorización para tratar datos sobre la fe es obligatoria.",
+      "birth_month_required": "Indica el mes y el año de nacimiento.",
+      "under_min_age": "Debes tener 16 años o más para crear una cuenta.",
+      "deletion_forbidden": "No tienes permiso para completar esta eliminación.",
+      "deletion_not_pending": "Esta solicitud de eliminación ya no está pendiente.",
+      "deletion_confirmation_mismatch": "El nombre de usuario escrito no coincide.",
+      "deletion_request_not_found": "Solicitud de eliminación no encontrada.",
+      "user_not_found": "Usuario no encontrado."
+    }
   }
 }

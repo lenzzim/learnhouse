@@ -129,3 +129,40 @@ test('páginas /termos e /privacidade existem fora de (withmenu)', () => {
     assert.ok(!existsSync(`app/orgs/[orgslug]/(withmenu)/${p}/page.tsx`), p)
   }
 })
+
+test('route.ts repassa os campos legais no backendBody', () => {
+  const src = readFileSync('app/api/signup/route.ts', 'utf8')
+  const trecho = src.slice(src.indexOf('const backendBody'))
+  for (const k of ['birth_month', 'terms_version', 'privacy_version', 'faith_consent']) {
+    assert.ok(trecho.includes(k), k)
+    assert.ok(src.slice(0, src.indexOf('const backendBody')).includes(k), `${k} em SignupBody/desestruturação`)
+  }
+  const auth = readFileSync('services/auth/auth.ts', 'utf8')
+  for (const k of ['birth_month', 'terms_version', 'privacy_version', 'faith_consent']) assert.ok(auth.includes(k), `auth.ts ${k}`)
+})
+
+test('OpenSignup e InviteOnlySignUp usam CamposLegais e validarCamposLegais', () => {
+  for (const f of ['OpenSignup', 'InviteOnlySignUp']) {
+    const src = readFileSync(`app/auth/signup/${f}.tsx`, 'utf8')
+    assert.ok(src.includes('CamposLegais'), `${f} CamposLegais`)
+    assert.ok(src.includes('validarCamposLegais'), `${f} validarCamposLegais`)
+    assert.ok(src.includes('chaveErroLegal'), `${f} chaveErroLegal`)
+    assert.ok(src.includes('VERSOES_LEGAIS.termos') && src.includes('faith_consent'), `${f} envio`)
+  }
+})
+
+test('locales têm legal.campos e as 15 chaves legal.erros', () => {
+  const erros = [
+    'mes_obrigatorio', 'menor_16', 'aceite_obrigatorio', 'fe_obrigatoria',
+    'terms_acceptance_required', 'account_blocked_age', 'terms_version_outdated',
+    'faith_consent_required', 'birth_month_required', 'under_min_age',
+    'deletion_forbidden', 'deletion_not_pending', 'deletion_confirmation_mismatch',
+    'deletion_request_not_found', 'user_not_found',
+  ]
+  for (const l of ['pt', 'en', 'es']) {
+    const j = JSON.parse(readFileSync(`locales/${l}.json`, 'utf8'))
+    for (const k of ['nascimento', 'nascimento_ajuda', 'aceite', 'fe']) assert.ok(j.legal.campos?.[k], `${l} campos.${k}`)
+    for (const k of erros) assert.ok(j.legal.erros?.[k], `${l} erros.${k}`)
+    if (l === 'pt') assert.ok(j.legal.campos.fe.includes('art. 11'))
+  }
+})

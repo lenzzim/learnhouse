@@ -7980,6 +7980,30 @@
     "titulo_termos": "Terms of use",
     "titulo_privacidade": "Privacy policy",
     "versao_vigente": "Version {versao} · in force since {data}",
-    "voltar": "Back to Discipulei"
+    "voltar": "Back to Discipulei",
+    "campos": {
+      "nascimento": "Month and year of birth",
+      "nascimento_ajuda": "You must be 16 or older.",
+      "aceite": "I have read and accept the {termos} and the {privacidade}.",
+      "fe": "I authorize Discipulei to process data about my faith — what I write in notes, posts and challenges — so the app can work. It is sensitive data under the LGPD (art. 11). Without this authorization the app cannot be used.",
+      "selecione": "Select"
+    },
+    "erros": {
+      "mes_obrigatorio": "Enter your month and year of birth.",
+      "menor_16": "You must be 16 or older to use Discipulei.",
+      "aceite_obrigatorio": "Accept the Terms of use and the Privacy policy to continue.",
+      "fe_obrigatoria": "Without authorization to process faith data the app cannot be used.",
+      "terms_acceptance_required": "You must accept the current Terms of use and Privacy policy.",
+      "account_blocked_age": "This account is blocked because it does not meet the minimum age of 16.",
+      "terms_version_outdated": "The terms have changed. Reload the page and accept the current version.",
+      "faith_consent_required": "Authorization to process faith data is required.",
+      "birth_month_required": "Enter your month and year of birth.",
+      "under_min_age": "You must be 16 or older to create an account.",
+      "deletion_forbidden": "You are not allowed to complete this deletion.",
+      "deletion_not_pending": "This deletion request is no longer pending.",
+      "deletion_confirmation_mismatch": "The username you typed does not match.",
+      "deletion_request_not_found": "Deletion request not found.",
+      "user_not_found": "User not found."
+    }
   }
 }

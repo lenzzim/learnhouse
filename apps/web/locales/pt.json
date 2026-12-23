@@ -7980,6 +7980,30 @@
     "titulo_termos": "Termos de uso",
     "titulo_privacidade": "Política de privacidade",
     "versao_vigente": "Versão {versao} · em vigor desde {data}",
-    "voltar": "Voltar ao Discipulei"
+    "voltar": "Voltar ao Discipulei",
+    "campos": {
+      "nascimento": "Mês e ano de nascimento",
+      "nascimento_ajuda": "Você precisa ter 16 anos ou mais.",
+      "aceite": "Li e aceito os {termos} e a {privacidade}.",
+      "fe": "Autorizo o Discipulei a tratar dados sobre a minha fé — o que escrevo em notas, posts e desafios — para o app funcionar. É um dado sensível pela LGPD (art. 11). Sem essa autorização não é possível usar o app.",
+      "selecione": "Selecione"
+    },
+    "erros": {
+      "mes_obrigatorio": "Informe o mês e o ano de nascimento.",
+      "menor_16": "É preciso ter 16 anos ou mais para usar o Discipulei.",
+      "aceite_obrigatorio": "Aceite os Termos de uso e a Política de privacidade para continuar.",
+      "fe_obrigatoria": "Sem a autorização para tratar dados sobre fé não é possível usar o app.",
+      "terms_acceptance_required": "É preciso aceitar os Termos de uso e a Política de privacidade vigentes.",
+      "account_blocked_age": "Esta conta está bloqueada por não atingir a idade mínima de 16 anos.",
+      "terms_version_outdated": "Os termos mudaram. Recarregue a página e aceite a versão atual.",
+      "faith_consent_required": "A autorização para tratar dados sobre fé é obrigatória.",
+      "birth_month_required": "Informe o mês e o ano de nascimento.",
+      "under_min_age": "É preciso ter 16 anos ou mais para criar uma conta.",
+      "deletion_forbidden": "Você não tem permissão para concluir esta exclusão.",
+      "deletion_not_pending": "Este pedido de exclusão não está mais pendente.",
+      "deletion_confirmation_mismatch": "O nome de usuário digitado não confere.",
+      "deletion_request_not_found": "Pedido de exclusão não encontrado.",
+      "user_not_found": "Usuário não encontrado."
+    }
   }
 }
