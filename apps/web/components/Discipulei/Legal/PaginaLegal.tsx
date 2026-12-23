@@ -1,3 +1,4 @@
+import type React from 'react'
 import Link from 'next/link'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -20,6 +21,7 @@ export default function PaginaLegal({
   corpo,
   rotuloVersao,
   rotuloVoltar,
+  children,
 }: {
   titulo: string
   versao: number
@@ -28,6 +30,8 @@ export default function PaginaLegal({
   /** "Versão {versao} · em vigor desde {data}" */
   rotuloVersao: string
   rotuloVoltar: string
+  /** Conteúdo interativo depois do texto (ex.: a ação de /excluir-conta). */
+  children?: React.ReactNode
 }) {
   const linhaVersao = rotuloVersao
     .replace('{versao}', String(versao))
@@ -42,10 +46,11 @@ export default function PaginaLegal({
           {rotuloVoltar}
         </Link>
         <h1 className="mt-6 text-3xl font-bold text-black">{titulo}</h1>
-        <p className="mt-2 text-sm text-black/50">{linhaVersao}</p>
+        {linhaVersao && <p className="mt-2 text-sm text-black/50">{linhaVersao}</p>}
         <article className="markdown-body mt-8" style={{ background: 'transparent' }}>
           <ReactMarkdown remarkPlugins={[remarkGfm]}>{semTitulo}</ReactMarkdown>
         </article>
+        {children && <div className="mt-8">{children}</div>}
       </div>
     </main>
   )

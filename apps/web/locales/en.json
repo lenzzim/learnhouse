@@ -8004,6 +8004,58 @@
       "deletion_confirmation_mismatch": "The username you typed does not match.",
       "deletion_request_not_found": "Deletion request not found.",
       "user_not_found": "User not found."
+    },
+    "exclusao": {
+      "titulo": "Delete my account",
+      "texto": "An administrator reviews the request. Once it is completed, we erase everything that is yours: notes, posts, comments, reactions, images and profile. This cannot be undone.",
+      "pedir": "Request deletion of my account",
+      "enviado_em": "Request sent on {{data}}.",
+      "cancelar": "Cancel request",
+      "dialogo_titulo": "Request account deletion",
+      "confirmar": "Send request",
+      "voltar": "Back",
+      "enviando": "Sending…",
+      "pedido_enviado": "Deletion request sent.",
+      "pedido_cancelado": "Deletion request canceled.",
+      "erro": "Could not complete the action. Please try again.",
+      "carregando": "Loading…",
+      "entrar": "Sign in to request",
+      "sem_acesso": "Cannot access your account? Write to [DONO: e-mail de contato].",
+      "prazo": "Deletion is completed within [DONO: prazo da exclusão — proposta 15 dias].",
+      "como_funciona": "How it works",
+      "passo_1": "Sign in and request deletion. You can cancel the request until it is completed.",
+      "passo_2": "An administrator of the organization reviews the request.",
+      "passo_3": "Once completed, we erase everything that is yours: notes, posts, comments, reactions, images and profile. This cannot be undone.",
+      "descricao_pagina": "How to request deletion of your account and data on Discipulei."
+    },
+    "admin": {
+      "titulo": "Deletion requests",
+      "descricao": "People who asked to delete their account. Completing erases everything that is theirs and cannot be undone.",
+      "abas": {
+        "pending": "Pending",
+        "done": "Completed",
+        "canceled": "Canceled"
+      },
+      "vazio_pending": "No pending requests.",
+      "vazio_done": "No completed requests.",
+      "vazio_canceled": "No canceled requests.",
+      "pedido_em": "Requested on {{data}}",
+      "concluido_em": "Completed on {{data}}",
+      "cancelado_em": "Canceled on {{data}}",
+      "concluir": "Complete deletion",
+      "dialogo_titulo": "Complete deletion of {{nome}}",
+      "aviso": "This erases everything that belongs to this person and cannot be undone.",
+      "digite": "Type {{username}} to confirm",
+      "confirmar": "Erase everything and complete",
+      "cancelar": "Cancel",
+      "concluindo": "Completing…",
+      "feito": "Deletion completed.",
+      "erro": "Could not complete the deletion. Please try again.",
+      "erro_carregar": "Could not load the requests.",
+      "sem_permissao": "Only organization administrators can see this queue.",
+      "paginas": "Pages",
+      "anterior": "Previous",
+      "proxima": "Next"
     }
   }
 }

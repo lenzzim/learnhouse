@@ -166,3 +166,50 @@ test('locales têm legal.campos e as 15 chaves legal.erros', () => {
     if (l === 'pt') assert.ok(j.legal.campos.fe.includes('art. 11'))
   }
 })
+
+test('AccountDangerZone usa PedidoExclusao e não importa deleteAccount', () => {
+  const src = readFileSync('components/Objects/Account/subpages/AccountDangerZone.tsx', 'utf8')
+  assert.ok(!src.includes('deleteAccount'), 'sem deleteAccount')
+  assert.ok(src.includes('PedidoExclusao'), 'PedidoExclusao')
+})
+
+test('/excluir-conta é pública, fora de (withmenu), com os marcadores do dono', () => {
+  const p = 'app/orgs/[orgslug]/excluir-conta/page.tsx'
+  assert.ok(existsSync(p))
+  assert.ok(!existsSync('app/orgs/[orgslug]/(withmenu)/excluir-conta/page.tsx'))
+  const src = readFileSync(p, 'utf8')
+  assert.ok(src.includes('PaginaLegal'))
+  const pt = JSON.parse(readFileSync('locales/pt.json', 'utf8'))
+  const txt = JSON.stringify(pt.legal.exclusao)
+  assert.ok(txt.includes('[DONO: prazo da exclusão — proposta 15 dias]'))
+  assert.ok(txt.includes('[DONO: e-mail de contato]'))
+  assert.ok(txt.includes('Entrar para pedir'))
+})
+
+test('settings de usuários tem a subpágina exclusoes com PedidosExclusaoAdmin', () => {
+  const src = readFileSync('app/orgs/[orgslug]/dash/users/settings/[subpage]/page.tsx', 'utf8')
+  assert.ok(src.includes("'exclusoes'"))
+  assert.ok(src.includes('PedidosExclusaoAdmin'))
+})
+
+test('PedidosExclusaoAdmin conclui com confirmação e traduz erros; PedidoExclusao pede e cancela', () => {
+  const admin = readFileSync('components/Discipulei/Legal/PedidosExclusaoAdmin.tsx', 'utf8')
+  assert.ok(admin.includes('concluirExclusao') && admin.includes('listarPedidosExclusao'))
+  assert.ok(admin.includes('can_conclude') && admin.includes('chaveErroLegal'))
+  assert.ok(admin.includes('POR_PAGINA = 20'))
+  const ped = readFileSync('components/Discipulei/Legal/PedidoExclusao.tsx', 'utf8')
+  for (const k of ['obterPedidoExclusao', 'pedirExclusao', 'cancelarPedidoExclusao']) assert.ok(ped.includes(k), k)
+})
+
+test('locales têm legal.exclusao e legal.admin nos três idiomas', () => {
+  for (const l of ['pt', 'en', 'es']) {
+    const j = JSON.parse(readFileSync(`locales/${l}.json`, 'utf8'))
+    for (const k of ['texto', 'pedir', 'enviado_em', 'cancelar', 'confirmar', 'entrar', 'sem_acesso', 'prazo']) {
+      assert.ok(j.legal.exclusao?.[k], `${l} exclusao.${k}`)
+    }
+    for (const k of ['titulo', 'concluir', 'aviso', 'digite', 'vazio_pending', 'abas']) {
+      assert.ok(j.legal.admin?.[k], `${l} admin.${k}`)
+    }
+    for (const a of ['pending', 'done', 'canceled']) assert.ok(j.legal.admin.abas[a], `${l} abas.${a}`)
+  }
+})

@@ -8004,6 +8004,58 @@
       "deletion_confirmation_mismatch": "O nome de usuário digitado não confere.",
       "deletion_request_not_found": "Pedido de exclusão não encontrado.",
       "user_not_found": "Usuário não encontrado."
+    },
+    "exclusao": {
+      "titulo": "Excluir minha conta",
+      "texto": "O pedido é analisado por um administrador. Quando concluído, apagamos tudo o que é seu: notas, posts, comentários, reações, imagens e perfil. Isso não pode ser desfeito.",
+      "pedir": "Pedir exclusão da minha conta",
+      "enviado_em": "Pedido enviado em {{data}}.",
+      "cancelar": "Cancelar pedido",
+      "dialogo_titulo": "Pedir exclusão da conta",
+      "confirmar": "Enviar pedido",
+      "voltar": "Voltar",
+      "enviando": "Enviando…",
+      "pedido_enviado": "Pedido de exclusão enviado.",
+      "pedido_cancelado": "Pedido de exclusão cancelado.",
+      "erro": "Não foi possível concluir a ação. Tente de novo.",
+      "carregando": "Carregando…",
+      "entrar": "Entrar para pedir",
+      "sem_acesso": "Sem acesso à conta? Escreva para [DONO: e-mail de contato].",
+      "prazo": "O prazo para concluir a exclusão é de [DONO: prazo da exclusão — proposta 15 dias].",
+      "como_funciona": "Como funciona",
+      "passo_1": "Entre na sua conta e peça a exclusão. Você pode cancelar o pedido enquanto ele não for concluído.",
+      "passo_2": "Um administrador da organização analisa o pedido.",
+      "passo_3": "Ao concluir, apagamos tudo o que é seu: notas, posts, comentários, reações, imagens e perfil. Isso não pode ser desfeito.",
+      "descricao_pagina": "Como pedir a exclusão da sua conta e dos seus dados no Discipulei."
+    },
+    "admin": {
+      "titulo": "Pedidos de exclusão",
+      "descricao": "Pessoas que pediram para apagar a conta. Concluir apaga tudo o que é delas e não pode ser desfeito.",
+      "abas": {
+        "pending": "Pendentes",
+        "done": "Concluídos",
+        "canceled": "Cancelados"
+      },
+      "vazio_pending": "Nenhum pedido pendente.",
+      "vazio_done": "Nenhum pedido concluído.",
+      "vazio_canceled": "Nenhum pedido cancelado.",
+      "pedido_em": "Pedido em {{data}}",
+      "concluido_em": "Concluído em {{data}}",
+      "cancelado_em": "Cancelado em {{data}}",
+      "concluir": "Concluir exclusão",
+      "dialogo_titulo": "Concluir exclusão de {{nome}}",
+      "aviso": "Isso apaga tudo o que é dessa pessoa e não pode ser desfeito.",
+      "digite": "Digite {{username}} para confirmar",
+      "confirmar": "Apagar tudo e concluir",
+      "cancelar": "Cancelar",
+      "concluindo": "Concluindo…",
+      "feito": "Exclusão concluída.",
+      "erro": "Não foi possível concluir a exclusão. Tente de novo.",
+      "erro_carregar": "Não foi possível carregar os pedidos.",
+      "sem_permissao": "Só administradores da organização veem esta fila.",
+      "paginas": "Páginas",
+      "anterior": "Anterior",
+      "proxima": "Próxima"
     }
   }
 }

@@ -8009,6 +8009,58 @@
       "deletion_confirmation_mismatch": "El nombre de usuario escrito no coincide.",
       "deletion_request_not_found": "Solicitud de eliminación no encontrada.",
       "user_not_found": "Usuario no encontrado."
+    },
+    "exclusao": {
+      "titulo": "Eliminar mi cuenta",
+      "texto": "Un administrador analiza la solicitud. Cuando se complete, borramos todo lo tuyo: notas, publicaciones, comentarios, reacciones, imágenes y perfil. Esto no se puede deshacer.",
+      "pedir": "Solicitar la eliminación de mi cuenta",
+      "enviado_em": "Solicitud enviada el {{data}}.",
+      "cancelar": "Cancelar solicitud",
+      "dialogo_titulo": "Solicitar la eliminación de la cuenta",
+      "confirmar": "Enviar solicitud",
+      "voltar": "Volver",
+      "enviando": "Enviando…",
+      "pedido_enviado": "Solicitud de eliminación enviada.",
+      "pedido_cancelado": "Solicitud de eliminación cancelada.",
+      "erro": "No se pudo completar la acción. Inténtalo de nuevo.",
+      "carregando": "Cargando…",
+      "entrar": "Iniciar sesión para solicitar",
+      "sem_acesso": "¿No tienes acceso a la cuenta? Escribe a [DONO: e-mail de contato].",
+      "prazo": "La eliminación se completa en [DONO: prazo da exclusão — proposta 15 dias].",
+      "como_funciona": "Cómo funciona",
+      "passo_1": "Inicia sesión y solicita la eliminación. Puedes cancelar la solicitud mientras no se complete.",
+      "passo_2": "Un administrador de la organización analiza la solicitud.",
+      "passo_3": "Al completarse, borramos todo lo tuyo: notas, publicaciones, comentarios, reacciones, imágenes y perfil. Esto no se puede deshacer.",
+      "descricao_pagina": "Cómo solicitar la eliminación de tu cuenta y tus datos en Discipulei."
+    },
+    "admin": {
+      "titulo": "Solicitudes de eliminación",
+      "descricao": "Personas que pidieron borrar su cuenta. Completar borra todo lo suyo y no se puede deshacer.",
+      "abas": {
+        "pending": "Pendientes",
+        "done": "Completadas",
+        "canceled": "Canceladas"
+      },
+      "vazio_pending": "Ninguna solicitud pendiente.",
+      "vazio_done": "Ninguna solicitud completada.",
+      "vazio_canceled": "Ninguna solicitud cancelada.",
+      "pedido_em": "Solicitada el {{data}}",
+      "concluido_em": "Completada el {{data}}",
+      "cancelado_em": "Cancelada el {{data}}",
+      "concluir": "Completar eliminación",
+      "dialogo_titulo": "Completar la eliminación de {{nome}}",
+      "aviso": "Esto borra todo lo de esta persona y no se puede deshacer.",
+      "digite": "Escribe {{username}} para confirmar",
+      "confirmar": "Borrar todo y completar",
+      "cancelar": "Cancelar",
+      "concluindo": "Completando…",
+      "feito": "Eliminación completada.",
+      "erro": "No se pudo completar la eliminación. Inténtalo de nuevo.",
+      "erro_carregar": "No se pudieron cargar las solicitudes.",
+      "sem_permissao": "Solo los administradores de la organización ven esta cola.",
+      "paginas": "Páginas",
+      "anterior": "Anterior",
+      "proxima": "Siguiente"
     }
   }
 }
