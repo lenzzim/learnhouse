@@ -27,6 +27,8 @@ export function lerRecentes(bruto: string | null): Recente[] {
     if (!Array.isArray(dados)) return []
     return dados
       .filter(recenteValido)
+      // Sem repetidos (fica o primeiro): a tela usa livro e capítulo como chave.
+      .filter((r, i, todos) => todos.findIndex((x) => x.livroId === r.livroId && x.capitulo === r.capitulo) === i)
       .slice(0, MAX_RECENTES)
       .map(({ livroId, capitulo }) => ({ livroId, capitulo }))
   } catch {

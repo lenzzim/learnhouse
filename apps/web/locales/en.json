@@ -6604,6 +6604,7 @@
   },
   "biblia": {
     "titulo": "Bible",
+    "recentes": "Recent",
     "livro": "Book",
     "capitulo": "Chapter",
     "capitulo_n": "Chapter {{n}}",

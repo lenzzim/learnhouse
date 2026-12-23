@@ -63,3 +63,8 @@ test('rotaLeitorBiblia só no leitor', () => {
   assert.equal(rotaLeitorBiblia('/hoje'), false)
   assert.equal(rotaLeitorBiblia(null), false)
 })
+
+test('lerRecentes tira livro e capítulo repetidos, ficando o primeiro', () => {
+  const bruto = JSON.stringify([r('JHN', 3), r('JHN', 3), r('GEN', 1)])
+  assert.deepEqual(lerRecentes(bruto), [r('JHN', 3), r('GEN', 1)])
+})
