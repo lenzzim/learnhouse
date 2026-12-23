@@ -86,7 +86,7 @@ export default function TelaAceite({
           valores={valores}
           erros={tocado ? erros : {}}
           mostrarNascimento={situacao.needs_age}
-          onChange={(campo, valor) => setValores((v) => ({ ...v, [campo]: valor }))}
+          onChange={(mudanca) => setValores((v) => ({ ...v, ...mudanca }))}
         />
 
         {erroApi && (

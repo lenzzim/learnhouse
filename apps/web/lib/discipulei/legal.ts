@@ -25,6 +25,22 @@ export function ajustarDia(dia: number | null, ano: number | null, mes: number |
 }
 
 /**
+ * Par enviado à API a partir do que está escolhido nos três Seletores
+ * ('' = ainda não escolhido). Mês vazio enquanto ano ou mês faltam; dia que
+ * não existe naquele mês vira null.
+ */
+export function montarNascimento(
+  ano: string,
+  mes: string,
+  dia: number | null,
+): { birth_month: string; birth_day: number | null } {
+  return {
+    birth_month: ano && mes ? `${ano}-${mes}` : '',
+    birth_day: ajustarDia(dia, ano ? Number(ano) : null, mes ? Number(mes) : null),
+  }
+}
+
+/**
  * Mesma regra da API (`_age_reached`).
  * Com dia: idade exata, 16 na própria data de aniversário; 29/02 conta de 01/03 em ano comum.
  * Sem dia: só conta como 16 a partir do mês seguinte ao aniversário.

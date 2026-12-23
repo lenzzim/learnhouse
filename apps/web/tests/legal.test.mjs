@@ -14,6 +14,7 @@ import {
   EVENTO_PORTAO_LEGAL,
   chaveErroLegal,
   codigoPortaoLegal,
+  montarNascimento,
 } from '../lib/discipulei/legal.ts'
 
 test('idade mínima é 16 e conta só a partir do mês seguinte ao aniversário', () => {
@@ -183,6 +184,22 @@ test('página /account do hub usa o pedido de exclusão, sem apagar na hora', ()
   assert.ok(!src.includes('deleteUser'), 'sem deleteUser')
   assert.ok(!existsSync('app/(hub)/account/_lib/deleteUser.ts'))
   assert.ok(!existsSync('services/settings/deleteAccount.ts'))
+})
+
+test('montarNascimento: par completo, mês vazio até ano e mês, dia impossível vira null', () => {
+  assert.deepEqual(montarNascimento('', '', 31), { birth_month: '', birth_day: 31 })
+  assert.deepEqual(montarNascimento('1995', '', 31), { birth_month: '', birth_day: 31 })
+  assert.deepEqual(montarNascimento('1995', '01', 31), { birth_month: '1995-01', birth_day: 31 })
+  assert.deepEqual(montarNascimento('1995', '02', 31), { birth_month: '1995-02', birth_day: null })
+  assert.deepEqual(montarNascimento('1995', '02', null), { birth_month: '1995-02', birth_day: null })
+})
+
+test('cadastros aplicam a mudança dos campos legais numa atualização só', () => {
+  for (const f of ['OpenSignup', 'InviteOnlySignUp']) {
+    const src = readFileSync(`app/auth/signup/${f}.tsx`, 'utf8')
+    assert.ok(src.includes('formik.setValues((v) => ({ ...v, ...mudanca }))'), `${f} setValues`)
+    assert.ok(!src.includes('formik.setFieldValue(campo'), `${f} setFieldValue por campo`)
+  }
 })
 
 test('nenhum código do app chama a rota antiga DELETE users/user_id/', () => {

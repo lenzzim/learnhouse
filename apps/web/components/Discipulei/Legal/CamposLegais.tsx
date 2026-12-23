@@ -12,7 +12,7 @@ import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { Info } from 'lucide-react'
 import Seletor, { type OpcaoSeletor } from '@components/Discipulei/Seletor/Seletor'
-import { IDADE_MINIMA, ajustarDia, diasNoMes } from '@/lib/discipulei/legal'
+import { IDADE_MINIMA, diasNoMes, montarNascimento } from '@/lib/discipulei/legal'
 
 export type ValoresLegais = {
   /** AAAA-MM; vazio enquanto mês ou ano faltam. */
@@ -26,7 +26,8 @@ type Props = {
   valores: ValoresLegais
   /** Chaves i18n por campo (saída de `validarCamposLegais`); só aparecem se o campo foi tocado. */
   erros: Partial<Record<keyof ValoresLegais, string>>
-  onChange: (campo: keyof ValoresLegais, valor: string | boolean | number | null) => void
+  /** Uma chamada por ação, com tudo o que mudou: o pai aplica de uma vez só. */
+  onChange: (mudanca: Partial<ValoresLegais>) => void
   /** Falso quando a conta já tem o mês de nascimento (portão de aceite). */
   mostrarNascimento?: boolean
 }
@@ -51,7 +52,7 @@ type PropsNascimento = {
   /** Prefixo de ids (vários formulários na mesma tela). */
   idBase: string
   /** Sempre chamado com o par completo; mês vazio enquanto mês ou ano faltam. */
-  onChange: (mes: string, dia: number | null) => void
+  onChange: (nascimento: Pick<ValoresLegais, 'birth_month' | 'birth_day'>) => void
   /** escura: textos pelos tokens do app (folhas); clara: páginas brancas do cadastro. */
   variante?: 'clara' | 'tokens'
 }
@@ -99,10 +100,8 @@ export function CamposNascimento({ mes, dia, erro, idBase, onChange, variante = 
     [numAno, numMes],
   )
 
-  const emitir = (novoAno: string, novoMes: string, novoDia: number | null) => {
-    const ajustado = ajustarDia(novoDia, novoAno ? Number(novoAno) : null, novoMes ? Number(novoMes) : null)
-    onChange(novoAno && novoMes ? `${novoAno}-${novoMes}` : '', ajustado)
-  }
+  const emitir = (novoAno: string, novoMes: string, novoDia: number | null) =>
+    onChange(montarNascimento(novoAno, novoMes, novoDia))
 
   const idErro = `${idBase}-erro`
 
@@ -176,10 +175,7 @@ export default function CamposLegais({ valores, erros, onChange, mostrarNascimen
           mes={valores.birth_month}
           dia={valores.birth_day}
           erro={erros.birth_month}
-          onChange={(m, d) => {
-            onChange('birth_month', m)
-            onChange('birth_day', d)
-          }}
+          onChange={onChange}
         />
       )}
 
@@ -189,7 +185,7 @@ export default function CamposLegais({ valores, erros, onChange, mostrarNascimen
             type="checkbox"
             name="aceitou_termos"
             checked={valores.aceitou_termos}
-            onChange={(e) => onChange('aceitou_termos', e.target.checked)}
+            onChange={(e) => onChange({ aceitou_termos: e.target.checked })}
             className="mt-0.5 h-4 w-4 shrink-0"
           />
           <span>
@@ -217,7 +213,7 @@ export default function CamposLegais({ valores, erros, onChange, mostrarNascimen
             type="checkbox"
             name="consentiu_fe"
             checked={valores.consentiu_fe}
-            onChange={(e) => onChange('consentiu_fe', e.target.checked)}
+            onChange={(e) => onChange({ consentiu_fe: e.target.checked })}
             className="mt-0.5 h-4 w-4 shrink-0"
           />
           <span>{t('legal.campos.fe')}</span>

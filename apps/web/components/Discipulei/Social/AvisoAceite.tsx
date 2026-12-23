@@ -102,9 +102,9 @@ export function AvisoAceite() {
               variante="tokens"
               mes={valor}
               dia={dia}
-              onChange={(m, d) => {
-                setValor(m)
-                setDia(d)
+              onChange={({ birth_month, birth_day }) => {
+                setValor(birth_month)
+                setDia(birth_day)
               }}
             />
           </div>
