@@ -2,6 +2,7 @@
 import React from 'react'
 import * as Form from '@radix-ui/react-form'
 import { Info } from 'lucide-react'
+import Seletor from '@components/Discipulei/Seletor/Seletor'
 import { FormField } from '@components/Objects/StyledElements/Form/Form'
 import { useTranslation } from 'react-i18next'
 import type { SignupFieldItem } from '@services/settings/org'
@@ -150,24 +151,21 @@ export default function CustomSignupFields({
             )}
 
             {field.type === 'select' && (
-              <Form.Control asChild>
-                <select
-                  name={name}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  value={value ?? ''}
-                  className={INPUT_CLASS}
-                >
-                  <option value="">
-                    {field.placeholder || t('common.select', { defaultValue: 'Select…' })}
-                  </option>
-                  {(field.options ?? []).map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
-              </Form.Control>
+              <Seletor
+                id={`signup-${field.key}`}
+                name={name}
+                rotulo={label}
+                valor={value ?? ''}
+                opcoes={[
+                  { valor: '', rotulo: field.placeholder || t('common.select', { defaultValue: 'Select…' }) },
+                  ...(field.options ?? []).map((option) => ({ valor: option, rotulo: option })),
+                ]}
+                busca={(field.options ?? []).length + 1 > 12}
+                onMudar={(v) => {
+                  formik.setFieldValue(name, v)
+                  formik.setFieldTouched(name, true, false)
+                }}
+              />
             )}
 
             {field.type === 'checkbox' && (

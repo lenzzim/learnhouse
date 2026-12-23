@@ -1,4 +1,5 @@
 'use client'
+import Seletor from '@components/Discipulei/Seletor/Seletor'
 import React, { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -146,20 +147,18 @@ export default function CompleteSignupFields() {
                   )}
 
                   {field.type === 'select' && (
-                    <select
-                      value={answers[field.key] ?? ''}
-                      onChange={(e) => setValue(field.key, e.target.value)}
-                      className={INPUT}
-                    >
-                      <option value="">
-                        {field.placeholder || t('common.select', { defaultValue: 'Select…' })}
-                      </option>
-                      {(field.options ?? []).map((option) => (
-                        <option key={option} value={option}>
-                          {option}
-                        </option>
-                      ))}
-                    </select>
+                    <Seletor
+                      id={`signup-${field.key}`}
+                      rotulo={label}
+                      valor={answers[field.key] ?? ''}
+                      opcoes={[
+                        { valor: '', rotulo: field.placeholder || t('common.select', { defaultValue: 'Select…' }) },
+                        ...(field.options ?? []).map((option) => ({ valor: option, rotulo: option })),
+                      ]}
+                      busca={(field.options ?? []).length + 1 > 12}
+                      onMudar={(v) => setValue(field.key, v)}
+                      erro={error ? `signup-erro-${field.key}` : undefined}
+                    />
                   )}
 
                   {field.type === 'checkbox' && (
@@ -190,7 +189,7 @@ export default function CompleteSignupFields() {
                   {field.help_text && (
                     <p className="mt-1 text-[11px] text-black/35">{field.help_text}</p>
                   )}
-                  {error && <p className="mt-1 text-[11px] text-red-500">{error}</p>}
+                  {error && <p id={`signup-erro-${field.key}`} className="mt-1 text-[11px] text-red-500">{error}</p>}
                 </div>
               )
             })}

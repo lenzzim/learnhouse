@@ -19,6 +19,7 @@ import {
   type Nota,
 } from '@services/caderno/notas'
 import { useCaderno, CHAVES_CADERNO } from './CadernoContexto'
+import Seletor from '@components/Discipulei/Seletor/Seletor'
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CAMPO, FOCO } from './estilos'
 
 function urlCompartilhada(token: string) {
@@ -249,15 +250,21 @@ export function DialogoCompartilhar({
         ) : (
           <>
             <label htmlFor="comp-comunidade" className="text-sm text-[var(--text-2)]">{t('caderno.escolha_comunidade')}</label>
-            <select id="comp-comunidade" value={comunidade} onChange={(e) => { setComunidade(e.target.value); setConfirmou(false) }} className={`${CAMPO} h-11`}>
-              <option value="">{t('caderno.escolha')}</option>
-              {/* A comunidade do desafio só vem na lista para quem está inscrito (a API filtra). */}
-              {comunidades.map((x) => (
-                <option key={x.community_uuid} value={x.community_uuid}>
-                  {x.course_id ? `${x.name} · ${t('aprender.selo_desafio')}` : x.name}
-                </option>
-              ))}
-            </select>
+            <Seletor
+              id="comp-comunidade"
+              rotulo={t('caderno.escolha_comunidade')}
+              valor={comunidade}
+              opcoes={[
+                { valor: '', rotulo: t('caderno.escolha') },
+                // A comunidade do desafio só vem na lista para quem está inscrito (a API filtra).
+                ...comunidades.map((x) => ({
+                  valor: x.community_uuid,
+                  rotulo: x.course_id ? `${x.name} · ${t('aprender.selo_desafio')}` : x.name,
+                })),
+              ]}
+              busca={comunidades.length + 1 > 12}
+              onMudar={(v) => { setComunidade(v); setConfirmou(false) }}
+            />
             {comunidade && (
               <div role="note" className="flex gap-3 rounded-xl border border-[var(--line-strong)] bg-[var(--surface)] p-3.5">
                 <Warning size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-[var(--text)]" />

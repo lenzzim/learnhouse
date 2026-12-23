@@ -25,6 +25,7 @@ import { useCaderno, CHAVES_CADERNO } from './CadernoContexto'
 import { useColecoes } from './ArvoreColecoes'
 import { useImportar } from './Importar'
 import { SeloVisibilidade } from './SeloVisibilidade'
+import Seletor from '@components/Discipulei/Seletor/Seletor'
 import { hrefCaderno } from './PainelEsquerdo'
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, FOCO, ICONE_PEQUENO, SERIF } from './estilos'
 
@@ -162,19 +163,20 @@ export function ListaNotas() {
                 return (
                   <label key={chave} className="flex items-center gap-1.5 text-sm text-[var(--text-2)]">
                     <span>{t(`caderno_editor.prop.chave.${chave}`)}</span>
-                    <select
-                      value={atual ?? ''}
-                      onChange={(e) => filtrar(chave, e.target.value)}
-                      className={`h-10 max-w-[11rem] rounded-lg border border-[var(--line)] bg-[var(--page)] px-2 text-sm text-[var(--text)] ${FOCO}`}
-                    >
-                      <option value="">{t('caderno_editor.filtro_todos')}</option>
-                      {atual && !valores.some((v) => v.value.toLowerCase() === atual.toLowerCase()) && <option value={atual}>{atual}</option>}
-                      {valores.map((v) => (
-                        <option key={v.value} value={v.value}>
-                          {v.value} ({v.count})
-                        </option>
-                      ))}
-                    </select>
+                    <Seletor
+                      rotulo={t(`caderno_editor.prop.chave.${chave}`)}
+                      valor={atual ?? ''}
+                      opcoes={[
+                        { valor: '', rotulo: t('caderno_editor.filtro_todos') },
+                        ...(atual && !valores.some((v) => v.value.toLowerCase() === atual.toLowerCase())
+                          ? [{ valor: atual, rotulo: atual }]
+                          : []),
+                        ...valores.map((v) => ({ valor: v.value, rotulo: v.value, detalhe: String(v.count) })),
+                      ]}
+                      busca={valores.length + 1 > 12}
+                      onMudar={(v) => filtrar(chave, v)}
+                      className="w-auto max-w-[11rem] px-3 text-sm"
+                    />
                   </label>
                 )
               })}

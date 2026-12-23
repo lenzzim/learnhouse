@@ -1,5 +1,6 @@
 'use client'
 
+import Seletor from '@components/Discipulei/Seletor/Seletor'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import AuthenticatedClientElement from '@components/Security/AuthenticatedClientElement'
@@ -137,16 +138,17 @@ const CommunitiesClient = ({ communities, orgslug, org_id }: CommunitiesClientPr
               />
             </div>
 
-            <select
-              value={ordem}
-              onChange={(e) => setOrdem(e.target.value as Ordem)}
-              aria-label={t('communities.sort_label', 'Ordenar por')}
-              className="min-h-11 md:min-h-10 bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm outline-none focus:border-gray-400 focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
-            >
-              <option value="ordem">{t('communities.sort_ordem', 'Ordem das áreas')}</option>
-              <option value="recentes">{t('communities.sort_recent', 'Mais recentes')}</option>
-              <option value="nome">{t('communities.sort_name', 'Nome (A–Z)')}</option>
-            </select>
+            <Seletor
+              rotulo={t('communities.sort_label', 'Ordenar por')}
+              valor={ordem}
+              opcoes={[
+                { valor: 'ordem', rotulo: t('communities.sort_ordem', 'Ordem das áreas') },
+                { valor: 'recentes', rotulo: t('communities.sort_recent', 'Mais recentes') },
+                { valor: 'nome', rotulo: t('communities.sort_name', 'Nome (A–Z)') },
+              ]}
+              onMudar={(v) => setOrdem(v as Ordem)}
+              className="w-auto px-3 text-sm"
+            />
 
             <div className="flex items-center bg-white border border-gray-200 rounded-lg p-0.5">
               <button

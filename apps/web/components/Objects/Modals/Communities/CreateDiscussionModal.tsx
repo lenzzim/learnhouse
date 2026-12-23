@@ -1,4 +1,5 @@
 'use client'
+import Seletor from '@components/Discipulei/Seletor/Seletor'
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useTranslation } from 'react-i18next'
@@ -278,18 +279,14 @@ export function CreateDiscussionModal({
                 {t('communities.notebook.community_label')}
               </label>
               {communityOptions && communityOptions.length > 0 ? (
-                <select
+                <Seletor
                   id="discussion-community"
-                  value={targetCommunity}
-                  onChange={(e) => setPickedCommunity(e.target.value)}
-                  className="w-full px-3 py-2.5 border border-gray-200 rounded-lg bg-white text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none h-11"
-                >
-                  {communityOptions.map((c) => (
-                    <option key={c.community_uuid} value={c.community_uuid}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  rotulo={t('communities.notebook.community_label')}
+                  valor={targetCommunity}
+                  opcoes={communityOptions.map((c) => ({ valor: c.community_uuid, rotulo: c.name }))}
+                  busca={communityOptions.length > 12}
+                  onMudar={setPickedCommunity}
+                />
               ) : (
                 <p className="text-sm text-gray-500">{t('communities.notebook.no_community')}</p>
               )}

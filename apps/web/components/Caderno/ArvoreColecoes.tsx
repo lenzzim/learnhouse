@@ -16,6 +16,7 @@ import {
 } from '@services/caderno/notas'
 import { arvoreColecoes, ehDescendente, type NoColecao } from '@/lib/caderno/conteudo'
 import { useCaderno, CHAVES_CADERNO } from './CadernoContexto'
+import Seletor from '@components/Discipulei/Seletor/Seletor'
 import { CAMPO, ICONE_PEQUENO, LINHA, LINHA_ATIVA, LINHA_INATIVA, SECAO, FOCO } from './estilos'
 import { hrefCaderno } from './PainelEsquerdo'
 
@@ -34,12 +35,59 @@ export function opcoesColecoes(lista: Colecao[]): { uuid: string; rotulo: string
   const out: { uuid: string; rotulo: string }[] = []
   const visitar = (nos: NoColecao<Colecao>[]) => {
     for (const n of nos) {
-      out.push({ uuid: n.collection_uuid, rotulo: `${'  '.repeat(n.nivel)}${n.nivel ? '└ ' : ''}${n.name}` })
+      out.push({ uuid: n.collection_uuid, rotulo: `${'\u00a0\u00a0'.repeat(n.nivel)}${n.nivel ? '└ ' : ''}${n.name}` })
       visitar(n.filhos)
     }
   }
   visitar(arvoreColecoes(lista))
   return out
+}
+
+/**
+ * Escolha da coleção-destino ao mover. Abre sozinho e fecha ao perder o foco
+ * (como o antigo <select>), mas ignora o foco que vai para a lista do Seletor,
+ * que fica num portal fora desta caixa.
+ */
+function SeletorMover({
+  rotulo,
+  inicial,
+  raiz,
+  opcoes,
+  aoEscolher,
+  aoSair,
+}: {
+  rotulo: string
+  inicial: string
+  raiz: string
+  opcoes: { uuid: string; rotulo: string }[]
+  aoEscolher: (pai: string) => void
+  aoSair: () => void
+}) {
+  const caixa = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    caixa.current?.querySelector('button')?.focus()
+  }, [])
+  const lista = [{ valor: '', rotulo: raiz }, ...opcoes.map((o) => ({ valor: o.uuid, rotulo: o.rotulo }))]
+  return (
+    <div
+      ref={caixa}
+      onBlur={(e) => {
+        const alvo = e.target as HTMLElement
+        const para = e.relatedTarget as HTMLElement | null
+        if (alvo.closest?.('[data-seletor-conteudo]') || para?.closest?.('[data-seletor-conteudo]')) return
+        if (para && caixa.current?.contains(para)) return
+        aoSair()
+      }}
+    >
+      <Seletor
+        rotulo={rotulo}
+        valor={inicial}
+        opcoes={lista}
+        busca={lista.length > 12}
+        onMudar={aoEscolher}
+      />
+    </div>
+  )
 }
 
 function CampoNome({
@@ -234,22 +282,14 @@ export function ArvoreColecoes() {
         )}
         {movendo === no.collection_uuid && (
           <div className="px-1 py-1" style={{ paddingInlineStart: no.nivel * 12 + 8 }}>
-            <label className="sr-only" htmlFor={`mover-${no.collection_uuid}`}>{t('caderno.mover_para')}</label>
-            <select
-              id={`mover-${no.collection_uuid}`}
-              autoFocus
-              defaultValue={no.parent_uuid ?? ''}
-              onChange={(e) => mover(no.collection_uuid, e.target.value)}
-              onBlur={() => setMovendo(null)}
-              className={`${CAMPO} h-9`}
-            >
-              <option value="">{t('caderno.raiz')}</option>
-              {opcoesColecoes(lista)
-                .filter((o) => !ehDescendente(lista, no.collection_uuid, o.uuid))
-                .map((o) => (
-                  <option key={o.uuid} value={o.uuid}>{o.rotulo}</option>
-                ))}
-            </select>
+            <SeletorMover
+              rotulo={t('caderno.mover_para')}
+              inicial={no.parent_uuid ?? ''}
+              raiz={t('caderno.raiz')}
+              opcoes={opcoesColecoes(lista).filter((o) => !ehDescendente(lista, no.collection_uuid, o.uuid))}
+              aoEscolher={(pai) => mover(no.collection_uuid, pai)}
+              aoSair={() => setMovendo(null)}
+            />
           </div>
         )}
         {(aberta || criandoEm === no.collection_uuid) && (

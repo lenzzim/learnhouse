@@ -27,6 +27,7 @@ import { FolhaInferior } from '@components/Discipulei/Navegacao/FolhaInferior'
 import { CartaoEvento } from './CartaoEvento'
 import { Calendario } from './Calendario'
 import { FormularioEvento } from './FormularioEvento'
+import Seletor from '@components/Discipulei/Seletor/Seletor'
 import { MinhaAgenda } from './MinhaAgenda'
 import { CHAVES_BATEPAPO, ROTA_BATEPAPOS, localeDe, rotaBatePapo, useAgora, useRegiaoLembrada, useRegioes } from './comum'
 import { agruparPorDia, rotuloDia } from './datas'
@@ -130,18 +131,16 @@ export default function Agenda({ orgslug }: { orgslug: string }) {
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <label className="flex items-center gap-2 text-sm text-[var(--text-2)]">
           <span>{t('agenda.filtro_tipo')}</span>
-          <select
-            value={tipo}
-            onChange={(e) => setTipo(e.target.value as TipoEvento | '')}
-            className={`min-h-11 rounded-lg border border-[var(--line-strong)] bg-[var(--page)] px-3 text-sm text-[var(--text)] ${FOCO}`}
-          >
-            <option value="">{t('agenda.todos_tipos')}</option>
-            {TIPOS_EVENTO.map((k) => (
-              <option key={k} value={k}>
-                {t(`agenda.tipo.${k}`)}
-              </option>
-            ))}
-          </select>
+          <Seletor
+            rotulo={t('agenda.filtro_tipo')}
+            valor={tipo}
+            opcoes={[
+              { valor: '', rotulo: t('agenda.todos_tipos') },
+              ...TIPOS_EVENTO.map((k) => ({ valor: k, rotulo: t(`agenda.tipo.${k}`) })),
+            ]}
+            onMudar={(v) => setTipo(v as TipoEvento | '')}
+            className="w-auto"
+          />
         </label>
         <div role="group" aria-label={t('agenda.visao')} className="flex gap-1">
           <button type="button" aria-pressed={visao === 'lista'} onClick={() => setVisao('lista')} className={classeSeg(visao === 'lista')}>
