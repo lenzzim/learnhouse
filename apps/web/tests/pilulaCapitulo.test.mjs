@@ -74,3 +74,7 @@ test('rótulos de capítulo anterior e próximo em árabe', () => {
   const { biblia } = JSON.parse(ler('locales/ar.json'))
   for (const chave of ['anterior', 'proximo']) assert.match(biblia[chave], /[؀-ۿ]/, chave)
 })
+
+test('o nome do livro no cabeçalho isola a direção ("1 Coríntios" em árabe)', () => {
+  assert.match(ler(LEITOR), /<bdi>\{nomeLivro\(livroInfo\)\}<\/bdi>/)
+})

@@ -691,7 +691,9 @@ export default function LeitorBiblia() {
         </h1>
         {/* Abertura do capítulo: visual; quem ouve já tem o H1. */}
         <div aria-hidden="true" className="mb-3 text-center" style={SERIF}>
-          <p className="text-base text-[var(--text-2)]">{nomeLivro(livroInfo)}</p>
+          <p className="text-base text-[var(--text-2)]">
+            <bdi>{nomeLivro(livroInfo)}</bdi>
+          </p>
           <p className="text-7xl leading-none text-[var(--text-3)]">{atual.capitulo}</p>
         </div>
         <p className="text-xs text-[var(--text-3)]">{t('biblia.dica_selecionar')}</p>
