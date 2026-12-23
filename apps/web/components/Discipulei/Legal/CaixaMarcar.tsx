@@ -25,7 +25,7 @@ const CaixaMarcar = React.forwardRef<HTMLInputElement, Props>(function CaixaMarc
         {...props}
         ref={ref}
         type="checkbox"
-        className={`peer m-0 h-5 w-5 cursor-pointer appearance-none rounded-[6px] border-2 border-current! bg-transparent! text-inherit! checked:bg-current! disabled:cursor-not-allowed disabled:opacity-40 ${FOCO} ${className}`}
+        className={`peer m-0 h-5 w-5 cursor-pointer appearance-none rounded-[6px] border-2 border-current! bg-transparent! text-inherit! checked:bg-current! disabled:cursor-not-allowed disabled:opacity-40 ${FOCO} focus-visible:outline-solid ${className}`}
       />
       <Check
         size={14}

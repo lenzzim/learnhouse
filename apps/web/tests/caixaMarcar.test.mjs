@@ -17,6 +17,8 @@ test('CaixaMarcar é um checkbox nativo, redesenhado, que repassa o ref', () => 
   assert.match(fonte, /forwardRef/)
   assert.match(fonte, /\{\.\.\.props\}/)
   assert.match(fonte, /FOCO/)
+  // FOCO zera --tw-outline-style: sem isto o anel some no tema claro.
+  assert.match(fonte, /<input[\s\S]*?focus-visible:outline-solid[\s\S]*?\/>/)
   assert.doesNotMatch(fonte, /accent-|amber|yellow|gradient/)
 })
 
