@@ -4,6 +4,7 @@
     POST /legal/accept    registra o aceite dos termos e da privacidade
     GET|POST|DELETE /legal/deletion-request   pedido de exclusão da própria conta
     GET  /legal/admin/deletion-requests       fila de pedidos (admin da organização)
+    POST /legal/admin/deletion-requests/{request_uuid}/conclude   exclusão completa (irreversível)
 
 Só sessão: tokens de API e visitantes são recusados.
 """
@@ -14,9 +15,15 @@ from fastapi import APIRouter, Depends
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.core.events.database import get_db_session
-from src.db.legal import AdminDeletionRequestRead, DeletionRequestRead, LegalStatusRead, TermsAccept
+from src.db.legal import (
+    AdminDeletionRequestRead,
+    ConcludeDeletion,
+    DeletionRequestRead,
+    LegalStatusRead,
+    TermsAccept,
+)
 from src.security.api_token_utils import get_authenticated_non_api_token_user
-from src.services.legal import aceite, pedidos
+from src.services.legal import aceite, exclusao, pedidos
 
 router = APIRouter()
 
@@ -75,3 +82,17 @@ async def api_list_deletion_requests(
     db: AsyncSession = Depends(get_db_session),
 ):
     return await pedidos.list_deletion_requests(db, current_user.id, org_id, status, page)
+
+
+@router.post(
+    "/admin/deletion-requests/{request_uuid}/conclude",
+    response_model=DeletionRequestRead,
+    summary="Conclude a deletion request: full, irreversible account deletion (admin)",
+)
+async def api_conclude_deletion(
+    request_uuid: str,
+    data: ConcludeDeletion,
+    current_user=Depends(get_authenticated_non_api_token_user),
+    db: AsyncSession = Depends(get_db_session),
+):
+    return await exclusao.conclude_deletion(db, current_user.id, request_uuid, data.confirmation)
