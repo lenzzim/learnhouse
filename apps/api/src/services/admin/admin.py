@@ -2460,6 +2460,7 @@ def scrub_user_fields(user: User, now: str) -> None:
     user.last_login_ip = None
     user.signup_method = "anonymized"
     user.birth_month = None
+    user.birth_day = None
     user.update_date = now
 
 

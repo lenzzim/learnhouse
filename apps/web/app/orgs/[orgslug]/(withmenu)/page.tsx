@@ -73,9 +73,9 @@ export async function generateMetadata(props: MetadataProps): Promise<Metadata> 
 const OrgHomePage = async (params: any) => {
   const orgslug = (await params.params).orgslug
 
-  // N59: sem sessão, a página de entrada (o que é o Discipulei, as áreas da
-  // vitrine, Entrar/Criar conta) fica em cima e os cursos embaixo. Quem tem o
-  // cookie de sessão nem chega aqui (proxy.ts leva para /hoje).
+  // N59: sem sessão, só a porta de entrada (Entrar/Criar conta, as áreas da
+  // vitrine e a Trilha), sem cursos. Quem tem o cookie de sessão nem chega
+  // aqui (proxy.ts leva para /hoje).
   const session = await getServerSession()
   if (session) return <HomeClient orgslug={orgslug} />
 
@@ -86,12 +86,7 @@ const OrgHomePage = async (params: any) => {
   } catch {
     areas = []
   }
-  return (
-    <>
-      <EntradaVisitante orgslug={orgslug} areas={areas} />
-      <HomeClient orgslug={orgslug} />
-    </>
-  )
+  return <EntradaVisitante orgslug={orgslug} areas={areas} />
 }
 
 export default OrgHomePage

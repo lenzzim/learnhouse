@@ -173,7 +173,7 @@ async def mundo(db, org, other_org, admin_user, regular_user, user_role):
 
 
 async def _ligar(db, user, org, bio=""):
-    await consentimento.accept_consent(db, user, org.id, ConsentAccept(birth_month="1990-01"))
+    await consentimento.accept_consent(db, user, org.id, ConsentAccept(birth_month="1990-01", birth_day=15))
     if bio:
         await social.update_my_profile(db, user, org.id, ProfileUpdate(bio=bio))
 
@@ -440,3 +440,18 @@ async def test_resposta_util_so_em_pergunta_e_pelo_autor_ou_admin(db, mundo, sem
     await db.refresh(pergunta)
     assert pergunta.accepted_comment_id is None
     assert (await db.execute(select(DiscussionComment))).scalars().all() == []
+
+
+async def test_pessoas_nunca_expoe_o_dia_de_nascimento(db, mundo):
+    m, org = mundo, mundo["org"]
+    await _ligar(db, m["inscrito"], org, "Servo")
+    usuario = await db.get(User, m["inscrito"].id)
+    usuario.birth_day = 10
+    db.add(usuario)
+    await db.commit()
+
+    lista = await social.list_people(db, m["membro"], org.id)
+    pessoa = await social.get_person(db, m["membro"], org.id, "user_inscrito")
+    texto = str([p.model_dump() for p in lista]) + str(pessoa.model_dump())
+    assert "birth_day" not in texto and "birthday" not in texto and "birth_month" not in texto
+    assert "1990-01" not in texto

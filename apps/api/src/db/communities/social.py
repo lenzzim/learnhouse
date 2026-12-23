@@ -16,6 +16,7 @@ Contagens (seguidores, reações) só vão para o dono (N22).
 
 from typing import Dict, List, Literal, Optional
 
+from pydantic import StrictInt
 from sqlalchemy import Boolean, Column, ForeignKey, Index, Integer, String, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
@@ -163,6 +164,7 @@ class ProfileUpdate(SQLModel):
 
 class ConsentAccept(SQLModel):
     birth_month: Optional[str] = None
+    birth_day: Optional[StrictInt] = None
 
 
 class ConsentRead(SQLModel):
