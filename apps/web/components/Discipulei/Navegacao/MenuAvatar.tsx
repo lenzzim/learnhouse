@@ -10,6 +10,7 @@ import {
   CalendarBlank,
   CalendarCheck,
   CaretUpDown,
+  ClockCountdown,
   Flag,
   Globe,
   GraduationCap,
@@ -45,6 +46,7 @@ import { mailtoDenuncia, useContatoModeracao } from '../Moderacao/ContatoModerac
 
 /** Rotas da v5: salvos (N44) e Agenda (antes bate-papos, N45). */
 const ROTA_SALVOS = '/salvos'
+const ROTA_PROGRAMADOS = '/programados'
 const ROTA_BATEPAPOS = '/agenda'
 
 const ITEM =
@@ -147,6 +149,12 @@ export function MenuAvatar({ variante }: { variante: 'completa' | 'compacta' }) 
           <Link href={ROTA_SALVOS}>
             <BookmarkSimple size={18} aria-hidden="true" />
             {t('salvos.titulo')}
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className={ITEM}>
+          <Link href={ROTA_PROGRAMADOS}>
+            <ClockCountdown size={18} aria-hidden="true" />
+            {t('programados.lista.titulo')}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild className={ITEM}>

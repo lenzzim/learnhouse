@@ -8047,6 +8047,64 @@
     },
     "interacao_indisponivel": "Não é possível comentar ou reagir neste conteúdo."
   },
+  "programados": {
+    "opcao": "Programar publicação",
+    "campo": "Publicar em (horário de Brasília)",
+    "dica": "Entre 5 minutos e 90 dias à frente.",
+    "erro": {
+      "cedo": "Escolha um horário pelo menos 5 minutos à frente.",
+      "longe": "Escolha um horário em até 90 dias.",
+      "invalido": "Horário inválido."
+    },
+    "toast": "Programado para {{data}} às {{hora}}",
+    "botao": "Programar",
+    "status": {
+      "pendente": "Aguardando",
+      "publicando": "Publicando",
+      "publicado": "Publicado",
+      "cancelado": "Cancelado",
+      "falhou": "Falhou",
+      "outro": "Desconhecido"
+    },
+    "lista": {
+      "titulo": "Programados",
+      "vazio": "Você não tem posts programados. Ao criar um post, marque “Programar publicação”, escolha o horário e ele sai sozinho.",
+      "carregando": "Carregando seus programados…",
+      "erro": "Não foi possível carregar seus programados.",
+      "mostrar_encerrados": "Mostrar encerrados",
+      "filtro_espaco": "Só do espaço: {{espaco}}",
+      "limpar_filtro": "Ver todos",
+      "quando": "{{data}} às {{hora}}",
+      "aviso": "Aviso",
+      "sem_titulo": "Post do Caderno",
+      "motivo": "Motivo: {{motivo}}",
+      "editar": "Editar",
+      "cancelar": "Cancelar",
+      "confirmar_cancelar": "Cancelar este programado",
+      "confirmar_dica": "Ele não será publicado. Isso não pode ser desfeito.",
+      "voltar": "Voltar",
+      "campo_titulo": "Título",
+      "campo_texto": "Texto",
+      "dica_texto": "Edite o texto atual; formatação e imagens são mantidas.",
+      "salvar": "Salvar",
+      "salvo": "Programado atualizado",
+      "cancelado": "Programado cancelado",
+      "erro_editar": "Não foi possível salvar as mudanças.",
+      "erro_cancelar": "Não foi possível cancelar.",
+      "meus": "Meus programados"
+    }
+  },
+  "aviso": {
+    "rotulo": "Publicar como aviso (fixa e notifica todos os membros)",
+    "limite": "Até 3 avisos por espaço por dia.",
+    "botao": "Publicar aviso",
+    "publicado": "Aviso publicado"
+  },
+  "notificacao": {
+    "aviso": "Novo aviso em {{espaco}}",
+    "aviso_generico": "Novo aviso no seu espaço",
+    "programado_falhou": "Seu post programado “{{titulo}}” não foi publicado"
+  },
   "entrada": {
     "rotulo": "Comunidade cristã",
     "titulo": "O Discipulei é um lugar para ler a Bíblia, escrever o que Deus fala e caminhar junto com outros discípulos.",

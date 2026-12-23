@@ -32,6 +32,7 @@ from src.routers.folders import folders as folders_router_module
 from src.routers.media import media as media_router_module
 from src.routers.courses import migration as migration_router_module
 from src.routers.communities import communities as communities_router_module
+from src.routers.communities import programados as programados_router_module
 from src.routers.communities import discussions as discussions_router_module
 from src.routers.communities import social as social_router_module
 from src.routers.communities import membros as membros_router_module
@@ -237,6 +238,17 @@ v1_router.include_router(
 )
 v1_router.include_router(
     media_router_module.router, prefix="/media", tags=["media"]
+)
+# Posts programados e avisos (N58): antes do router de comunidades para que
+# ``/communities/scheduled/...`` nunca caia em ``/communities/{community_uuid}``.
+v1_router.include_router(
+    programados_router_module.router,
+    prefix="/communities",
+    tags=["communities"],
+    dependencies=[
+        Depends(require_plan_for_community("standard", "Communities")),
+        Depends(legal_gate("community")),
+    ],
 )
 v1_router.include_router(
     communities_router_module.router,

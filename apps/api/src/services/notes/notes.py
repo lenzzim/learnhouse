@@ -1396,7 +1396,9 @@ async def resolve_share(db: AsyncSession, current_user: CurrentUser, token: str)
 # ---------------------------------------------------------------------------
 
 
-async def publish_note(request: Request, db: AsyncSession, current_user: CurrentUser, note_uuid: str, data) -> PublishResult:
+async def publish_note(
+    request: Request, db: AsyncSession, current_user: CurrentUser, note_uuid: str, data, on_discussion=None
+) -> PublishResult:
     from src.services.communities.discussions import create_discussion
 
     from src.services.legal.portao import check_legal_access
@@ -1416,6 +1418,10 @@ async def publish_note(request: Request, db: AsyncSession, current_user: Current
         request, data.community_uuid, note.title or "Sem título", content,
         label, current_user, db, visibility="public",
     )
+    if on_discussion is not None:
+        # Quem publica por fora (publicador de programados) precisa saber qual
+        # discussion esta chamada criou, mesmo se um passo seguinte falhar.
+        on_discussion(discussion)
     if plan:
         await att_svc.materialize_discussion_copies(db, discussion.id, plan)
     note = await get_owned_note(db, note_uuid, user_id, for_update=True)

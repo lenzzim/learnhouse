@@ -8052,6 +8052,64 @@
     },
     "interacao_indisponivel": "No es posible comentar ni reaccionar a este contenido."
   },
+  "programados": {
+    "opcao": "Programar publicación",
+    "campo": "Publicar el (hora de Brasilia)",
+    "dica": "Entre 5 minutos y 90 días por delante.",
+    "erro": {
+      "cedo": "Elige una hora al menos 5 minutos por delante.",
+      "longe": "Elige una hora dentro de 90 días.",
+      "invalido": "Hora no válida."
+    },
+    "toast": "Programado para el {{data}} a las {{hora}}",
+    "botao": "Programar",
+    "status": {
+      "pendente": "En espera",
+      "publicando": "Publicando",
+      "publicado": "Publicado",
+      "cancelado": "Cancelado",
+      "falhou": "Falló",
+      "outro": "Desconocido"
+    },
+    "lista": {
+      "titulo": "Programados",
+      "vazio": "No tienes publicaciones programadas. Al crear una publicación, marca “Programar publicación”, elige la hora y sale sola.",
+      "carregando": "Cargando tus programados…",
+      "erro": "No se pudieron cargar tus programados.",
+      "mostrar_encerrados": "Mostrar finalizados",
+      "filtro_espaco": "Solo del espacio: {{espaco}}",
+      "limpar_filtro": "Ver todos",
+      "quando": "{{data}} a las {{hora}}",
+      "aviso": "Aviso",
+      "sem_titulo": "Publicación del Cuaderno",
+      "motivo": "Motivo: {{motivo}}",
+      "editar": "Editar",
+      "cancelar": "Cancelar",
+      "confirmar_cancelar": "Cancelar esta publicación programada",
+      "confirmar_dica": "No se publicará. Esto no se puede deshacer.",
+      "voltar": "Volver",
+      "campo_titulo": "Título",
+      "campo_texto": "Texto",
+      "dica_texto": "Edita el texto actual; el formato y las imágenes se conservan.",
+      "salvar": "Guardar",
+      "salvo": "Programado actualizado",
+      "cancelado": "Programado cancelado",
+      "erro_editar": "No se pudieron guardar los cambios.",
+      "erro_cancelar": "No se pudo cancelar.",
+      "meus": "Mis programados"
+    }
+  },
+  "aviso": {
+    "rotulo": "Publicar como aviso (fija y notifica a todos los miembros)",
+    "limite": "Hasta 3 avisos por espacio al día.",
+    "botao": "Publicar aviso",
+    "publicado": "Aviso publicado"
+  },
+  "notificacao": {
+    "aviso": "Nuevo aviso en {{espaco}}",
+    "aviso_generico": "Nuevo aviso en tu espacio",
+    "programado_falhou": "Tu publicación programada “{{titulo}}” no se publicó"
+  },
   "entrada": {
     "rotulo": "Comunidad cristiana",
     "titulo": "Discipulei es un lugar para leer la Biblia, escribir lo que Dios te habla y caminar junto a otros discípulos.",
