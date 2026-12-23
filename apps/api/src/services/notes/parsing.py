@@ -179,7 +179,18 @@ CORES_CADERNO = ("verde", "azul", "rosa", "grafite")
 COR_MARCA_PADRAO = "verde"
 
 
-def _md_inline(nodes: List[dict]) -> str:
+def _envolver(text: str, abre: str, fecha: Optional[str] = None) -> str:
+    """Delimitadores em volta do texto com os espaços das pontas por fora:
+    ``*puro *`` não é ênfase em Markdown, ``*puro* `` é. Só espaço: sem marca."""
+    nucleo = text.strip()
+    if not nucleo:
+        return text
+    inicio = text[: len(text) - len(text.lstrip())]
+    fim = text[len(text.rstrip()):]
+    return f"{inicio}{abre}{nucleo}{abre if fecha is None else fecha}{fim}"
+
+
+def _md_inline(nodes: List[dict], marca_html: bool = False) -> str:
     out = []
     for n in nodes or []:
         if not isinstance(n, dict):
@@ -189,48 +200,51 @@ def _md_inline(nodes: List[dict]) -> str:
             out.append("  \n")
             continue
         if t != "text":
-            out.append(_md_inline(n.get("content") or []))
+            out.append(_md_inline(n.get("content") or [], marca_html))
             continue
         text = n.get("text") or ""
         marks = {m.get("type"): m for m in n.get("marks") or [] if isinstance(m, dict)}
         if "code" in marks:
             text = f"`{text}`"
         if "bold" in marks:
-            text = f"**{text}**"
+            text = _envolver(text, "**")
         if "italic" in marks:
-            text = f"*{text}*"
+            text = _envolver(text, "*")
         if "strike" in marks:
-            text = f"~~{text}~~"
+            text = _envolver(text, "~~")
         # Marca-texto e cor do texto do Caderno: só os tons da paleta
         # (apps/web/lib/caderno/cores.ts). ==texto== é o marca-texto do
         # Obsidian (tom padrão, verde); outro tom e a cor usam HTML com data-cor.
+        # ``marca_html`` (MCP): sempre ``<mark data-cor>``, com o tom, num formato só.
         if "highlight" in marks:
             cor = (marks["highlight"].get("attrs") or {}).get("cor")
-            if cor in CORES_CADERNO and cor != COR_MARCA_PADRAO:
-                text = f'<mark data-cor="{cor}">{text}</mark>'
+            if cor not in CORES_CADERNO:
+                cor = COR_MARCA_PADRAO
+            if marca_html or cor != COR_MARCA_PADRAO:
+                text = _envolver(text, f'<mark data-cor="{cor}">', "</mark>")
             else:
-                text = f"=={text}=="
+                text = _envolver(text, "==")
         if "corTexto" in marks:
             cor = (marks["corTexto"].get("attrs") or {}).get("cor")
             if cor in CORES_CADERNO:
-                text = f'<span data-cor="{cor}">{text}</span>'
+                text = _envolver(text, f'<span data-cor="{cor}">', "</span>")
         if "link" in marks and (marks["link"].get("attrs") or {}).get("href"):
             text = f"[{text}]({marks['link']['attrs']['href']})"
         out.append(text)
     return "".join(out)
 
 
-def _md_cell(cell: dict) -> str:
+def _md_cell(cell: dict, marca_html: bool = False) -> str:
     parts = []
     for child in cell.get("content") or []:
         if isinstance(child, dict):
-            parts.append(" ".join(_md_block(child)).strip())
+            parts.append(" ".join(_md_block(child, marca_html=marca_html)).strip())
     return " ".join(p for p in parts if p).replace("|", r"\|")
 
 
-def _md_table(node: dict, indent: str) -> List[str]:
+def _md_table(node: dict, indent: str, marca_html: bool = False) -> List[str]:
     rows = [r for r in node.get("content") or [] if isinstance(r, dict)]
-    grid = [[_md_cell(c) for c in r.get("content") or [] if isinstance(c, dict)] for r in rows]
+    grid = [[_md_cell(c, marca_html) for c in r.get("content") or [] if isinstance(c, dict)] for r in rows]
     grid = [r for r in grid if r]
     if not grid:
         return []
@@ -241,11 +255,49 @@ def _md_table(node: dict, indent: str) -> List[str]:
     return [indent + line for line in lines]
 
 
-def _md_block(node: dict, indent: str = "") -> List[str]:
-    """Linhas de um bloco (sem a linha em branco de separação)."""
+def _tem_texto(lines: List[str]) -> bool:
+    return any(line.strip() for line in lines)
+
+
+def _grupos_de_citacao(node: dict, marca_html: bool) -> List[List[List[str]]]:
+    """Blockquote -> citações separadas (cada uma, as linhas de cada filho).
+
+    O editor não aninha citações de propósito: uma citação dentro de outra só
+    surge ao inserir um versículo com o cursor dentro de uma citação. Em vez
+    de ``> >`` (e ``>`` soltos dos parágrafos vazios), cada citação sai como
+    um bloco próprio, na ordem do documento.
+    """
+    grupos: List[List[List[str]]] = []
+    atual: List[List[str]] = []
+    for child in node.get("content") or []:
+        if not isinstance(child, dict):
+            continue
+        if child.get("type") == "blockquote":
+            if atual:
+                grupos.append(atual)
+                atual = []
+            grupos.extend(_grupos_de_citacao(child, marca_html))
+            continue
+        lines = _md_block(child, marca_html=marca_html)
+        if _tem_texto(lines):
+            atual.append(lines)
+    if atual:
+        grupos.append(atual)
+    return grupos
+
+
+def _md_block(node: dict, indent: str = "", marca_html: bool = False) -> List[str]:
+    """Linhas de um bloco (sem a linha em branco de separação). Bloco vazio: ``[]``."""
     t = node.get("type")
     content = [c for c in node.get("content") or [] if isinstance(c, dict)]
     attrs = node.get("attrs") or {}
+
+    def inline(nodes: List[dict]) -> str:
+        return _md_inline(nodes, marca_html)
+
+    def bloco(child: dict, recuo: str = "") -> List[str]:
+        return _md_block(child, recuo, marca_html)
+
     if t == "image":
         alt = str(attrs.get("alt") or "").replace("]", "")
         if attrs.get("anexo"):
@@ -262,25 +314,36 @@ def _md_block(node: dict, indent: str = "") -> List[str]:
     if t == "callout":
         lines = ["> [!note]"]
         for child in content:
-            lines.extend("> " + line if line else ">" for line in _md_block(child))
+            lines.extend("> " + line if line else ">" for line in bloco(child))
         return [indent + line for line in lines]
     if t == "table":
-        return _md_table(node, indent)
+        return _md_table(node, indent, marca_html)
     if t == "heading":
+        texto = inline(content)
+        if not texto.strip():
+            return []
         level = int((node.get("attrs") or {}).get("level") or 1)
-        return [indent + "#" * max(1, min(level, 6)) + " " + _md_inline(content)]
+        return [indent + "#" * max(1, min(level, 6)) + " " + texto]
     if t == "paragraph":
-        return [indent + line for line in _md_inline(content).split("\n")] if content else [indent]
+        lines = inline(content).split("\n")
+        while lines and not lines[-1].strip():
+            lines.pop()
+        while lines and not lines[0].strip():
+            lines.pop(0)
+        return [indent + line for line in lines]
     if t == "codeBlock":
         code = "".join(c.get("text") or "" for c in content)
         return [indent + "```", *[indent + line for line in code.split("\n")], indent + "```"]
     if t == "blockquote":
         lines: List[str] = []
-        for i, child in enumerate(content):
-            if i:
-                lines.append(">")
-            lines.extend("> " + line if line else ">" for line in _md_block(child))
-        return [indent + line for line in lines]
+        for g, grupo in enumerate(_grupos_de_citacao(node, marca_html)):
+            if g:
+                lines.append("")
+            for i, child_lines in enumerate(grupo):
+                if i:
+                    lines.append(">")
+                lines.extend("> " + line if line else ">" for line in child_lines)
+        return [indent + line if line else indent for line in lines]
     if t in ("bulletList", "orderedList", "taskList"):
         lines = []
         for i, item in enumerate(content, start=1):
@@ -290,7 +353,7 @@ def _md_block(node: dict, indent: str = "") -> List[str]:
             item_children = [c for c in item.get("content") or [] if isinstance(c, dict)]
             first = True
             for child in item_children:
-                child_lines = _md_block(child)
+                child_lines = bloco(child)
                 for line in child_lines:
                     if first:
                         lines.append(indent + marker + line)
@@ -305,12 +368,18 @@ def _md_block(node: dict, indent: str = "") -> List[str]:
     if content and any(c.get("type") != "text" and c.get("type") != "hardBreak" for c in content):
         lines = []
         for child in content:
-            lines.extend(_md_block(child, indent))
+            lines.extend(bloco(child, indent))
         return lines
-    return [indent + _md_inline(content)] if content else []
+    return [indent + inline(content)] if content else []
 
 
-def tiptap_to_markdown(content_json: str) -> str:
+def tiptap_to_markdown(content_json: str, *, marca_html: bool = False) -> str:
+    """JSON do editor -> Markdown. Blocos vazios (parágrafo, título) não viram linhas.
+
+    ``marca_html``: o marca-texto sai sempre como ``<mark data-cor="tom">``
+    (o MCP usa um formato só); sem ela, o tom padrão sai como ``==texto==``
+    (Obsidian, no .md exportado).
+    """
     doc = parse_doc(content_json)
     if doc is None:
         text = (content_json or "").strip()
@@ -318,8 +387,8 @@ def tiptap_to_markdown(content_json: str) -> str:
     blocks = []
     for child in doc.get("content") or []:
         if isinstance(child, dict):
-            lines = _md_block(child)
-            if lines:
+            lines = _md_block(child, marca_html=marca_html)
+            if _tem_texto(lines):
                 blocks.append("\n".join(lines))
     body = "\n\n".join(blocks).strip("\n")
     return body + "\n" if body else ""
