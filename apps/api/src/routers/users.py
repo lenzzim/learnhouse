@@ -35,7 +35,6 @@ from src.services.users.users import (
     create_user,
     create_user_with_invite,
     create_user_without_org,
-    delete_user_by_id,
     get_user_session,
     read_user_by_id,
     read_user_by_uuid,
@@ -758,32 +757,6 @@ async def api_change_password_with_reset_code_platform(
     return await change_password_with_reset_code_platform(
         request, db_session, current_user, body.new_password, email, body.reset_code
     )
-
-
-@router.delete(
-    "/user_id/{user_id}",
-    tags=["users"],
-    summary="Delete user",
-    description="Delete a user by ID. Invalidates the user's cached session so stale session data is not served.",
-    responses={
-        200: {"description": "User deleted successfully."},
-        403: {"description": "Caller cannot delete this user"},
-        404: {"description": "User not found"},
-    },
-)
-async def api_delete_user(
-    *,
-    request: Request,
-    db_session: AsyncSession = Depends(get_db_session),
-    current_user: PublicUser = Depends(get_current_user),
-    user_id: int,
-):
-    """
-    Delete User
-    """
-    result = await delete_user_by_id(request, db_session, current_user, user_id)
-    _invalidate_session_cache(user_id)
-    return result
 
 
 @router.get(

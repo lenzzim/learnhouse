@@ -174,6 +174,27 @@ test('AccountDangerZone usa PedidoExclusao e não importa deleteAccount', () => 
   assert.ok(src.includes('PedidoExclusao'), 'PedidoExclusao')
 })
 
+test('página /account do hub usa o pedido de exclusão, sem apagar na hora', () => {
+  const src = readFileSync('app/(hub)/account/page.tsx', 'utf8')
+  assert.ok(src.includes('AccountDangerZone'), 'AccountDangerZone')
+  assert.ok(!src.includes('deleteUser'), 'sem deleteUser')
+  assert.ok(!existsSync('app/(hub)/account/_lib/deleteUser.ts'))
+  assert.ok(!existsSync('services/settings/deleteAccount.ts'))
+})
+
+test('nenhum código do app chama a rota antiga DELETE users/user_id/', () => {
+  const achados = []
+  const andar = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = `${dir}/${e.name}`
+      if (e.isDirectory()) andar(p)
+      else if (/\.(ts|tsx)$/.test(e.name) && readFileSync(p, 'utf8').includes('users/user_id/')) achados.push(p)
+    }
+  }
+  for (const d of ['app', 'components', 'services', 'lib']) if (existsSync(d)) andar(d)
+  assert.deepEqual(achados, [])
+})
+
 test('/excluir-conta é pública, fora de (withmenu), com os marcadores do dono', () => {
   const p = 'app/orgs/[orgslug]/excluir-conta/page.tsx'
   assert.ok(existsSync(p))
