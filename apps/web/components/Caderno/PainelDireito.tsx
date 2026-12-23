@@ -22,6 +22,7 @@ import { mensagemErroBiblia, useAcessoBiblia, useFums } from '@components/Biblia
 import { useBibliaIdioma, useNomesLivros } from '@components/Biblia/useBibliaIdioma'
 import { AvisoRecuo } from '@components/Biblia/AvisoRecuo'
 import { URL_STEPBIBLE, ehNovoTestamento, haTextoTraduzido, idiomaOriginal, type PalavraOriginal } from '@/lib/biblia/original'
+import { transliteracaoNaLingua } from '@/lib/biblia/transliteracao'
 import { DefinicaoNaLingua, GlosaNaLingua, temTraducao, textoCredito, useVerbeteNaLingua } from '@components/Biblia/VerbeteNaLingua'
 import { titulosDoDoc } from '@/lib/caderno/conteudo'
 import { backlinks, idDaNota } from '@services/caderno/notas'
@@ -331,7 +332,7 @@ function VerbeteInline({
       <p className="text-2xl leading-tight text-[var(--text)]" dir={nt ? 'ltr' : 'rtl'} style={{ fontFamily: nt ? FONTE_GREGO : FONTE_HEBRAICO }}>
         {verbete?.lema || palavra[0]}
       </p>
-      <p className="mt-0.5 text-sm text-[var(--text-2)]">{verbete?.translit || palavra[1]}</p>
+      <p className="mt-0.5 text-sm text-[var(--text-2)]">{transliteracaoNaLingua(verbete?.translit || palavra[1], idioma, nt)}</p>
       <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
         <dt className="text-[var(--text-3)]">{t('biblia.strong')}</dt>
         <dd className="font-mono text-xs leading-5 text-[var(--text)]">{strong}</dd>

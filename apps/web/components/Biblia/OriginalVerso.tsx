@@ -1,7 +1,8 @@
 'use client'
 import React from 'react'
 import { useTranslation } from 'react-i18next'
-import { ehNovoTestamento, glosaNaLingua, type PalavraOriginal } from '@/lib/biblia/original'
+import { ehNovoTestamento, glosaNaLingua, idiomaOriginal, type PalavraOriginal } from '@/lib/biblia/original'
+import { transliteracaoNaLingua } from '@/lib/biblia/transliteracao'
 
 // Pilhas de fontes do sistema com bom suporte a sinais (não baixamos fontes).
 export const FONTE_HEBRAICO =
@@ -11,7 +12,7 @@ export const FONTE_GREGO =
 
 /**
  * Palavras de um versículo no original: hebraico (RTL) ou grego, com
- * transliteração e glosa embaixo (na língua de quem lê quando há tradução;
+ * transliteração (adaptada à leitura em português) e glosa embaixo (na língua de quem lê quando há tradução;
  * senão em inglês). Cada palavra é um botão que abre o verbete.
  */
 export function OriginalVerso({
@@ -31,7 +32,8 @@ export function OriginalVerso({
   /** glosaTraduzida = '' quando não há tradução */
   onPalavra: (p: PalavraOriginal, glosaTraduzida: string) => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const idioma = idiomaOriginal(i18n.language)
   if (!palavras.length && !titulo?.length) {
     return <p className="my-2 text-xs text-[var(--text-3)]">{t('biblia.original_indisponivel')}</p>
   }
@@ -60,7 +62,7 @@ export function OriginalVerso({
               {p[0]}
             </span>
             <span dir="ltr" className="font-sans text-[0.7rem] text-[var(--text-2)]">
-              {p[1]}
+              {transliteracaoNaLingua(p[1], idioma, ehNovoTestamento(p))}
             </span>
             <span dir="ltr" className="max-w-[9rem] font-sans text-[0.7rem] leading-tight text-[var(--text-3)]">
               {glosa}
