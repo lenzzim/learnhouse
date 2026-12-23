@@ -6708,6 +6708,8 @@
     "n_selecionados_one": "{{count}} seleccionado",
     "n_selecionados_other": "{{count}} seleccionados",
     "limpar_selecao": "Borrar selección",
+    "mais_acoes": "Más acciones",
+    "abrir_acoes": "Abrir acciones de la selección",
     "destacar": "Resaltar",
     "destacar_cor": "Resaltar en {{cor}}",
     "destaque_cor": "resaltado {{cor}}",

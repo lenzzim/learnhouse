@@ -602,10 +602,52 @@ html:not(.dark) .logo img {
    sobe esta altura para nunca cobrir as abas. No desktop a barra some. */
 .discipulei-app {
   --altura-barra-inferior: calc(64px + env(safe-area-inset-bottom, 0px));
+  /* Mesmo valor, mas não zera na leitura imersiva: é o espaço que o shell
+     reserva no fim da página, para ela não mudar de altura ao recolher. */
+  --altura-barra-inferior-reservada: calc(64px + env(safe-area-inset-bottom, 0px));
 }
 @media (min-width: 1024px) {
   .discipulei-app {
     --altura-barra-inferior: 0px;
+    --altura-barra-inferior-reservada: 0px;
+  }
+}
+
+/* Leitura imersiva (components/Discipulei/Navegacao/LeituraImersiva.tsx):
+   só abaixo de 1024px. As telas de leitura marcam o app com
+   data-interface-oculta ao rolar para baixo; barra superior sobe, abas descem
+   e tudo que é fixo embaixo desce junto (--altura-barra-inferior = 0). */
+@media (max-width: 1023.98px) {
+  [data-barra-imersiva] {
+    transition: transform 200ms ease;
+  }
+  .discipulei-app[data-interface-oculta] {
+    --altura-barra-inferior: 0px;
+    --altura-topo-caderno: 0px;
+  }
+  .discipulei-app[data-interface-oculta] .barra-inferior {
+    transform: translateY(100%);
+  }
+  .discipulei-app[data-interface-oculta] [data-barra-imersiva='superior'] {
+    transform: translateY(-100%);
+  }
+  /* O Caderno rola por dentro e a barra superior ocupa lugar no fluxo: a
+     área sobe para o espaço dela (--altura-topo-reservada, a mesma altura da
+     barra superior h-14 de BarrasCelular) e cresce no lugar das abas. A
+     geometria anima com os mesmos 200ms das barras, para o texto acompanhar
+     a barra em vez de pular. */
+  .caderno-area {
+    transition: margin 200ms ease, height 200ms ease;
+  }
+  .discipulei-app[data-interface-oculta] .caderno-area {
+    margin-top: calc(-1 * var(--altura-topo-reservada, 3.5rem));
+    margin-bottom: calc(-1 * var(--altura-barra-inferior-reservada, 0px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-barra-imersiva],
+  .caderno-area {
+    transition: none;
   }
 }
 
@@ -650,6 +692,8 @@ html:not(.dark) .logo img {
    do shell (56px) fica acima; no desktop a área ocupa a altura toda. */
 .discipulei-app {
   --altura-topo-caderno: 3.5rem;
+  /* Não zera na leitura imersiva: é a altura da barra superior (h-14). */
+  --altura-topo-reservada: 3.5rem;
 }
 @media (min-width: 1024px) {
   .discipulei-app {

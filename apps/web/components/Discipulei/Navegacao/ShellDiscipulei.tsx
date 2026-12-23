@@ -10,6 +10,7 @@ import { EscreverProvider } from './EscreverContexto'
 import { BarraLateral } from './BarraLateral'
 import { BarraInferior, BarraSuperior } from './BarrasCelular'
 import { BuscaDialogo } from './BuscaDialogo'
+import { LeituraImersivaProvider } from './LeituraImersiva'
 
 /**
  * Shell de app da comunidade Discipulei, no lugar do OrgMenu do upstream no
@@ -17,6 +18,9 @@ import { BuscaDialogo } from './BuscaDialogo'
  *
  * - < 1024px: barra superior + barra de abas embaixo.
  * - >= 1024px: barra lateral fixa à esquerda (256px).
+ * - Leitura imersiva (< 1024px): telas de leitura recolhem as duas barras ao
+ *   rolar (LeituraImersiva.tsx). O espaço reservado embaixo não encolhe junto,
+ *   para a página não mudar de altura.
  * - Ctrl/⌘+K abre a busca em qualquer tela.
  * - Rotas do LMS escondidas (lib/discipulei/nav.ts) levam quem não é admin
  *   para a tela inicial.
@@ -53,18 +57,20 @@ export function ShellDiscipulei({ orgslug, children }: { orgslug: string; childr
 
   return (
     <EscreverProvider orgslug={orgslug}>
+      <LeituraImersivaProvider>
       {topo > 0 && <div style={{ height: topo }} aria-hidden="true" />}
       <BarraSuperior orgslug={orgslug} topo={topo} aoBuscar={() => setBuscaAberta(true)} />
       <BarraLateral orgslug={orgslug} topo={topo} aoBuscar={() => setBuscaAberta(true)} />
       <div
         data-area={rotaAprender(pathname) ? 'aprender' : undefined}
         className="flex min-w-0 flex-1 flex-col lg:ps-64"
-        style={{ paddingBottom: 'var(--altura-barra-inferior, 0px)' }}
+        style={{ paddingBottom: 'var(--altura-barra-inferior-reservada, 0px)' }}
       >
         {children}
       </div>
       <BarraInferior orgslug={orgslug} />
       <BuscaDialogo orgslug={orgslug} aberta={buscaAberta} aoMudar={setBuscaAberta} />
+      </LeituraImersivaProvider>
     </EscreverProvider>
   )
 }
