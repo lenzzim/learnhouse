@@ -2,7 +2,7 @@
 
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictInt
 from sqlalchemy import Boolean, Column, ForeignKey, Integer, String
 from sqlmodel import Field, SQLModel
 
@@ -46,7 +46,7 @@ class TermsAccept(BaseModel):
     privacy_version: int
     faith_consent: bool
     birth_month: Optional[str] = None
-    birth_day: Optional[int] = None
+    birth_day: Optional[StrictInt] = None
 
 
 class LegalStatusRead(BaseModel):
@@ -65,7 +65,7 @@ class LegalStatusRead(BaseModel):
 
 
 class BirthDayUpdate(BaseModel):
-    birth_day: int
+    birth_day: StrictInt
 
 
 class DeletionRequestRead(BaseModel):

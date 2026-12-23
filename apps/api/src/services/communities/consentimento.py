@@ -61,7 +61,7 @@ def parse_birth_date(birth_month: str, birth_day: int, today: Optional[date] = N
         raise ValueError("dia inválido")
     try:
         born = date(year, month, birth_day)
-    except ValueError:
+    except (ValueError, OverflowError):
         raise ValueError("dia inválido")
     if born > today:
         raise ValueError("data no futuro")

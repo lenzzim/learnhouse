@@ -1,6 +1,6 @@
 from typing import Optional, TYPE_CHECKING
 from datetime import datetime
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, StrictInt
 from sqlmodel import Field, SQLModel
 import sqlalchemy as sa
 from sqlalchemy import JSON, Boolean, Column, Index, SmallInteger, String
@@ -39,7 +39,7 @@ class UserCreate(UserBase):
     # copied to the user row; the others are only validated and recorded in the
     # append-only acceptance table (they are not columns of ``User``).
     birth_month: Optional[str] = None
-    birth_day: Optional[int] = None
+    birth_day: Optional[StrictInt] = None
     terms_version: Optional[int] = None
     privacy_version: Optional[int] = None
     faith_consent: bool = False

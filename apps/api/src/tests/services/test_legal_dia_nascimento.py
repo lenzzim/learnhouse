@@ -6,13 +6,18 @@ from unittest.mock import patch
 import pytest
 from fastapi import FastAPI, HTTPException
 from httpx import ASGITransport, AsyncClient
+from pydantic import ValidationError
 
 from src.core.events.database import get_db_session
-from src.db.users import PublicUser, User, UserRead, UserReadAuthor, UserReadPublic
+from src.db.communities.social import ConsentAccept
+from src.db.legal import BirthDayUpdate, TermsAccept
+from src.db.users import PublicUser, User, UserCreate, UserRead, UserReadAuthor, UserReadPublic
 from src.routers.legal import router as legal_router
 from src.security.api_token_utils import get_authenticated_non_api_token_user
 from src.services.admin.admin import scrub_user_fields
-from src.services.legal.aceite import get_legal_status, set_birth_day
+from src.services.communities.consentimento import parse_birth_date
+from src.services.legal import versoes
+from src.services.legal.aceite import accept_terms, get_legal_status, set_birth_day, validate_signup_legal
 from src.tests.services.mcp_apoio import (  # noqa: F401  (fixtures)
     adulto,
     aplicacao,
@@ -135,6 +140,60 @@ async def test_route_puts_day_for_current_user(db, regular_user):
         assert s.json()["birthday"] == "05-10"
         assert s.json()["birth_month_days"] == 31 and "birth_month" not in s.json()
     app.dependency_overrides.clear()
+
+
+# -- dia fora do intervalo ou de tipo errado -----------------------------------
+
+VERSOES = {"terms_version": versoes.TERMS_VERSION, "privacy_version": versoes.PRIVACY_VERSION}
+
+
+@pytest.mark.parametrize("day", [10**20, -(10**20), 2**40])
+def test_parse_birth_date_with_huge_day_is_invalid(day):
+    with pytest.raises(ValueError, match="dia inválido"):
+        parse_birth_date("2000-05", day, TODAY)
+
+
+@pytest.mark.parametrize("day", [10**20, True])
+async def test_route_huge_or_boolean_day_is_422_and_not_written(db, regular_user, day):
+    await _set(db, regular_user.id, "2000-05")
+    app = FastAPI()
+    app.include_router(legal_router, prefix="/api/v1/legal")
+    app.dependency_overrides[get_db_session] = lambda: db
+    app.dependency_overrides[get_authenticated_non_api_token_user] = lambda: regular_user
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        r = await c.put("/api/v1/legal/me/birth-day", json={"birth_day": day})
+    app.dependency_overrides.clear()
+    assert r.status_code == 422, r.text
+    assert (await db.get(User, regular_user.id)).birth_day is None
+
+
+@pytest.mark.parametrize(
+    "modelo, resto",
+    [
+        (BirthDayUpdate, {}),
+        (TermsAccept, {**VERSOES, "faith_consent": True}),
+        (ConsentAccept, {}),
+        (UserCreate, {"username": "dia", "email": "dia@test.com", "password": "x"}),
+    ],
+)
+def test_models_reject_boolean_day(modelo, resto):
+    with pytest.raises(ValidationError):
+        modelo.model_validate({**resto, "birth_day": True})
+    assert modelo.model_validate({**resto, "birth_day": 10}).birth_day == 10
+
+
+@pytest.mark.parametrize("day", [0, 32, 10**20])
+async def test_accept_and_signup_reject_day_out_of_range(db, regular_user, day):
+    await _set(db, regular_user.id, None)
+    dados = {**VERSOES, "faith_consent": True, "birth_month": "2000-05", "birth_day": day}
+    cadastro = UserCreate(username="dia", email="dia@test.com", password="x", **dados)
+    with pytest.raises(HTTPException) as no_cadastro:
+        validate_signup_legal(cadastro, today=TODAY)
+    with pytest.raises(HTTPException) as no_aceite:
+        await accept_terms(db, regular_user.id, TermsAccept(**dados), today=TODAY)
+    for e in (no_cadastro, no_aceite):
+        assert (e.value.status_code, e.value.detail["code"]) == (422, "BIRTH_MONTH_REQUIRED")
+    assert (await db.get(User, regular_user.id)).birth_day is None
 
 
 # -- não-vazamento ------------------------------------------------------------
