@@ -45,6 +45,15 @@ async def client(app):
         yield c
 
 
+# Complete adult email signup (N60): birth month, current versions, faith consent.
+_LEGAL_OK = {
+    "birth_month": "1990-01",
+    "terms_version": 1,
+    "privacy_version": 1,
+    "faith_consent": True,
+}
+
+
 def _mock_user_read(**overrides) -> UserRead:
     data = dict(
         id=1,
@@ -232,11 +241,14 @@ class TestAuthorizationAndCreationEndpoints:
         auth_mock.assert_awaited_once()
 
     async def test_create_user_without_org(self, client):
-        with patch(
-            "src.routers.users.create_user_without_org",
-            new_callable=AsyncMock,
-            return_value=_mock_user_read(username="new_user", user_uuid="user_new"),
-        ) as create_mock:
+        with (
+            patch(
+                "src.routers.users.create_user_without_org",
+                new_callable=AsyncMock,
+                return_value=_mock_user_read(username="new_user", user_uuid="user_new"),
+            ) as create_mock,
+            patch("src.routers.users.record_signup_acceptance", new_callable=AsyncMock),
+        ):
             response = await client.post(
                 "/api/v1/users/",
                 json={
@@ -245,6 +257,7 @@ class TestAuthorizationAndCreationEndpoints:
                     "last_name": "User",
                     "email": "new@test.com",
                     "password": "Password123!",
+                    **_LEGAL_OK,
                 },
             )
 
@@ -284,6 +297,7 @@ class TestAuthorizationAndCreationEndpoints:
                 new_callable=AsyncMock,
                 return_value=_mock_user_read(username="new_user", user_uuid="user_new"),
             ) as create_mock,
+            patch("src.routers.users.record_signup_acceptance", new_callable=AsyncMock),
         ):
             response = await client.post(
                 "/api/v1/users/1",
@@ -293,6 +307,7 @@ class TestAuthorizationAndCreationEndpoints:
                     "last_name": "User",
                     "email": "new@test.com",
                     "password": "Password123!",
+                    **_LEGAL_OK,
                 },
             )
 
@@ -312,6 +327,7 @@ class TestAuthorizationAndCreationEndpoints:
                 new_callable=AsyncMock,
                 return_value=_mock_user_read(username="invited", user_uuid="user_invited"),
             ) as create_mock,
+            patch("src.routers.users.record_signup_acceptance", new_callable=AsyncMock),
         ):
             response = await client.post(
                 "/api/v1/users/1/invite/code123",
@@ -321,6 +337,7 @@ class TestAuthorizationAndCreationEndpoints:
                     "last_name": "User",
                     "email": "invited@test.com",
                     "password": "Password123!",
+                    **_LEGAL_OK,
                 },
             )
 
@@ -400,7 +417,7 @@ class TestMutationEndpoints:
         forbidden = await client.put("/api/v1/users/update_avatar/999")
         assert forbidden.status_code == 403
 
-    async def test_update_password_and_delete_user(self, client):
+    async def test_update_password(self, client):
         with patch(
             "src.routers.users.update_user_password",
             new_callable=AsyncMock,
@@ -415,20 +432,13 @@ class TestMutationEndpoints:
         assert response.json()["username"] == "password-updated"
         update_password_mock.assert_awaited_once()
 
-        with (
-            patch(
-                "src.routers.users.delete_user_by_id",
-                new_callable=AsyncMock,
-                return_value={"detail": "deleted"},
-            ) as delete_mock,
-            patch("src.routers.users._invalidate_session_cache") as invalidate_mock,
-        ):
-            deleted = await client.delete("/api/v1/users/user_id/1")
+    async def test_old_immediate_self_delete_route_is_gone(self, client):
+        # N60: an account is deleted only through a deletion request that an
+        # admin concludes (/legal/deletion-request). The old immediate
+        # DELETE /users/user_id/{id} path must not exist any more.
+        deleted = await client.delete("/api/v1/users/user_id/1")
 
-        assert deleted.status_code == 200
-        assert deleted.json()["detail"] == "deleted"
-        delete_mock.assert_awaited_once()
-        invalidate_mock.assert_called_once_with(1)
+        assert deleted.status_code in (404, 405)
 
 
 class TestPasswordResetEndpoints:
