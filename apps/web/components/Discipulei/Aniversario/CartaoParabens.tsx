@@ -44,7 +44,7 @@ export function CartaoParabens() {
   // A palavra em destaque vai em itálico, onde quer que o idioma a ponha.
   const titulo = t('aniversario.parabens_titulo', { nome: primeiroNome(usuario) })
   const destaque = t('aniversario.parabens_destaque')
-  const corte = titulo.lastIndexOf(destaque)
+  const corte = titulo.indexOf(destaque)
 
   return (
     <section

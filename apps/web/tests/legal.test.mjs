@@ -411,3 +411,14 @@ test('parabéns: no dia, até ser fechado naquele ano', () => {
   assert.equal(mostrarParabens(null, null, hoje), false)
   assert.equal(mostrarParabens(undefined, null, hoje), false)
 })
+
+test('título dos parabéns: saudação, palavra em destaque e só então o primeiro nome', () => {
+  for (const idioma of ['pt', 'en', 'es', 'ar']) {
+    const { aniversario } = JSON.parse(readFileSync(new URL(`../locales/${idioma}.json`, import.meta.url), 'utf8'))
+    const { parabens_titulo: titulo, parabens_destaque: destaque } = aniversario
+    assert.ok(titulo.includes(destaque), idioma)
+    assert.ok(titulo.indexOf(destaque) + destaque.length < titulo.indexOf('{{nome}}'), idioma)
+  }
+  const pt = JSON.parse(readFileSync(new URL('../locales/pt.json', import.meta.url), 'utf8'))
+  assert.equal(pt.aniversario.parabens_titulo, 'Feliz aniversário, {{nome}}')
+})
