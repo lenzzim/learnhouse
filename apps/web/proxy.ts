@@ -226,8 +226,10 @@ export const config = {
      *    mesmo caso do /icons/: subpasta, a regra 6 não pega e o catch-all
      *    reescreveria para /orgs/{slug}/biblia-dados/… e daria 404. A barra
      *    final importa: a PÁGINA /biblia continua passando pelo proxy)
+     * 11. /discipulei/ (Discipulei: fotos da entrada do visitante em
+     *    /public/discipulei — mesmo caso)
      */
-    '/((?!api|_next|fonts|icons/|biblia-dados/|umami|ingest|examples|embed|monitoring|[\\w-]+\\.\\w+).*)',
+    '/((?!api|_next|fonts|icons/|biblia-dados/|discipulei/|umami|ingest|examples|embed|monitoring|[\\w-]+\\.\\w+).*)',
     '/sitemap.xml',
     '/robots.txt',
     '/payments/stripe/connect/oauth',

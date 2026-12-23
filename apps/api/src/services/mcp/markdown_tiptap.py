@@ -24,6 +24,7 @@ _ITEM_LISTA = re.compile(r"^[-*]\s+(.*)$")
 _ITEM_NUMERADO = re.compile(r"^\d+[.)]\s+(.*)$")
 _CITACAO = re.compile(r"^>\s?(.*)$")
 _IMAGEM = re.compile(r"^\s*!\[([^\[\]\n]{0,300})\]\(([^()\s]{1,2000})\)\s*$")
+_IMAGEM_NO_TEXTO = re.compile(r"!\[[^\[\]\n]{0,300}\]\(([^()\s]{1,2000})\)")
 _TONS = "|".join(CORES_CADERNO)
 _ETIQUETA = re.compile(r'<(/?)(mark|span)(?: data-cor="(' + _TONS + r')")?>')
 
@@ -299,6 +300,20 @@ def markdown_para_tiptap(md: str, imagens_permitidas: AbstractSet[str] = frozens
     linhas = md.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     blocos = _blocos(linhas, 0, imagens_permitidas) or [{"type": "paragraph"}]
     return json.dumps({"type": "doc", "content": blocos}, ensure_ascii=False)
+
+
+def imagens_descartadas(md: Optional[str], imagens_permitidas: AbstractSet[str] = frozenset()) -> int:
+    """Quantas imagens em Markdown (``![alt](alvo)``) do texto não viram imagem.
+
+    Só volta como imagem a linha que tem apenas uma imagem já do post (``imagens_permitidas``);
+    o resto fica como texto literal. Serve para avisar quem escreveu a imagem no texto.
+    """
+    total = 0
+    for linha in (md or "").replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        if _imagem(linha, imagens_permitidas):
+            continue
+        total += len(_IMAGEM_NO_TEXTO.findall(linha))
+    return total
 
 
 def imagens_do_conteudo(conteudo: Optional[str]) -> frozenset:
