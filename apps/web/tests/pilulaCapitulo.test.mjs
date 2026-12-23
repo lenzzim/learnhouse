@@ -1,0 +1,76 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { capituloVizinho } from '../lib/biblia/referencias.ts'
+
+const ler = (caminho) => readFileSync(new URL(`../${caminho}`, import.meta.url), 'utf8')
+const PILULA = 'components/Biblia/PilulaCapitulo.tsx'
+const LEITOR = 'components/Biblia/LeitorBiblia.tsx'
+
+test('as pontas da Bíblia não têm capítulo vizinho', () => {
+  assert.equal(capituloVizinho('GEN', 1, -1), null)
+  assert.equal(capituloVizinho('REV', 22, 1), null)
+})
+
+test('na ponta, a seta fica desativada em vez de virar link', () => {
+  const fonte = ler(PILULA)
+  assert.match(fonte, /if \(!href\)[\s\S]*?aria-disabled="true"[\s\S]*?<Link/)
+  assert.match(fonte, /href=\{hrefAnterior\}/)
+  assert.match(fonte, /href=\{hrefProximo\}/)
+})
+
+test('pílula só no celular, acima das abas, com alvos de 44px e setas espelháveis', () => {
+  const fonte = ler(PILULA)
+  assert.match(fonte, /lg:hidden/)
+  assert.match(fonte, /rounded-full/)
+  assert.match(fonte, /bottom: 'calc\(var\(--altura-barra-inferior, 0px\) \+ 1rem\)'/)
+  assert.match(fonte, /rtl:-scale-x-100/)
+  assert.match(fonte, /size-11/)
+  assert.match(fonte, /min-h-11/)
+  assert.match(fonte, /inert=\{oculta\}/)
+  assert.doesNotMatch(fonte, /amber|yellow|gradient|ml-|mr-|pl-|pr-|left-|right-/)
+})
+
+test('o nome abre o seletor, focando a pílula antes (Safari)', () => {
+  const fonte = ler(PILULA)
+  assert.match(fonte, /e\.currentTarget\.focus\([^)]*\)\s*\n\s*aoAbrir\(\)/)
+  assert.match(fonte, /aria-label=\{`\$\{t\('biblia\.livro_capitulo'\)\}: \$\{rotulo\}`\}/)
+  assert.match(fonte, /aria-haspopup="dialog"/)
+})
+
+test('o leitor troca os botões redondos pela pílula, que abre o mesmo seletor', () => {
+  const fonte = ler(LEITOR)
+  assert.doesNotMatch(fonte, /h-11 w-11 items-center justify-center rounded-full/)
+  const uso = fonte.match(/<PilulaCapitulo[\s\S]*?\/>/)?.[0] ?? ''
+  assert.match(uso, /aoAbrir=\{\(\) => setCapituloAberto\(true\)\}/)
+  assert.match(uso, /oculta=\{escondeFlutuantes\}/)
+  assert.match(uso, /hrefAnterior=\{anterior \? montarHref\(anterior\) : null\}/)
+  assert.match(uso, /hrefProximo=\{proximo \? montarHref\(proximo\) : null\}/)
+})
+
+test('o texto começa com o nome do livro e o número grande, fora do leitor de tela', () => {
+  const fonte = ler(LEITOR)
+  const cabecalho = fonte.slice(fonte.indexOf('<header'), fonte.indexOf('</header>'))
+  assert.match(cabecalho, /<h1 className="sr-only">/)
+  const visual = cabecalho.match(/<div aria-hidden="true"[\s\S]*?<\/div>/)?.[0] ?? ''
+  assert.match(visual, /nomeLivro\(livroInfo\)/)
+  assert.match(visual, /--text-2/)
+  assert.match(visual, /atual\.capitulo/)
+  assert.match(visual, /--text-3/)
+  assert.match(visual, /style=\{SERIF\}/)
+})
+
+test('o capítulo carregado entra nos recentes, uma vez por capítulo', () => {
+  const fonte = ler(LEITOR)
+  // só depois que o texto desse capítulo chegou (o estado anterior ainda diz "pronto" no 1º render)
+  assert.match(fonte, /prontoA\?\.id === livroInfo\.id && prontoA\.capitulo === atual\.capitulo/)
+  assert.match(
+    fonte,
+    /try \{[\s\S]{0,400}?adicionarRecente\(lerRecentes\(window\.localStorage\.getItem\(CHAVE_RECENTES\)\)[\s\S]{0,200}?\} catch[\s\S]{0,300}?\}, \[carregado\]\)/,
+  )
+})
+
+test('rótulos de capítulo anterior e próximo em árabe', () => {
+  const { biblia } = JSON.parse(ler('locales/ar.json'))
+  for (const chave of ['anterior', 'proximo']) assert.match(biblia[chave], /[؀-ۿ]/, chave)
+})

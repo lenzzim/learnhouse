@@ -36,6 +36,9 @@ import { ErroFonte, getChapterComRecuo, rotuloVerso, versoIncluidoEm, type Capit
 import { AvisoRecuo, DicaEntrarNvi } from './AvisoRecuo'
 import { mensagemErroBiblia, useAcessoBiblia, useFums } from './useFonteBiblia'
 import { BarraLeitor } from './BarraLeitor'
+import { PilulaCapitulo } from './PilulaCapitulo'
+import { CHAVE_RECENTES, adicionarRecente, lerRecentes } from '@/lib/biblia/recentes'
+import { SERIF } from '@components/Discipulei/Navegacao/estilos'
 import { useBibliaIdioma, useNomesLivros } from './useBibliaIdioma'
 import { OriginalVerso } from './OriginalVerso'
 import { PainelVerbete } from './PainelVerbete'
@@ -512,6 +515,26 @@ export default function LeitorBiblia() {
   const versaoComErro = estadoTexto === estadoB && versaoB ? versaoB : versaoA
   // FUMS (só API.Bible; na YouVersion o token vem null): reporta cada exibição de texto licenciado
   useFums(estadoTexto?.tipo === 'pronto' ? [prontoA?.fums, versaoB ? prontoB?.fums : null] : [])
+  // Capítulo cujo texto chegou. A conferência do livro e do número é porque, no
+  // primeiro render depois de trocar de capítulo, o estado ainda é o anterior.
+  const carregado =
+    estadoTexto?.tipo === 'pronto' && prontoA?.id === livroInfo.id && prontoA.capitulo === atual.capitulo
+      ? `${livroInfo.id}.${atual.capitulo}`
+      : null
+  useEffect(() => {
+    if (!carregado) return
+    try {
+      const lista = adicionarRecente(lerRecentes(window.localStorage.getItem(CHAVE_RECENTES)), {
+        livroId: livroInfo.id,
+        capitulo: atual.capitulo,
+      })
+      window.localStorage.setItem(CHAVE_RECENTES, JSON.stringify(lista))
+    } catch {
+      // aba anônima, bloqueio etc.: sem recentes.
+    }
+    // livro e capítulo vêm de `carregado`
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [carregado])
   const temLicenciada = versaoA.fonte === 'licenciada' || versaoB?.fonte === 'licenciada'
   const refPassagem: Referencia = { livroId: livroInfo.id, capitulo: atual.capitulo, versoIni: ini, versoFim: fim !== ini ? fim : undefined }
 
@@ -657,7 +680,8 @@ export default function LeitorBiblia() {
     />
     <div
       className={`mx-auto w-full px-4 pt-4 text-[var(--text)] sm:pt-6 ${versaoB ? 'max-w-[1040px]' : 'max-w-[680px]'} ${
-        selecao.length ? 'pb-72 lg:pb-32' : 'pb-16'
+        // embaixo, o texto passa da pílula de capítulo (só abaixo de lg)
+        selecao.length ? 'pb-72 lg:pb-32' : 'pb-24 lg:pb-16'
       }`}
     >
       <header className="mb-6 flex flex-col gap-2">
@@ -665,6 +689,11 @@ export default function LeitorBiblia() {
         <h1 className="sr-only">
           {nomeLivro(livroInfo)} {atual.capitulo}
         </h1>
+        {/* Abertura do capítulo: visual; quem ouve já tem o H1. */}
+        <div aria-hidden="true" className="mb-3 text-center" style={SERIF}>
+          <p className="text-base text-[var(--text-2)]">{nomeLivro(livroInfo)}</p>
+          <p className="text-7xl leading-none text-[var(--text-3)]">{atual.capitulo}</p>
+        </div>
         <p className="text-xs text-[var(--text-3)]">{t('biblia.dica_selecionar')}</p>
         {temLicenciada && <p className="text-xs text-[var(--text-3)]">{t('biblia.nota_licenciadas')}</p>}
         <DicaEntrarNvi
@@ -755,25 +784,20 @@ export default function LeitorBiblia() {
       )}
 
 
-      {/* Capítulo anterior/próximo flutuantes (celular/tablet): descem junto com as abas e somem com a seleção. */}
-      {estadoTexto?.tipo === 'pronto' &&
-        ([
-          { alvo: anterior, chave: 'anterior', lado: 'start-4', Icone: ChevronLeft },
-          { alvo: proximo, chave: 'proximo', lado: 'end-4', Icone: ChevronRight },
-        ] as const).map(({ alvo, chave, lado, Icone }) =>
-          alvo ? (
-            <Link
-              key={chave}
-              href={montarHref(alvo)}
-              aria-label={`${t(`biblia.${chave}`)}: ${formatarReferencia(alvo, false, nomes)}`}
-              tabIndex={escondeFlutuantes ? -1 : undefined}
-              className={`fixed z-30 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--line-strong)] bg-[var(--panel)] text-[var(--text)] transition-[bottom,opacity] duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] motion-reduce:transition-none lg:hidden ${lado} ${escondeFlutuantes ? 'pointer-events-none opacity-0' : 'opacity-100'}`}
-              style={{ bottom: 'calc(var(--altura-barra-inferior, 0px) + 1rem)', boxShadow: 'var(--sombra-md)' }}
-            >
-              <Icone size={20} aria-hidden="true" className="rtl:-scale-x-100" />
-            </Link>
-          ) : null,
-        )}
+      {/* Celular/tablet: desce junto com as abas e some com a seleção. Fica
+          montada enquanto o texto carrega (ou falha): é o caminho para trocar
+          de capítulo, e o foco do seletor volta para ela. */}
+      {montado && (
+        <PilulaCapitulo
+          rotulo={`${nomeLivro(livroInfo)} ${atual.capitulo}`}
+          hrefAnterior={anterior ? montarHref(anterior) : null}
+          hrefProximo={proximo ? montarHref(proximo) : null}
+          rotuloAnterior={anterior ? `${t('biblia.anterior')}: ${formatarReferencia(anterior, false, nomes)}` : undefined}
+          rotuloProximo={proximo ? `${t('biblia.proximo')}: ${formatarReferencia(proximo, false, nomes)}` : undefined}
+          aoAbrir={() => setCapituloAberto(true)}
+          oculta={escondeFlutuantes}
+        />
+      )}
 
       {selecao.length > 0 && estadoTexto?.tipo === 'pronto' && (
         <BarraVersiculos
