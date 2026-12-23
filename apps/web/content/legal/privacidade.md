@@ -1,0 +1,76 @@
+---
+versao: 1
+vigente_desde: 2026-12-22
+---
+
+> PROPOSTA — o dono revisa e decide (ideal: revisão de advogado).
+
+# Política de privacidade do Discipulei
+
+Esta política explica, em linguagem simples, quais dados o Discipulei guarda sobre você, por quê, com quem os compartilhamos e como você controla tudo isso.
+
+## Quem trata os seus dados
+
+O responsável pelo tratamento dos seus dados (o "controlador" da LGPD) é [DONO: controlador — nome ou CNPJ].
+
+O encarregado de proteção de dados, a quem você pode escrever sobre qualquer assunto desta política, é contatado em [DONO: e-mail do encarregado de dados].
+
+## Quais dados
+
+- **Conta:** nome, nome de usuário, e-mail e a senha (guardada de forma protegida, nunca em texto aberto).
+- **Mês e ano de nascimento:** só para confirmar a idade mínima. Não pedimos o dia.
+- **Conteúdo de fé:** o que você escreve e marca no Discipulei, como notas, publicações, desafios e marcas na Bíblia.
+- **Uso e dispositivo:** dados técnicos básicos, como navegador, tipo de aparelho e registros de acesso, necessários para o serviço funcionar e se manter seguro.
+
+## Para que usamos
+
+- Criar e manter a sua conta e permitir que você entre.
+- Confirmar a idade mínima de 16 anos.
+- Guardar e mostrar o seu conteúdo de fé para você e, quando você escolher, para outras pessoas da comunidade.
+- Enviar e-mails do serviço, como confirmação de conta e recuperação de senha.
+- Manter o serviço seguro, evitar abuso e corrigir falhas.
+- Recursos opcionais de inteligência artificial do plano Plus, quando existirem, e somente se você usá-los.
+
+## Base legal
+
+- **Conta, idade e uso do serviço:** execução do contrato que você aceita ao criar a conta (LGPD, art. 7º, V) e cumprimento de obrigação legal e regulatória quando aplicável.
+- **Segurança e prevenção a abuso:** legítimo interesse (art. 7º, IX), sempre limitado ao necessário.
+- **Conteúdo de fé:** informação sobre convicção religiosa é dado pessoal sensível. Só o tratamos com o seu consentimento específico e destacado (art. 11, I), que você dá em um passo próprio, separado dos termos. Você pode retirar esse consentimento a qualquer momento.
+
+## Com quem compartilhamos
+
+Não vendemos os seus dados. Compartilhamos apenas o necessário com quem nos ajuda a operar o serviço:
+
+- Hospedagem e infraestrutura: [DONO: provedor de hospedagem].
+- Envio de e-mail do serviço: [DONO: provedor de e-mail].
+- Provedores de inteligência artificial do plano Plus, quando houver: [DONO: provedores de IA, ou "não se aplica"].
+
+Também podemos divulgar dados quando uma lei ou ordem judicial exigir.
+
+## Seus direitos
+
+Pelo art. 18 da LGPD você pode pedir: confirmação de que tratamos seus dados, acesso, correção, anonimização, bloqueio ou eliminação de dados desnecessários, portabilidade, informação sobre com quem compartilhamos, e a revogação do consentimento.
+
+Para exercer esses direitos, escreva ao encarregado (e-mail acima). Para apagar a sua conta e os seus dados, use a página [/excluir-conta](/excluir-conta).
+
+## Idade mínima
+
+O Discipulei é para pessoas com 16 anos ou mais. A idade é conferida pelo mês e ano de nascimento, e só conta como 16 a partir do mês seguinte ao do seu aniversário de 16 anos.
+
+Quem tem 16 ou 17 anos usa o Discipulei, mas não aparece na lista Pessoas e não liga a leitura completa (a visibilidade que depende de ser maior de idade).
+
+## Por quanto tempo guardamos
+
+Guardamos os seus dados enquanto a sua conta existir. Se você pedir a exclusão, um administrador conclui o pedido em até [DONO: prazo da exclusão — proposta 15 dias].
+
+A exclusão apaga ou anonimiza os seus dados pessoais e é irreversível. Cópias de segurança (backups) são sobrescritas conforme o ciclo de retenção: [DONO: retenção dos backups].
+
+Fica guardado apenas o registro do pedido de exclusão (que ele existiu e quando foi concluído), para podermos comprovar que cumprimos o seu direito. Esse registro não contém o seu conteúdo.
+
+## Cookies
+
+Usamos só cookies de sessão (para manter você conectado) e de preferência (como idioma e tema). Não usamos cookies de publicidade nem de rastreamento entre sites.
+
+## Mudanças nesta política
+
+Se esta política mudar de forma relevante, publicamos uma nova versão e pedimos um novo aceite antes de você continuar usando o Discipulei. A versão em vigor aparece no topo deste texto.
