@@ -33,6 +33,7 @@ from src.routers.media import media as media_router_module
 from src.routers.courses import migration as migration_router_module
 from src.routers.communities import communities as communities_router_module
 from src.routers.communities import programados as programados_router_module
+from src.routers import assistentes as assistentes_router_module
 from src.routers.communities import discussions as discussions_router_module
 from src.routers.communities import social as social_router_module
 from src.routers.communities import membros as membros_router_module
@@ -249,6 +250,13 @@ v1_router.include_router(
         Depends(require_plan_for_community("standard", "Communities")),
         Depends(legal_gate("community")),
     ],
+)
+# Assistentes conectados (N58, parte 2): só o estado (ligado ou não) fica sempre
+# montado; o resto entra por :func:`montar_assistentes` quando o MCP está ligado.
+v1_router.include_router(
+    assistentes_router_module.estado_router,
+    prefix="/assistentes",
+    tags=["assistentes"],
 )
 v1_router.include_router(
     communities_router_module.router,
@@ -530,3 +538,17 @@ v1_router.include_router(
     tags=["stream"],
     dependencies=[Depends(get_non_api_token_user)]
 )
+
+
+def montar_assistentes(app) -> None:
+    """Consentimento e lista de assistentes (N58, parte 2), só com o MCP ligado.
+
+    Mesma régua de plano das comunidades (publicam em espaços); a checagem lê
+    ``org_id`` da query e, quando vem no corpo, deixa passar como as demais.
+    """
+    app.include_router(
+        assistentes_router_module.router,
+        prefix="/api/v1/assistentes",
+        tags=["assistentes"],
+        dependencies=[Depends(require_plan_for_community("standard", "Communities"))],
+    )

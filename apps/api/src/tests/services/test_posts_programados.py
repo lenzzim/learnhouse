@@ -890,3 +890,49 @@ async def test_f4_leitura_traz_o_conteudo_para_editar(db, mundo):
     assert r.content == _doc("Olá")
     lista = await programados.listar_meus_programados(db, m["membro"], m["org"].id)
     assert lista[0].content == _doc("Olá")
+
+
+async def test_agendar_tcd_sem_label_sai_como_devocional(db, mundo, sem_efeitos_externos):
+    m, org = mundo, mundo["org"]
+    membro = m["membro"]
+    db.add(Note(note_uuid="note_tcd_sem_label", user_id=membro.id, org_id=org.id, title="Tempo com Deus",
+                content_json=_doc("hoje"), content_text="hoje", kind="tcd",
+                created_at=_now(), updated_at=_now()))
+    db.add(Note(note_uuid="note_comum_sem_label", user_id=membro.id, org_id=org.id, title="Nota",
+                content_json=_doc("outra"), content_text="outra", created_at=_now(), updated_at=_now()))
+    await db.commit()
+    vazio = dict(title="", content="", label="")
+    tcd = await _agendar(db, membro, "community_geral", _novo(**vazio), note_uuid="note_tcd_sem_label")
+    comum = await _agendar(db, membro, "community_geral", _novo(**vazio), note_uuid="note_comum_sem_label")
+    assert (await _row(db, tcd.scheduled_uuid)).label == ""  # guardado como veio
+    sp = await publicador.publicar_programado(db, await _row(db, tcd.scheduled_uuid))
+    sp2 = await publicador.publicar_programado(db, await _row(db, comum.scheduled_uuid))
+    d = (await db.exec(select(Discussion).where(Discussion.id == sp.discussion_id))).one()
+    d2 = (await db.exec(select(Discussion).where(Discussion.id == sp2.discussion_id))).one()
+    assert d.label == "devocional"
+    assert d2.label == "general"
+
+
+async def test_i2_falha_ao_materializar_imagem_nao_tira_fixacao_nem_notificacao_do_aviso(
+    db, mundo, sem_efeitos_externos
+):
+    from src.db.mcp import ScheduledPostImage
+
+    m = mundo
+    sp = ScheduledPost(
+        scheduled_uuid="scheduled_img_falha", org_id=m["org"].id, author_id=m["mantenedor"].id,
+        community_id=m["geral"].id, publish_at="2026-12-21T12:00:00Z", title="Culto", content="",
+        is_aviso=True, status=STATUS_PUBLICANDO, created_at=_now(), updated_at=_now(),
+    )
+    db.add(sp)
+    await db.commit()
+    db.add(ScheduledPostImage(scheduled_post_id=sp.id, storage_key="1/1/x.png", mime="image/png", size=3,
+                              created_at=_now()))
+    await db.commit()
+    with patch("src.services.notes.attachments.load_bytes", new=AsyncMock(side_effect=RuntimeError("disco"))):
+        feito = await publicador.publicar_programado(db, sp)
+    assert feito.status == STATUS_PUBLICADO and feito.discussion_id
+    d = (await db.exec(select(Discussion).where(Discussion.id == feito.discussion_id))).one()
+    await db.refresh(d)
+    assert d.is_pinned is True
+    assert await _avisados(db) == sorted([m["admin"].id, m["membro"].id, m["outra"].id])

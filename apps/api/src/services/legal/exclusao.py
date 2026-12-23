@@ -70,6 +70,7 @@ DELETION_RULES: dict[str, tuple[Action, str]] = {
     "community_profile.user_id": ("delete", "Perfil de comunidade (bio, visibilidade)."),
     "community_profile_consent.user_id": ("delete", "Aceite de Pessoas visíveis (N55)."),
     "scheduled_post.author_id": ("delete", "Posts programados da pessoa (N58); os pendentes não chegam a sair."),
+    "mcp_connection.user_id": ("delete", "Assistentes conectados pela pessoa (MCP, N58); os tokens deixam de valer."),
     "community_event_rsvp.user_id": ("delete", "Presença confirmada na Agenda."),
     "community_agenda_pref.user_id": ("delete", "Preferências da Agenda."),
     "community_member_pref.user_id": ("delete", "Preferências de membro da comunidade."),

@@ -8105,6 +8105,61 @@
     "aviso_generico": "New announcement in your space",
     "programado_falhou": "Your scheduled post “{{titulo}}” was not published"
   },
+  "assistentes": {
+    "titulo": "Connected assistants",
+    "indisponivel": "Connected assistants are not available right now.",
+    "area": {
+      "caderno": "Read your Notebook",
+      "meus_posts": "See your posts",
+      "publicar": "Publish posts on your behalf",
+      "avisos": "Publish announcements on your behalf"
+    },
+    "aviso_caderno": "Warning: if you allow the Notebook, the assistant reads your notes and they go to the AI service you chose, outside Discipulei. Allow it only if you accept that.",
+    "inelegivel": "To connect an assistant you must be an adult, have accepted the community terms and be a member. You do not meet these requirements yet.",
+    "estado": {
+      "ativa": "Connected",
+      "desconectada": "Disconnected"
+    },
+    "conectar": {
+      "titulo": "Connect an assistant",
+      "apresenta": "{{nome}} presents itself as an assistant and wants to access your account",
+      "retorno": "Return address",
+      "retorno_dica": "After you decide, you go back to this address. Check that it is the one you expect.",
+      "aviso_nome": "The name above was provided by the assistant itself. Discipulei does not confirm who it is.",
+      "escolha": "What it can do",
+      "escolha_dica": "Nothing is checked. Check only what you want to allow.",
+      "permitir": "Allow",
+      "cancelar": "Cancel",
+      "enviando": "Please wait…",
+      "rascunho": "Text under review",
+      "carregando": "Loading the request…",
+      "erro_pedido": "Request not found or expired. Go back to the assistant and try again.",
+      "erro_aprovar": "Could not finish. Try again.",
+      "erro_destino": "The assistant's return address is not safe. Nothing was opened.",
+      "sem_pedido": "This page opens from your assistant. Go back to it and ask to connect.",
+      "entrar": "Sign in to continue."
+    },
+    "lista": {
+      "vazio": "No assistants connected yet.",
+      "como": "To connect, open your AI assistant, add an MCP connector and paste this address:",
+      "outro": "To connect another assistant, use this address:",
+      "endereco": "MCP address",
+      "copiar": "Copy",
+      "copiado": "Address copied",
+      "erro_copiar": "Could not copy. Select and copy the address.",
+      "conectado_em": "Connected on {{data}}",
+      "ultimo_uso": "Last used: {{data}}",
+      "nunca_usou": "Not used yet",
+      "areas": "Permissions",
+      "desconectar": "Disconnect",
+      "confirmar": "Yes, disconnect",
+      "confirmar_dica": "The assistant loses access right away. You can connect it again later.",
+      "voltar": "Back",
+      "desconectado": "Assistant disconnected",
+      "erro": "Could not load the assistants.",
+      "erro_desconectar": "Could not disconnect. Try again."
+    }
+  },
   "entrada": {
     "rotulo": "Christian community",
     "titulo": "Discipulei is a place to read the Bible, write what God is saying and walk together with other disciples.",

@@ -48,6 +48,21 @@ from src.services.communities.visibility import (
 )
 
 
+# Limite de edições do autor num post público (admins editam sem limite).
+MAX_EDITS = 2
+
+
+def edicoes_restantes(discussion: Discussion, user_id: int) -> Optional[int]:
+    """Edições que ``user_id`` ainda pode fazer; ``None`` = sem limite.
+
+    Mesma regra de :func:`update_discussion`: só o autor conta edições, e post privado
+    (caderno) não consome nem limita.
+    """
+    if discussion.author_id != user_id or is_private(discussion):
+        return None
+    return max(0, MAX_EDITS - (discussion.edit_count or 0))
+
+
 class DiscussionSortBy(str, Enum):
     RECENT = "recent"      # ORDER BY creation_date DESC
     UPVOTES = "upvotes"    # ORDER BY upvote_count DESC
@@ -515,7 +530,7 @@ async def update_discussion(
 
     # Check edit limit for authors (admins can edit unlimited)
     is_author = discussion.author_id == acting_user_id
-    max_edits = 2
+    max_edits = MAX_EDITS
     # Notas privadas não têm público, então editar o caderno não consome edições;
     # mudar só a visibilidade também não conta como edição.
     was_private = is_private(discussion)
@@ -526,7 +541,7 @@ async def update_discussion(
     )
     counts_as_edit = is_author and content_changed and not was_private
 
-    if counts_as_edit and discussion.edit_count >= max_edits:
+    if counts_as_edit and edicoes_restantes(discussion, acting_user_id) == 0:
         raise HTTPException(
             status_code=403,
             detail={
