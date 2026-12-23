@@ -21,6 +21,8 @@ from sqlmodel import Field, SQLModel
 
 # A FK de ``community_notification.event_id`` precisa da tabela registrada.
 from src.db.communities import batepapos as _batepapos  # noqa: F401
+# A FK de ``community_notification.scheduled_post_id`` (N58) também.
+from src.db.communities import programados as _programados  # noqa: F401
 
 
 # Reações de fé, nos posts e nos comentários. "Obrigado" e "Me tocou" entraram
@@ -32,6 +34,9 @@ PROFILE_BIO_MAX = 280
 NOTIFICATION_MENTION = "mention"
 # Aviso da moderação (N53, A6): sem post, sem quem moderou, sem quem denunciou.
 NOTIFICATION_MODERATION_WARNING = "moderation_warning"
+# Aviso fixado no espaço e falha de um post programado (N58).
+NOTIFICATION_AVISO = "aviso"
+NOTIFICATION_PROGRAMADO_FALHOU = "programado_falhou"
 
 
 class CommunityProfile(SQLModel, table=True):
@@ -73,6 +78,7 @@ class CommunityProfileConsent(SQLModel, table=True):
     version: int = Field(sa_column=Column(Integer, nullable=False))
     accepted_at: str = Field(default="", sa_column=Column(String(40), nullable=False, default="", server_default=""))
     revoked_at: Optional[str] = Field(default=None, sa_column=Column(String(40), nullable=True))
+    first_accepted_at: Optional[str] = Field(default=None, sa_column=Column(String(40), nullable=True))
 
 
 class UserFollow(SQLModel, table=True):
@@ -120,6 +126,11 @@ class CommunityNotification(SQLModel, table=True):
     event_id: Optional[int] = Field(
         default=None,
         sa_column=Column(Integer, ForeignKey("community_event.id", ondelete="CASCADE"), nullable=True),
+    )
+    # Falha de post programado (N58): aponta para o programado.
+    scheduled_post_id: Optional[int] = Field(
+        default=None,
+        sa_column=Column(Integer, ForeignKey("scheduled_post.id", ondelete="CASCADE"), nullable=True),
     )
     creation_date: str = ""
     read_at: Optional[str] = Field(default=None, sa_column=Column(String(40), nullable=True))
@@ -181,6 +192,12 @@ class PersonRead(SQLModel):
     follower_count: Optional[int] = None
 
 
+class SuggestionRead(PersonRead):
+    """Pessoa sugerida + o único motivo (sem nomear quem ou qual espaço)."""
+
+    reason: Literal["followed_by_following", "new_member", "shared_space"]
+
+
 class MentionCandidate(SQLModel):
     user_uuid: str
     username: str
@@ -203,6 +220,9 @@ class NotificationRead(SQLModel):
     event_uuid: Optional[str] = None
     event_title: Optional[str] = None
     event_starts_at: Optional[str] = None
+    # Falha de post programado (N58).
+    scheduled_uuid: Optional[str] = None
+    scheduled_title: Optional[str] = None
 
 
 class FaithReactionState(SQLModel):
@@ -215,6 +235,12 @@ class FaithShareState(SQLModel):
     eligible: bool = False
     disabled_by_author: bool = False
     can_toggle: bool = False
+    # N59: a opção "leitura completa" ligada. Valor real só para o autor do
+    # post; para qualquer outra pessoa é sempre ``False``.
+    leitura_completa: bool = False
+    # N59 (§10.5): por que o autor não pode ligar a leitura completa
+    # ("AUTOR_NAO_ADULTO") ou None. Só para o autor; para os outros, None.
+    leitura_completa_bloqueio: Optional[str] = None
 
 
 class FaithReactionsRead(SQLModel):

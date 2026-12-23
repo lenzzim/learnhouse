@@ -392,10 +392,11 @@
     "try_again_in": "tente novamente em {{minutes}} min",
     "error_generic": "Algo deu errado. Por favor, tente novamente.",
     "sign_in": "Entrar",
-    "terms_text": "Ao continuar, concorda com os",
-    "terms_of_service": "Termos de serviço",
+    "terms_text": "Ao continuar, você concorda com os",
+    "terms_of_service": "Termos de uso",
     "and": "e a",
     "privacy_policy": "Política de privacidade",
+    "terms_suffix": "do Discipulei",
     "source_code": "Código-fonte",
     "image_title_forgot": "Redefina sua senha.",
     "image_subtitle_forgot": "Vamos ajudar você a voltar para sua conta rapidinho.",
@@ -959,7 +960,7 @@
     "sort_name": "Nome (A–Z)",
     "fixado": "Fixado",
     "audiencia": {
-      "open": "Aberto a todos",
+      "open": "Aberto a todos os membros",
       "members": "Só membros",
       "group": "Só {{grupos}}"
     },
@@ -968,7 +969,46 @@
     "sort_recent": "Mais recentes",
     "view_grid": "Ver em grade",
     "view_list": "Ver em lista",
-    "acoes_comunidade": "Ações da comunidade"
+    "acoes_comunidade": "Ações da comunidade",
+    "secoes": {
+      "comunidade": "Comunidade",
+      "discipulos": "Discípulos",
+      "homens_mulheres": "Homens e Mulheres",
+      "desafios": "Desafios"
+    },
+    "cores": {
+      "areia": "Areia",
+      "oliva": "Oliva",
+      "ceu": "Céu",
+      "terra": "Terra",
+      "vinho": "Vinho",
+      "mel": "Mel",
+      "pedra": "Pedra",
+      "musgo": "Musgo"
+    },
+    "icones": {
+      "book-open": "Livro aberto",
+      "heart-handshake": "Coração e mãos",
+      "message-circle-question": "Pergunta",
+      "sun": "Sol",
+      "users": "Pessoas",
+      "calendar": "Calendário",
+      "pen-line": "Caneta",
+      "church": "Igreja",
+      "flame": "Chama",
+      "sprout": "Broto",
+      "compass": "Bússola",
+      "library": "Biblioteca",
+      "scroll-text": "Pergaminho",
+      "mountain": "Montanha",
+      "star": "Estrela",
+      "trophy": "Troféu",
+      "flag": "Bandeira",
+      "hand-heart": "Mão e coração",
+      "lightbulb": "Lâmpada",
+      "megaphone": "Megafone"
+    },
+    "sort_ordem": "Ordem das áreas"
   },
   "podcasts": {
     "podcasts": "Podcasts",
@@ -2278,7 +2318,20 @@
             "description_placeholder": "Descreva sobre o que é esta comunidade",
             "public_label": "Comunidade Pública",
             "public_description": "Tornar esta comunidade visível para todos",
-            "characters_left": "{{count}} caracteres restantes"
+            "characters_left": "{{count}} caracteres restantes",
+            "area_title": "Organização da área",
+            "area_description": "Como a área aparece na lista da comunidade e na página de entrada.",
+            "secao_label": "Seção",
+            "secao_auto": "Automática (pelo acesso)",
+            "ordem_label": "Ordem",
+            "ordem_hint": "Menor vem antes. Em branco vai para o fim.",
+            "frase_label": "Frase",
+            "frase_placeholder": "Uma linha que explica a área",
+            "icone_label": "Ícone",
+            "cor_label": "Cor",
+            "nenhum": "Nenhum",
+            "nenhuma": "Nenhuma",
+            "capa_previa": "Prévia da capa padrão (vale quando não há imagem enviada)"
           },
           "toasts": {
             "updating": "Atualizando comunidade...",
@@ -7482,7 +7535,15 @@
       "so_membros": "A página Pessoas é só para membros desta comunidade. Entre na sua conta.",
       "nao_encontrada": "Esta pessoa não está na página Pessoas.",
       "posts_de": "Posts de {{nome}}",
-      "sem_posts": "Nenhum post público que você possa ler."
+      "sem_posts": "Nenhum post público que você possa ler.",
+      "sugeridas": {
+        "titulo": "Sugeridas para você",
+        "regiao": "Sugeridas para você",
+        "motivo_followed_by_following": "Alguém que pessoas que você segue também seguem",
+        "motivo_new_member": "Chegou há pouco por aqui",
+        "motivo_shared_space": "Vocês participam dos mesmos espaços",
+        "motivo_outro": "Pode ser alguém para conhecer"
+      }
     },
     "reacoes": {
       "rotulo": "Reações",
@@ -7676,6 +7737,13 @@
     "permitir": "Permitir compartilhar fora da comunidade",
     "permitir_ajuda": "Quem receber o link vê o título, seu nome e um trecho. O post completo só para quem entrar.",
     "erro_permissao": "Não foi possível mudar o compartilhamento.",
+    "leitura": {
+      "titulo": "Liberar leitura completa para quem não tem conta",
+      "ajuda": "Qualquer pessoa com o link vai ler o post inteiro.",
+      "erro_autor_nao_adulto": "Esta opção só está disponível para autores adultos.",
+      "erro_nao_compartilhavel": "Este post não pode ser compartilhado fora da comunidade.",
+      "erro": "Não foi possível mudar a leitura completa."
+    },
     "publico": {
       "rotulo": "Post da comunidade",
       "por": "por {{nome}}",
@@ -7683,7 +7751,11 @@
       "entrar": "Entrar",
       "criar_conta": "Criar conta",
       "logado_titulo": "Você já está na sua conta.",
-      "ler_completo": "Ler o post completo"
+      "ler_completo": "Ler o post completo",
+      "convite_comentar": "Entre ou crie sua conta para comentar",
+      "indisponivel_titulo": "Não deu para abrir agora",
+      "indisponivel_texto": "Muita gente abrindo ao mesmo tempo ou uma falha rápida do nosso lado. Tente de novo em instantes.",
+      "tentar_de_novo": "Tentar de novo"
     }
   },
   "agenda": {
@@ -7783,7 +7855,7 @@
       "regiao_obrigatoria": "Escolha a região do evento presencial.",
       "cidade": "Cidade",
       "bairro": "Bairro (opcional)",
-      "bairro_dica": "Aparece para todos, inclusive visitantes.",
+      "bairro_dica": "Aparece para quem entrou na conta.",
       "endereco": "Endereço exato",
       "endereco_dica": "Só quem confirmar \"Vou\" vê (e você, a Equipe e os admins).",
       "vagas": "Vagas (opcional)",
@@ -7974,5 +8046,227 @@
       "moderadores_ajuda": "Quem está neste grupo vê a fila, oculta conteúdo, avisa e remove pessoas. Os autores do blog não moderam por isso. Para incluir ou tirar alguém, edite o grupo em Usuários › Grupos."
     },
     "interacao_indisponivel": "Não é possível comentar ou reagir neste conteúdo."
+  },
+  "programados": {
+    "opcao": "Programar publicação",
+    "campo": "Publicar em (horário de Brasília)",
+    "dica": "Entre 5 minutos e 90 dias à frente.",
+    "erro": {
+      "cedo": "Escolha um horário pelo menos 5 minutos à frente.",
+      "longe": "Escolha um horário em até 90 dias.",
+      "invalido": "Horário inválido."
+    },
+    "toast": "Programado para {{data}} às {{hora}}",
+    "botao": "Programar",
+    "status": {
+      "pendente": "Aguardando",
+      "publicando": "Publicando",
+      "publicado": "Publicado",
+      "cancelado": "Cancelado",
+      "falhou": "Falhou",
+      "outro": "Desconhecido"
+    },
+    "lista": {
+      "titulo": "Programados",
+      "vazio": "Você não tem posts programados. Ao criar um post, marque “Programar publicação”, escolha o horário e ele sai sozinho.",
+      "carregando": "Carregando seus programados…",
+      "erro": "Não foi possível carregar seus programados.",
+      "mostrar_encerrados": "Mostrar encerrados",
+      "filtro_espaco": "Só do espaço: {{espaco}}",
+      "limpar_filtro": "Ver todos",
+      "quando": "{{data}} às {{hora}}",
+      "aviso": "Aviso",
+      "sem_titulo": "Post do Caderno",
+      "motivo": "Motivo: {{motivo}}",
+      "editar": "Editar",
+      "cancelar": "Cancelar",
+      "confirmar_cancelar": "Cancelar este programado",
+      "confirmar_dica": "Ele não será publicado. Isso não pode ser desfeito.",
+      "voltar": "Voltar",
+      "campo_titulo": "Título",
+      "campo_texto": "Texto",
+      "dica_texto": "Edite o texto atual; formatação e imagens são mantidas.",
+      "salvar": "Salvar",
+      "salvo": "Programado atualizado",
+      "cancelado": "Programado cancelado",
+      "erro_editar": "Não foi possível salvar as mudanças.",
+      "erro_cancelar": "Não foi possível cancelar.",
+      "meus": "Meus programados"
+    }
+  },
+  "aviso": {
+    "rotulo": "Publicar como aviso (fixa e notifica todos os membros)",
+    "limite": "Até 3 avisos por espaço por dia.",
+    "botao": "Publicar aviso",
+    "publicado": "Aviso publicado"
+  },
+  "notificacao": {
+    "aviso": "Novo aviso em {{espaco}}",
+    "aviso_generico": "Novo aviso no seu espaço",
+    "programado_falhou": "Seu post programado “{{titulo}}” não foi publicado"
+  },
+  "assistentes": {
+    "titulo": "Assistentes conectados",
+    "indisponivel": "Assistentes conectados não estão disponíveis no momento.",
+    "area": {
+      "caderno": "Ler o seu Caderno",
+      "meus_posts": "Ver os seus posts",
+      "publicar": "Publicar posts em seu nome",
+      "avisos": "Publicar avisos em seu nome"
+    },
+    "aviso_caderno": "Atenção: ao liberar o Caderno, as suas anotações são lidas pelo assistente e vão para o serviço de IA que você escolheu, fora do Discipulei. Libere só se você aceita isso.",
+    "inelegivel": "Para conectar um assistente é preciso ser adulto, ter aceitado o termo da comunidade e ser membro. Você ainda não cumpre esses requisitos.",
+    "estado": {
+      "ativa": "Conectado",
+      "desconectada": "Desconectado"
+    },
+    "conectar": {
+      "titulo": "Conectar um assistente",
+      "apresenta": "{{nome}} se apresenta como um assistente e quer acessar sua conta",
+      "retorno": "Endereço de retorno",
+      "retorno_dica": "Depois de decidir, você volta para este endereço. Confira se é o que você espera.",
+      "aviso_nome": "O nome acima foi informado pelo próprio assistente. O Discipulei não confirma quem ele é.",
+      "escolha": "O que ele pode fazer",
+      "escolha_dica": "Nada vem marcado. Marque só o que você quer liberar.",
+      "permitir": "Permitir",
+      "cancelar": "Cancelar",
+      "enviando": "Aguarde…",
+      "rascunho": "Texto em revisão",
+      "carregando": "Carregando o pedido…",
+      "erro_pedido": "Pedido não encontrado ou vencido. Volte ao assistente e tente de novo.",
+      "erro_aprovar": "Não foi possível concluir. Tente de novo.",
+      "erro_destino": "O endereço de retorno do assistente não é seguro. Nada foi aberto.",
+      "sem_pedido": "Esta página abre a partir do seu assistente. Volte a ele e peça para conectar.",
+      "entrar": "Entre na sua conta para continuar."
+    },
+    "lista": {
+      "vazio": "Nenhum assistente conectado ainda.",
+      "como": "Para conectar, abra o seu assistente de IA, adicione um conector MCP e cole este endereço:",
+      "outro": "Para conectar outro assistente, use este endereço:",
+      "endereco": "Endereço da MCP",
+      "copiar": "Copiar",
+      "copiado": "Endereço copiado",
+      "erro_copiar": "Não foi possível copiar. Selecione e copie o endereço.",
+      "conectado_em": "Conectado em {{data}}",
+      "ultimo_uso": "Último uso: {{data}}",
+      "nunca_usou": "Ainda não foi usado",
+      "areas": "Permissões",
+      "desconectar": "Desconectar",
+      "confirmar": "Sim, desconectar",
+      "confirmar_dica": "O assistente perde o acesso na hora. Você pode conectar de novo depois.",
+      "voltar": "Voltar",
+      "desconectado": "Assistente desconectado",
+      "erro": "Não foi possível carregar os assistentes.",
+      "erro_desconectar": "Não foi possível desconectar. Tente de novo."
+    }
+  },
+  "entrada": {
+    "rotulo": "Comunidade cristã",
+    "titulo": "O Discipulei é um lugar para ler a Bíblia, escrever o que Deus fala e caminhar junto com outros discípulos.",
+    "descricao": "As conversas da comunidade são para quem tem conta. Entre ou crie a sua para ler, publicar e orar junto.",
+    "entrar": "Entrar",
+    "criar_conta": "Criar conta",
+    "areas_titulo": "Áreas da comunidade",
+    "areas_descricao": "Cada área tem um assunto. Entre para ver as conversas.",
+    "convite_fim": "Pronto para participar?",
+    "sessao_titulo": "Não foi possível renovar sua sessão",
+    "sessao_descricao": "Entre de novo para continuar de onde parou."
+  },
+  "legal": {
+    "titulo_termos": "Termos de uso",
+    "titulo_privacidade": "Política de privacidade",
+    "versao_vigente": "Versão {versao} · em vigor desde {data}",
+    "voltar": "Voltar ao Discipulei",
+    "portao": {
+      "titulo": "Antes de continuar",
+      "corpo": "O Discipulei tem termos de uso e política de privacidade próprios. Leia e aceite para usar a comunidade e o Caderno.",
+      "aceitar": "Aceitar e continuar",
+      "enviando": "Enviando…",
+      "agora_nao": "Agora não",
+      "sair": "Sair",
+      "erro": "Não foi possível registrar o aceite. Tente de novo."
+    },
+    "bloqueio": {
+      "titulo": "Sua conta está pausada",
+      "corpo": "Pela data de nascimento informada, você ainda não tem 16 anos, a idade mínima para usar o Discipulei. Sua conta e suas notas ficam guardadas e voltam a funcionar quando você fizer 16 anos. Se preferir, você pode pedir a exclusão da conta.",
+      "pedir_exclusao": "Pedir exclusão da minha conta",
+      "sair": "Sair"
+    },
+    "campos": {
+      "nascimento": "Mês e ano de nascimento",
+      "nascimento_ajuda": "Você precisa ter 16 anos ou mais.",
+      "aceite": "Li e aceito os {termos} e a {privacidade}.",
+      "fe": "Autorizo o Discipulei a tratar dados sobre a minha fé — o que escrevo em notas, posts e desafios — para o app funcionar. É um dado sensível pela LGPD (art. 11). Sem essa autorização não é possível usar o app.",
+      "selecione": "Selecione"
+    },
+    "erros": {
+      "mes_obrigatorio": "Informe o mês e o ano de nascimento.",
+      "menor_16": "É preciso ter 16 anos ou mais para usar o Discipulei.",
+      "aceite_obrigatorio": "Aceite os Termos de uso e a Política de privacidade para continuar.",
+      "fe_obrigatoria": "Sem a autorização para tratar dados sobre fé não é possível usar o app.",
+      "terms_acceptance_required": "É preciso aceitar os Termos de uso e a Política de privacidade vigentes.",
+      "account_blocked_age": "Esta conta está bloqueada por não atingir a idade mínima de 16 anos.",
+      "terms_version_outdated": "Os termos mudaram. Recarregue a página e aceite a versão atual.",
+      "faith_consent_required": "A autorização para tratar dados sobre fé é obrigatória.",
+      "birth_month_required": "Informe o mês e o ano de nascimento.",
+      "under_min_age": "É preciso ter 16 anos ou mais para criar uma conta.",
+      "deletion_forbidden": "Você não tem permissão para concluir esta exclusão.",
+      "deletion_not_pending": "Este pedido de exclusão não está mais pendente.",
+      "deletion_confirmation_mismatch": "O nome de usuário digitado não confere.",
+      "deletion_request_not_found": "Pedido de exclusão não encontrado.",
+      "user_not_found": "Usuário não encontrado."
+    },
+    "exclusao": {
+      "titulo": "Excluir minha conta",
+      "texto": "O pedido é analisado por um administrador. Quando concluído, apagamos tudo o que é seu: notas, posts, comentários, reações, imagens e perfil. Isso não pode ser desfeito.",
+      "pedir": "Pedir exclusão da minha conta",
+      "enviado_em": "Pedido enviado em {{data}}.",
+      "cancelar": "Cancelar pedido",
+      "dialogo_titulo": "Pedir exclusão da conta",
+      "confirmar": "Enviar pedido",
+      "voltar": "Voltar",
+      "enviando": "Enviando…",
+      "pedido_enviado": "Pedido de exclusão enviado.",
+      "pedido_cancelado": "Pedido de exclusão cancelado.",
+      "erro": "Não foi possível concluir a ação. Tente de novo.",
+      "carregando": "Carregando…",
+      "entrar": "Entrar para pedir",
+      "sem_acesso": "Sem acesso à conta? Escreva para [DONO: e-mail de contato].",
+      "prazo": "O prazo para concluir a exclusão é de [DONO: prazo da exclusão — proposta 15 dias].",
+      "como_funciona": "Como funciona",
+      "passo_1": "Entre na sua conta e peça a exclusão. Você pode cancelar o pedido enquanto ele não for concluído.",
+      "passo_2": "Um administrador da organização analisa o pedido.",
+      "passo_3": "Ao concluir, apagamos tudo o que é seu: notas, posts, comentários, reações, imagens e perfil. Isso não pode ser desfeito.",
+      "descricao_pagina": "Como pedir a exclusão da sua conta e dos seus dados no Discipulei."
+    },
+    "admin": {
+      "titulo": "Pedidos de exclusão",
+      "descricao": "Pessoas que pediram para apagar a conta. Concluir apaga tudo o que é delas e não pode ser desfeito.",
+      "abas": {
+        "pending": "Pendentes",
+        "done": "Concluídos",
+        "canceled": "Cancelados"
+      },
+      "vazio_pending": "Nenhum pedido pendente.",
+      "vazio_done": "Nenhum pedido concluído.",
+      "vazio_canceled": "Nenhum pedido cancelado.",
+      "pedido_em": "Pedido em {{data}}",
+      "concluido_em": "Concluído em {{data}}",
+      "cancelado_em": "Cancelado em {{data}}",
+      "concluir": "Concluir exclusão",
+      "dialogo_titulo": "Concluir exclusão de {{nome}}",
+      "aviso": "Isso apaga tudo o que é dessa pessoa e não pode ser desfeito.",
+      "digite": "Digite {{username}} para confirmar",
+      "confirmar": "Apagar tudo e concluir",
+      "cancelar": "Cancelar",
+      "concluindo": "Concluindo…",
+      "feito": "Exclusão concluída.",
+      "erro": "Não foi possível concluir a exclusão. Tente de novo.",
+      "erro_carregar": "Não foi possível carregar os pedidos.",
+      "sem_permissao": "Só administradores da organização veem esta fila.",
+      "paginas": "Páginas",
+      "anterior": "Anterior",
+      "proxima": "Próxima"
+    }
   }
 }

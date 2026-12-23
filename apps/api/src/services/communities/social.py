@@ -46,6 +46,7 @@ from src.db.communities.social import (
     FAITH_REACTIONS,
     NOTIFICATION_MENTION,
     NOTIFICATION_MODERATION_WARNING,
+    NOTIFICATION_PROGRAMADO_FALHOU,
     PROFILE_BIO_MAX,
     CommunityNotification,
     CommunityProfile,
@@ -60,6 +61,8 @@ from src.db.communities.social import (
     UserFollow,
 )
 from src.db.communities.discussion_votes import DiscussionVote
+from src.db.communities.programados import ScheduledPost
+from src.db.notes import Note
 from src.db.organizations import Organization
 from src.db.user_organizations import UserOrganization
 from src.db.usergroup_resources import UserGroupResource
@@ -370,6 +373,20 @@ async def update_my_profile(db: AsyncSession, current_user: CurrentUser, org_id:
 # ---------------------------------------------------------------------------
 
 
+BUSCA_MAX_TERMOS = 4
+BUSCA_MAX_TAMANHO = 60
+
+
+def _filtro_busca(q: str) -> List[str]:
+    """Termos da busca: minúsculos, até 4 termos de até 60 caracteres, com
+    ``%``, ``_`` e ``\\`` escapados (usar com ``escape="\\\\"``)."""
+    termos = []
+    for raw in (q or "").lower().split()[:BUSCA_MAX_TERMOS]:
+        t = raw[:BUSCA_MAX_TAMANHO]
+        termos.append(t.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_"))
+    return termos
+
+
 async def list_people(
     db: AsyncSession,
     current_user: CurrentUser,
@@ -402,12 +419,12 @@ async def list_people(
     hidden_people = await relation_ids(db, viewer_id, org_id)
     if hidden_people:
         stmt = stmt.where(User.id.not_in(hidden_people))  # type: ignore[union-attr]
-    if q and q.strip():
-        like = f"%{q.strip().lower()[:60]}%"
+    for term in _filtro_busca(q or ""):
+        like = f"%{term}%"
         stmt = stmt.where(or_(
-            func.lower(User.username).like(like),
-            func.lower(User.first_name).like(like),
-            func.lower(User.last_name).like(like),
+            func.lower(User.username).like(like, escape="\\"),
+            func.lower(User.first_name).like(like, escape="\\"),
+            func.lower(User.last_name).like(like, escape="\\"),
         ))
     following = await _following_ids(db, viewer_id, org_id)
     if only_following:
@@ -824,6 +841,13 @@ async def _notifications_query(request, db, current_user, org_id):
             CommunityNotification.event_id.is_not(None),  # type: ignore[union-attr]
             # Aviso da moderação (N53, A6): não aponta para post nenhum.
             CommunityNotification.kind == NOTIFICATION_MODERATION_WARNING,
+            # Falha de post programado (N58): só do próprio autor.
+            and_(
+                CommunityNotification.kind == NOTIFICATION_PROGRAMADO_FALHOU,
+                CommunityNotification.scheduled_post_id.in_(  # type: ignore[union-attr]
+                    select(ScheduledPost.id).where(ScheduledPost.author_id == viewer_id)
+                ),
+            ),
         ),
     )
     return viewer_id, base
@@ -858,8 +882,31 @@ async def list_notifications(request, db, current_user, org_id: int, limit: int 
     comments = dict((await db.execute(
         select(DiscussionComment.id, DiscussionComment.comment_uuid).where(DiscussionComment.id.in_(comment_ids))  # type: ignore[attr-defined]
     )).all()) if comment_ids else {}
+    scheduled_ids = {n.scheduled_post_id for n in rows if n.scheduled_post_id}
+    scheduled = {
+        sp.id: (sp, note_title) for sp, note_title in (await db.execute(
+            select(ScheduledPost, Note.title)
+            .outerjoin(Note, Note.id == ScheduledPost.note_id)
+            .where(ScheduledPost.id.in_(scheduled_ids))  # type: ignore[union-attr]
+        )).all()
+    } if scheduled_ids else {}
     out = []
     for n in rows:
+        if n.kind == NOTIFICATION_PROGRAMADO_FALHOU:
+            pair = scheduled.get(n.scheduled_post_id)
+            if not pair:
+                continue
+            sp, note_title = pair
+            out.append(NotificationRead(
+                notification_uuid=n.notification_uuid,
+                kind=n.kind,
+                creation_date=n.creation_date,
+                read=n.read_at is not None,
+                scheduled_uuid=sp.scheduled_uuid,
+                # Programado de nota guarda o título vazio: vale o da nota.
+                scheduled_title=sp.title or note_title or "",
+            ))
+            continue
         if n.event_id:
             ev = events.get(n.event_id)
             if not ev:
@@ -1004,12 +1051,21 @@ async def get_faith_reactions(request, db, current_user, discussion_uuid: str) -
     # v5: salvo por mim e compartilhamento (N44).
     from src.db.communities.social import FaithShareState
     from src.services.communities.membros import is_saved
-    from src.services.communities.publicacao import discussion_share_eligible
+    from src.services.communities.publicacao import author_is_adult, discussion_share_eligible
 
+    is_author = bool(viewer_id) and viewer_id == d.author_id
+    # N59 (§10.5): a tela esconde a opção do autor menor e diz o motivo. Mesma
+    # regra do PUT /leitura-completa; nunca calculado para quem não é o autor.
+    bloqueio = None
+    if is_author and not await author_is_adult(db, d):
+        bloqueio = "AUTOR_NAO_ADULTO"
     share = FaithShareState(
         eligible=await discussion_share_eligible(db, d, _c),
         disabled_by_author=bool(d.share_disabled),
-        can_toggle=bool(viewer_id) and viewer_id == d.author_id,
+        can_toggle=is_author,
+        # N59: só o autor vê se liberou a leitura completa.
+        leitura_completa=is_author and bool(d.leitura_completa_publica),
+        leitura_completa_bloqueio=bloqueio,
     )
     return FaithReactionsRead(
         discussion=disc,

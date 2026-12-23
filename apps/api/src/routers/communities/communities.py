@@ -19,6 +19,7 @@ from src.services.communities.communities import (
     unlink_community_from_course,
     get_community_user_rights,
 )
+from src.services.communities.areas import AreaVitrine, listar_vitrine
 from src.services.communities.desafio import DesafioAtualRead, get_current_challenge
 from src.services.communities.thumbnails import upload_community_thumbnail
 from src.db.communities.communities import Community
@@ -145,6 +146,25 @@ async def api_get_communities_by_org(
     return await get_communities_by_org(
         request, org_id, current_user, db_session, page, limit
     )
+
+
+@router.get(
+    "/org/{org_id}/vitrine",
+    response_model=List[AreaVitrine],
+    summary="Vitrine pública das áreas abertas (sem login)",
+    description="Metadados das áreas abertas a todo membro, para a página de entrada. Nunca devolve conteúdo.",
+)
+async def api_get_vitrine(
+    request: Request,
+    org_id: int,
+    db_session: AsyncSession = Depends(get_db_session),
+) -> List[AreaVitrine]:
+    from src.services.communities import membros
+    from src.services.security.rate_limiting import get_client_ip
+
+    # Mesmo critério do /compartilhado: IP do visitante via get_client_ip.
+    membros._throttle_or_429(f"vitrine:{get_client_ip(request)}", 120, 60)
+    return await listar_vitrine(db_session, org_id)
 
 
 @router.get(

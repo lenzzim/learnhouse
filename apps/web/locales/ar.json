@@ -396,6 +396,7 @@
     "terms_of_service": "شروط الخدمة",
     "and": "و",
     "privacy_policy": "سياسة الخصوصية",
+    "terms_suffix": "",
     "source_code": "Source code",
     "image_title_forgot": "أعد تعيين كلمة مرورك.",
     "image_subtitle_forgot": "سنساعدك على العودة إلى حسابك في لمح البصر.",
@@ -969,7 +970,7 @@
     "sort_name": "الاسم (أ–ي)",
     "fixado": "مثبّت",
     "audiencia": {
-      "open": "مفتوح للجميع",
+      "open": "مفتوح لجميع الأعضاء",
       "members": "للأعضاء فقط",
       "group": "فقط {{grupos}}"
     },
@@ -7772,7 +7773,7 @@
       "regiao_obrigatoria": "اختر منطقة الحدث الحضوري.",
       "cidade": "المدينة",
       "bairro": "الحي (اختياري)",
-      "bairro_dica": "يظهر للجميع، بما في ذلك الزوار.",
+      "bairro_dica": "يظهر لمن سجّل الدخول.",
       "endereco": "العنوان الدقيق",
       "endereco_dica": "لا يراه إلا من يختار \"سأحضر\" (وأنت والفريق والمشرفون).",
       "vagas": "الأماكن (اختياري)",

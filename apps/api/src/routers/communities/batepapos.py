@@ -2,10 +2,13 @@
 
 Montadas em ``/agenda`` e, por compatibilidade, também em ``/batepapos``.
 
-A agenda é aberta (visitante vê título, tipo, região, cidade, data e quem
-organiza), mas o endereço exato e o link online só vão para quem respondeu
-"Vou", para quem criou e para admins/Equipe, também no ``.ics``. As regras
-ficam em ``src/services/communities/batepapos.py`` e ``agenda.py``.
+N59: a agenda fecha junto com a comunidade (decisão do dono, 22/12). O
+visitante (sem login) recebe lista vazia e 404 no evento e no ``.ics``; só as
+regiões (nomes) e o feed pessoal por token seguem como estão. Quem está logado
+vê título, tipo, região, cidade, data e quem organiza, mas o endereço exato e o
+link online só vão para quem respondeu "Vou", para quem criou e para
+admins/Equipe, também no ``.ics``. As regras ficam em
+``src/services/communities/batepapos.py`` e ``agenda.py``.
 """
 
 from typing import List, Optional

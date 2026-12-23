@@ -26,6 +26,7 @@ from src.db.communities.membros import (
 from src.db.users import PublicUser
 from src.security.auth import get_current_user
 from src.services.communities import membros
+from src.services.security.rate_limiting import get_client_ip
 
 router = APIRouter()
 
@@ -134,6 +135,19 @@ async def api_share_toggle(
     return await membros.set_share_enabled(request, db_session, current_user, discussion_uuid, data.enabled)
 
 
+@router.put(
+    "/discussions/{discussion_uuid}/leitura-completa",
+    summary="Liberar/fechar a leitura completa do link público (autor adulto)",
+)
+async def api_leitura_completa_toggle(
+    discussion_uuid: str,
+    data: ShareToggle,
+    current_user: PublicUser = Depends(get_current_user),
+    db_session: AsyncSession = Depends(get_db_session),
+):
+    return await membros.set_leitura_completa(db_session, current_user, discussion_uuid, data.enabled)
+
+
 @router.get(
     "/compartilhado/{discussion_uuid}", response_model=SharedPostRead,
     summary="Prévia pública de um post compartilhável (sem login)",
@@ -144,6 +158,7 @@ async def api_shared_post(
     org_id: int = Query(...),
     db_session: AsyncSession = Depends(get_db_session),
 ):
-    ip = request.client.host if request.client else "anon"
-    membros._throttle_or_429(f"shared_post:{ip}", 120, 60)
+    # O /p/ e o /api/og chamam pelo servidor Next, que repassa o IP do
+    # visitante; get_client_ip só confia nele vindo de endereço local (proxy).
+    membros._throttle_or_429(f"shared_post:{get_client_ip(request)}", 120, 60)
     return await membros.get_shared_post(db_session, org_id, discussion_uuid)

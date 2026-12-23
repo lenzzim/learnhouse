@@ -49,6 +49,7 @@ dependencies = [
     "pgvector==0.5.0",
     "pypdf==6.16.2",
     "regex==2026.9.3",
+    "mcp==2.4.0",
 ]
 
 [tool.ruff]

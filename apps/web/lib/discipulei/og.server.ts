@@ -4,9 +4,11 @@ import { getServerCanonicalUrl } from '@/lib/seo/utils.server'
 /**
  * Prévia de link (Open Graph) da comunidade (Discipulei, item 3.4).
  *
- * A imagem sai de /api/og, que busca o conteúdo como visitante: o que não for
- * público vira a imagem genérica. Aqui só montamos a URL absoluta e o bloco de
- * metadados. Server-only (usa next/headers).
+ * A imagem sai de /api/og, que só lê rotas públicas sem conteúdo (N59): a
+ * vitrine para o nome da área e o /compartilhado para o título do post. O
+ * resto vira a imagem genérica. Aqui só montamos a URL absoluta (com a org em
+ * `o`, que /api/og precisa para essas rotas) e o bloco de metadados.
+ * Server-only (usa next/headers).
  */
 export type TipoOg =
   | { tipo: 'generico' }
@@ -19,6 +21,7 @@ const curto = (uuid: string, prefixo: string) => uuid.replace(prefixo, '')
 export async function urlImagemOg(orgslug: string, alvo: TipoOg): Promise<string> {
   const p = new URLSearchParams()
   if (alvo.tipo !== 'generico') p.set('tipo', alvo.tipo)
+  if (alvo.tipo === 'espaco' || alvo.tipo === 'discussao') p.set('o', orgslug)
   if (alvo.tipo === 'espaco') p.set('c', curto(alvo.comunidade, 'community_'))
   if (alvo.tipo === 'discussao') {
     p.set('c', curto(alvo.comunidade, 'community_'))

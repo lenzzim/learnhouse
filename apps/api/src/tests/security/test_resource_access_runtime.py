@@ -112,14 +112,16 @@ class TestResourceAccessRuntime:
 
     @pytest.mark.asyncio
     async def test_check_access_community_public_read_for_anonymous_user(self, mock_request, session, anonymous_user):
+        # N59: comunidade só com login — nem a pública abre para o visitante.
         checker = self._checker(mock_request, session, anonymous_user)
         community = SimpleNamespace(community_uuid="community_1", public=True, org_id=1)
         session.execute.return_value.scalars.return_value.first.return_value = community
 
         decision = await checker.check_access("community_1", AccessAction.READ)
 
-        assert decision.allowed is True
-        assert decision.via_public is True
+        assert decision.allowed is False
+        assert decision.via_public is False
+        assert "requires login" in decision.reason.lower()
 
     @pytest.mark.asyncio
     async def test_check_access_authenticated_user_community_public_view(self, mock_request, session, public_user):
@@ -143,7 +145,7 @@ class TestResourceAccessRuntime:
         decision = await checker.check_access("community_4", AccessAction.READ)
 
         assert decision.allowed is False
-        assert "not public" in decision.reason.lower()
+        assert "requires login" in decision.reason.lower()
 
     @pytest.mark.asyncio
     async def test_check_access_community_private_read_for_anonymous_user(self, mock_request, session, anonymous_user):
@@ -154,7 +156,7 @@ class TestResourceAccessRuntime:
         decision = await checker.check_access("community_2", AccessAction.READ)
 
         assert decision.allowed is False
-        assert "not public" in decision.reason.lower()
+        assert "requires login" in decision.reason.lower()
 
     @pytest.mark.asyncio
     async def test_public_view_authorship_admin_role_and_usergroup_paths(self, mock_request, session, public_user):

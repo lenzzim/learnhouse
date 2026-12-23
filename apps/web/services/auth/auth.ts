@@ -217,6 +217,10 @@ interface NewAccountBody {
   // Cloudflare Turnstile token collected by the signup form. Optional so OSS /
   // Turnstile-disabled deployments keep working.
   turnstileToken?: string | null
+  birth_month?: string
+  terms_version?: number
+  privacy_version?: number
+  faith_consent?: boolean
 }
 
 // Signup goes through the same-origin gateway (app/api/signup/route.ts), which

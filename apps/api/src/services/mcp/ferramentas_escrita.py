@@ -1,0 +1,511 @@
+"""Ferramentas MCP de escrita: publicar, agendar, editar, avisos e imagens (N58, parte 2, Task 7).
+
+Toda escrita passa pelos mesmos serviços da tela (``agendar_post``,
+``editar_programado``, ``cancelar_programado``, ``update_discussion``), com o
+``Request`` de sistema do publicador, e como a própria pessoa que conectou o
+assistente. Cada ferramenta abre uma sessão, chama :func:`contexto` com as áreas
+exigidas, confere o limite diário (dia de Brasília no momento da chamada) e, ao
+concluir, chama :func:`registrar_acao`.
+
+``HTTPException`` de serviço (em inglês, ou com ``detail`` em dicionário) nunca
+chega ao cliente: vira :class:`RecusaMcp` com mensagem em português. O texto chega
+em Markdown e vira o JSON do editor (:func:`markdown_para_tiptap`). Imagem chega em
+base64 (png, jpeg ou webp, até 5 MB) e nunca é registrada em log.
+"""
+
+import logging
+from contextlib import contextmanager
+from datetime import datetime
+from typing import Any, Iterator, Optional
+
+from fastapi import HTTPException
+from sqlmodel import select
+
+from src.db.communities.communities import Community
+from src.db.communities.discussions import DISCUSSION_VISIBILITY_PUBLIC, Discussion, DiscussionUpdate
+from src.db.communities.programados import (
+    FUSO,
+    STATUS_PENDENTE,
+    SOURCE_NOTA,
+    ScheduledPost,
+    ScheduledPostCreate,
+    ScheduledPostRead,
+    ScheduledPostUpdate,
+    VIA_MCP,
+)
+from src.db.notes import Note, NoteAttachment
+from src.security.rbac import AccessAction, check_resource_access
+from src.services.communities import programados as servico_programados
+from src.services.communities.discussions import edicoes_restantes, update_discussion
+from src.services.communities.moderation import validate_discussion_content
+from src.services.communities.publicacao import eh_lider_do_espaco, ensure_can_post
+from src.services.communities.publicador import request_de_sistema
+from src.services.legal.portao import check_legal_access
+from src.services.mcp import imagens
+from src.services.mcp.config import (
+    ESCOPO_AVISOS,
+    ESCOPO_CADERNO,
+    ESCOPO_POSTS_MEUS,
+    ESCOPO_PUBLICAR,
+    LIMITE_IMAGENS_DIA,
+    LIMITE_PUBLICACOES_DIA,
+)
+from src.services.mcp.ferramentas_leitura import MSG_FALHA, MSG_NOTA, MSG_POST
+from src.services.mcp.markdown_tiptap import markdown_para_tiptap
+from src.services.mcp.servidor import (
+    ContextoMcp,
+    RecusaMcp,
+    acoes_no_dia,
+    contexto,
+    exigir_alguma,
+    ferramenta,
+    registrar_acao,
+    sessao,
+)
+
+from zoneinfo import ZoneInfo
+
+logger = logging.getLogger(__name__)
+
+MSG_LIMITE_DIA = "Limite diário do assistente atingido; tente amanhã ou use o app"
+MSG_ESPACO = "Espaço não encontrado"
+MSG_PROGRAMADO = "Agendamento não encontrado"
+MSG_SO_LIDER = "Só líderes deste espaço publicam avisos"
+MSG_LIMITE_EDICOES = "Limite de edições deste post atingido"
+MSG_AVISO_NOTA = "Este programado deixou de acompanhar a nota e vai sair com o texto revisado."
+MSG_NADA_A_EDITAR = "Informe o que mudar: título, texto ou imagem."
+MSG_SO_PENDENTE_IMAGEM = "Só dá para anexar imagem a um agendamento pendente"
+
+ACOES_PUBLICACAO = ("publicar", "agendar", "aviso")
+ACOES_IMAGEM = ("imagem",)
+
+_TZ = ZoneInfo(FUSO)
+
+# Mensagens dos serviços do site (inglês) e códigos de recusa, em português.
+_TRADUCAO_TEXTO = {
+    "Community not found": MSG_ESPACO,
+    "Note not found": MSG_NOTA,
+    "Scheduled post not found": MSG_PROGRAMADO,
+    "Discussion not found": MSG_POST,
+    "Only members of this organization can post here": "Só membros da organização publicam neste espaço",
+}
+_TRADUCAO_CODIGO = {
+    "EDIT_LIMIT_REACHED": MSG_LIMITE_EDICOES,
+    "COMMUNITY_POST_RESTRICTED": "Só os autores deste espaço publicam aqui",
+    "MODERATION_EMAIL_UNVERIFIED": "Confirme seu e-mail antes de publicar neste espaço",
+    "MODERATION_ACCOUNT_TOO_NEW": "Sua conta é nova demais para publicar neste espaço",
+    "MODERATION_SLOW_MODE": "O modo lento está ligado neste espaço: espere um pouco e tente de novo",
+    "MODERATION_DAILY_LIMIT": "Limite diário de posts deste espaço atingido",
+    "MODERATION_TOO_SHORT": "O texto é curto demais para este espaço",
+    "MODERATION_TOO_LONG": "O texto é longo demais para este espaço",
+    "MODERATION_LINKS_BLOCKED": "Links não são permitidos neste espaço",
+    "MODERATION_BLOCKED": "O texto tem conteúdo que este espaço não permite",
+}
+# Mensagens em português do próprio código do Discipulei sem acento.
+_PREFIXOS_PT = ("Agende", "Informe", "Limite", "Horario", "Apenas")
+
+
+def _parece_portugues(texto: str) -> bool:
+    return any(ord(c) > 127 for c in texto) or texto.startswith(_PREFIXOS_PT)
+
+
+def _mensagem(exc: HTTPException, nao_encontrado: str) -> str:
+    detalhe = exc.detail
+    if isinstance(detalhe, dict):
+        codigo = detalhe.get("code")
+        if codigo in _TRADUCAO_CODIGO:
+            return _TRADUCAO_CODIGO[codigo]
+        detalhe = detalhe.get("message")
+    if isinstance(detalhe, str) and detalhe:
+        if detalhe in _TRADUCAO_TEXTO:
+            return _TRADUCAO_TEXTO[detalhe]
+        if _parece_portugues(detalhe):
+            return detalhe[0].upper() + detalhe[1:]
+    if exc.status_code == 404:
+        return nao_encontrado
+    if exc.status_code == 400:
+        return "Conteúdo recusado pela moderação"
+    if exc.status_code in (401, 403):
+        return "Você não tem permissão para fazer isso agora"
+    return MSG_FALHA
+
+
+@contextmanager
+def _recusando(nao_encontrado: str) -> Iterator[None]:
+    """Converte ``HTTPException`` de serviço do site em recusa em português."""
+    try:
+        yield
+    except HTTPException as exc:
+        raise RecusaMcp(_mensagem(exc, nao_encontrado)) from None
+
+
+def _tiptap(texto: str) -> str:
+    try:
+        return markdown_para_tiptap(texto or "")
+    except ValueError as exc:
+        raise RecusaMcp(str(exc)) from None
+
+
+def _dados_da_imagem(imagem_base64: str, tipo: Optional[str]) -> bytes:
+    try:
+        return imagens.validar_imagem(imagem_base64, tipo or "")
+    except ValueError as exc:
+        raise RecusaMcp(str(exc)) from None
+
+
+async def _conferir_limite(db, ctx: ContextoMcp, acoes: tuple[str, ...], maximo: int) -> None:
+    hoje = datetime.now(_TZ).date()
+    if await acoes_no_dia(db, ctx.user_id, acoes, hoje) >= maximo:
+        raise RecusaMcp(MSG_LIMITE_DIA)
+
+
+async def _espaco(db, ctx: ContextoMcp, espaco: str) -> Community:
+    comunidade = (
+        await db.execute(
+            select(Community).where(Community.community_uuid == espaco, Community.org_id == ctx.org_id)
+        )
+    ).scalars().first()
+    if comunidade is None:
+        raise RecusaMcp(MSG_ESPACO)
+    return comunidade
+
+
+async def _exigir_aceite(db, ctx: ContextoMcp) -> None:
+    """N60: escrever na comunidade exige o aceite vigente dos termos (a mesma
+    trava das rotas do site). A recusa vem em português do próprio portão."""
+    with _recusando(MSG_FALHA):
+        await check_legal_access(db, ctx.user_id, scope="write")
+
+
+async def _contexto_de_programados(db) -> ContextoMcp:
+    """Gerir agendamentos: área Publicar (posts) ou Avisos (avisos); cada linha confere a sua."""
+    ctx = await contexto(db)
+    exigir_alguma(ctx, ESCOPO_PUBLICAR, ESCOPO_AVISOS)
+    await _exigir_aceite(db, ctx)
+    return ctx
+
+
+def _escopo_do_programado(is_aviso: bool) -> str:
+    """Área que gere um agendamento: aviso (fixado, notifica) só com Avisos."""
+    return ESCOPO_AVISOS if is_aviso else ESCOPO_PUBLICAR
+
+
+async def _meu_programado(db, ctx: ContextoMcp, programado: str) -> ScheduledPost:
+    linha = (
+        await db.execute(
+            select(ScheduledPost).where(
+                ScheduledPost.scheduled_uuid == programado,
+                ScheduledPost.author_id == ctx.user_id,
+                ScheduledPost.org_id == ctx.org_id,
+            )
+        )
+    ).scalars().first()
+    # Sem a área que gere esta linha, a resposta é a mesma de um agendamento que não existe.
+    if linha is None or _escopo_do_programado(bool(linha.is_aviso)) not in ctx.escopos:
+        raise RecusaMcp(MSG_PROGRAMADO)
+    return linha
+
+
+async def _arquivo_em_uso(db, chave: str) -> bool:
+    """Se algum anexo gravado aponta para o arquivo ``chave`` (na dúvida, sim: melhor órfão que post quebrado)."""
+    try:
+        return (
+            await db.execute(select(NoteAttachment.id).where(NoteAttachment.storage_key == chave))
+        ).first() is not None
+    except Exception:
+        return True
+
+
+def _resposta(sp: ScheduledPostRead) -> dict[str, Any]:
+    saida: dict[str, Any] = {"programado": sp.scheduled_uuid, "status": sp.status}
+    if sp.discussion_uuid:
+        saida["post"] = sp.discussion_uuid
+    else:
+        saida["quando_local"] = sp.publish_at_local
+    return saida
+
+
+async def _agendar(
+    db,
+    ctx: ContextoMcp,
+    espaco: str,
+    dados: ScheduledPostCreate,
+    quando: Optional[str],
+    acao_agora: str,
+    *,
+    note_uuid: Optional[str] = None,
+) -> dict[str, Any]:
+    # Só espaços da org desta conexão: de outra org é igual a um que não existe.
+    await _espaco(db, ctx, espaco)
+    imediato = quando is None
+    dados.publish_at_local = quando
+    with _recusando(MSG_ESPACO):
+        lido = await servico_programados.agendar_post(
+            request_de_sistema(),
+            db,
+            ctx.user,
+            espaco,
+            dados,
+            created_via=VIA_MCP,
+            connection_id=ctx.connection_id,
+            note_uuid=note_uuid,
+            imediato=imediato,
+        )
+    acao = acao_agora if imediato else ("aviso" if dados.is_aviso else "agendar")
+    await registrar_acao(db, ctx, acao, lido.scheduled_uuid)
+    return _resposta(lido)
+
+
+# -- espaços ------------------------------------------------------------------
+
+
+@ferramenta(
+    description=(
+        "Lista os espaços onde a pessoa pode publicar, com o código e o nome de cada um e se pode "
+        "publicar avisos (só líderes). Com só a área Avisos, lista só os espaços onde ela publica avisos."
+    )
+)
+async def espacos_onde_posso_publicar() -> list[dict[str, Any]]:
+    async with sessao() as db:
+        ctx = await contexto(db)
+        exigir_alguma(ctx, ESCOPO_PUBLICAR, ESCOPO_AVISOS)
+        so_avisos = ESCOPO_PUBLICAR not in ctx.escopos
+        comunidades = (
+            await db.execute(select(Community).where(Community.org_id == ctx.org_id).order_by(Community.name))
+        ).scalars().all()
+        saida = []
+        for c in comunidades:
+            try:
+                await check_resource_access(request_de_sistema(), db, ctx.user, c.community_uuid, AccessAction.READ)
+                await ensure_can_post(db, ctx.user_id, c)
+            except HTTPException:
+                continue
+            posso_aviso = bool(await eh_lider_do_espaco(db, ctx.user_id, c))
+            if so_avisos and not posso_aviso:
+                continue
+            saida.append({"espaco": c.community_uuid, "nome": c.name, "posso_aviso": posso_aviso})
+        return saida
+
+
+# -- publicar e agendar -------------------------------------------------------
+
+
+@ferramenta(
+    description=(
+        "Publica um post num espaço (código de espaços_onde_posso_publicar). O texto é em Markdown "
+        "(títulos, negrito, itálico, listas, citações, links). Sem 'quando', publica agora; com "
+        "'quando' (AAAA-MM-DDTHH:MM, horário de Brasília, de 5 minutos a 90 dias à frente) agenda. "
+        "Limite de 20 publicações por dia."
+    )
+)
+async def publicar_post(espaco: str, titulo: str, texto: str, quando: Optional[str] = None) -> dict[str, Any]:
+    conteudo = _tiptap(texto)
+    async with sessao() as db:
+        ctx = await contexto(db, ESCOPO_PUBLICAR)
+        await _exigir_aceite(db, ctx)
+        await _conferir_limite(db, ctx, ACOES_PUBLICACAO, LIMITE_PUBLICACOES_DIA)
+        dados = ScheduledPostCreate(title=titulo, content=conteudo, label="general")
+        return await _agendar(db, ctx, espaco, dados, quando, "publicar")
+
+
+@ferramenta(
+    description=(
+        "Publica uma nota do Caderno (código de caderno_buscar ou caderno_notas_do_dia) como post num "
+        "espaço, com o texto atual da nota. Sem 'quando', publica agora; com 'quando' "
+        "(AAAA-MM-DDTHH:MM, horário de Brasília) agenda. Precisa das áreas Publicar e Ler o Caderno."
+    )
+)
+async def publicar_nota_do_caderno(nota: str, espaco: str, quando: Optional[str] = None) -> dict[str, Any]:
+    async with sessao() as db:
+        ctx = await contexto(db, ESCOPO_PUBLICAR, ESCOPO_CADERNO)
+        await _exigir_aceite(db, ctx)
+        await _conferir_limite(db, ctx, ACOES_PUBLICACAO, LIMITE_PUBLICACOES_DIA)
+        existe = (
+            await db.execute(
+                select(Note.id).where(
+                    Note.note_uuid == nota,
+                    Note.user_id == ctx.user_id,
+                    Note.org_id == ctx.org_id,
+                    Note.deleted_at.is_(None),  # type: ignore[union-attr]
+                )
+            )
+        ).first()
+        if existe is None:
+            raise RecusaMcp(MSG_NOTA)
+        # Título, texto e rótulo vêm da nota na hora de sair (rótulo vazio: o padrão da nota).
+        dados = ScheduledPostCreate(title="", content="", label="")
+        return await _agendar(db, ctx, espaco, dados, quando, "publicar", note_uuid=nota)
+
+
+@ferramenta(
+    description=(
+        "Publica um aviso fixado num espaço (só líderes do espaço) e notifica os membros. Sem 'quando', "
+        "publica agora; com 'quando' (AAAA-MM-DDTHH:MM, horário de Brasília) agenda. "
+        "No máximo 3 avisos por dia em cada espaço."
+    )
+)
+async def publicar_aviso(espaco: str, titulo: str, texto: str, quando: Optional[str] = None) -> dict[str, Any]:
+    conteudo = _tiptap(texto)
+    async with sessao() as db:
+        ctx = await contexto(db, ESCOPO_AVISOS)
+        await _exigir_aceite(db, ctx)
+        await _conferir_limite(db, ctx, ACOES_PUBLICACAO, LIMITE_PUBLICACOES_DIA)
+        comunidade = await _espaco(db, ctx, espaco)
+        if not await eh_lider_do_espaco(db, ctx.user_id, comunidade):
+            raise RecusaMcp(MSG_SO_LIDER)
+        dados = ScheduledPostCreate(title=titulo, content=conteudo, label="general", is_aviso=True)
+        return await _agendar(db, ctx, espaco, dados, quando, "aviso")
+
+
+# -- programados --------------------------------------------------------------
+
+
+@ferramenta(
+    description=(
+        "Edita um post ou aviso agendado que ainda não saiu (código de meus_programados; aviso precisa "
+        "da área Avisos): título, texto "
+        "(Markdown) e/ou horário (AAAA-MM-DDTHH:MM, Brasília). Se o agendamento vinha de uma nota e "
+        "o texto for trocado, ele deixa de acompanhar a nota."
+    )
+)
+async def editar_programado(
+    programado: str, titulo: Optional[str] = None, texto: Optional[str] = None, quando: Optional[str] = None
+) -> dict[str, Any]:
+    if titulo is None and texto is None and quando is None:
+        raise RecusaMcp(MSG_NADA_A_EDITAR)
+    conteudo = _tiptap(texto) if texto is not None else None
+    async with sessao() as db:
+        ctx = await _contexto_de_programados(db)
+        linha = await _meu_programado(db, ctx, programado)
+        era_nota = linha.source == SOURCE_NOTA
+        with _recusando(MSG_PROGRAMADO):
+            lido = await servico_programados.editar_programado(
+                db, ctx.user, programado,
+                ScheduledPostUpdate(title=titulo, content=conteudo, publish_at_local=quando),
+            )
+        await registrar_acao(db, ctx, "editar_programado", lido.scheduled_uuid)
+        saida: dict[str, Any] = {
+            "programado": lido.scheduled_uuid,
+            "titulo": lido.title,
+            "quando_local": lido.publish_at_local,
+            "status": lido.status,
+        }
+        if era_nota and conteudo is not None:
+            saida["aviso"] = MSG_AVISO_NOTA
+        return saida
+
+
+@ferramenta(
+    description=(
+        "Cancela um post ou aviso agendado que ainda não saiu (código de meus_programados; aviso precisa "
+        "da área Avisos)."
+    )
+)
+async def cancelar_programado(programado: str) -> dict[str, Any]:
+    async with sessao() as db:
+        ctx = await _contexto_de_programados(db)
+        linha = await _meu_programado(db, ctx, programado)
+        with _recusando(MSG_PROGRAMADO):
+            lido = await servico_programados.cancelar_programado(db, ctx.user, programado)
+        await imagens.descartar_imagens_do_programado(db, linha)
+        await registrar_acao(db, ctx, "cancelar_programado", lido.scheduled_uuid)
+        return {"programado": lido.scheduled_uuid, "status": lido.status}
+
+
+@ferramenta(
+    description=(
+        "Anexa uma imagem (png, jpeg ou webp, até 5 MB, em base64) a um post ou aviso agendado que ainda "
+        "não saiu (aviso precisa da área Avisos); ela entra no fim do texto quando o post for publicado. Limite de 10 imagens por dia."
+    )
+)
+async def anexar_imagem(programado: str, imagem_base64: str, tipo: str) -> dict[str, Any]:
+    dados = _dados_da_imagem(imagem_base64, tipo)
+    async with sessao() as db:
+        ctx = await _contexto_de_programados(db)
+        linha = await _meu_programado(db, ctx, programado)
+        if linha.status != STATUS_PENDENTE:
+            raise RecusaMcp(MSG_SO_PENDENTE_IMAGEM)
+        await _conferir_limite(db, ctx, ACOES_IMAGEM, LIMITE_IMAGENS_DIA)
+        try:
+            await imagens.guardar_imagem_de_programado(db, linha, dados, tipo)
+        except ValueError as exc:
+            raise RecusaMcp(str(exc)) from None
+        await registrar_acao(db, ctx, "imagem", linha.scheduled_uuid)
+        return {"programado": linha.scheduled_uuid, "anexada": True}
+
+
+# -- meus posts ---------------------------------------------------------------
+
+
+@ferramenta(
+    description=(
+        "Edita um post publicado da própria pessoa (código de meus_posts): título, texto (Markdown) e/ou uma "
+        "imagem (png, jpeg ou webp, até 5 MB, em base64, que entra no fim do texto). Tudo numa só "
+        "edição; cada post aceita um número limitado de edições (veja meus_posts)."
+    )
+)
+async def editar_post(
+    post: str,
+    titulo: Optional[str] = None,
+    texto: Optional[str] = None,
+    imagem_base64: Optional[str] = None,
+    tipo: Optional[str] = None,
+) -> dict[str, Any]:
+    if titulo is None and texto is None and imagem_base64 is None:
+        raise RecusaMcp(MSG_NADA_A_EDITAR)
+    conteudo = _tiptap(texto) if texto is not None else None
+    dados = _dados_da_imagem(imagem_base64, tipo) if imagem_base64 is not None else None
+    async with sessao() as db:
+        ctx = await contexto(db, ESCOPO_POSTS_MEUS)
+        await _exigir_aceite(db, ctx)
+        discussion = (
+            await db.execute(
+                select(Discussion).where(
+                    Discussion.discussion_uuid == post,
+                    Discussion.author_id == ctx.user_id,
+                    Discussion.org_id == ctx.org_id,
+                    # Post privado é o Caderno (N30): nunca é editado por aqui.
+                    Discussion.visibility == DISCUSSION_VISIBILITY_PUBLIC,
+                )
+            )
+        ).scalars().first()
+        if discussion is None:
+            raise RecusaMcp(MSG_POST)
+        if dados is not None:
+            await _conferir_limite(db, ctx, ACOES_IMAGEM, LIMITE_IMAGENS_DIA)
+        # Antes de gravar qualquer arquivo: a edição precisa poder acontecer.
+        if edicoes_restantes(discussion, ctx.user_id) == 0:
+            raise RecusaMcp(MSG_LIMITE_EDICOES)
+        arquivo: Optional[str] = None
+        try:
+            with _recusando(MSG_POST):
+                await validate_discussion_content(
+                    titulo if titulo is not None else discussion.title,
+                    conteudo if conteudo is not None else (discussion.content or ""),
+                    discussion.community_id,
+                    db,
+                )
+            if dados is not None:
+                conteudo, arquivo = await imagens.anexar_imagem_com_arquivo(db, discussion, dados, tipo or "", conteudo)
+            with _recusando(MSG_POST):
+                # Uma única chamada: título, texto e imagem contam como uma edição.
+                await update_discussion(
+                    request_de_sistema(), post, DiscussionUpdate(title=titulo, content=conteudo), ctx.user, db
+                )
+        except BaseException as exc:
+            await db.rollback()
+            # Se a edição já foi gravada (falha depois do commit), o anexo existe e o arquivo fica.
+            if arquivo is not None and not await _arquivo_em_uso(db, arquivo):
+                await imagens.apagar_arquivo(arquivo)
+            if isinstance(exc, ValueError):
+                raise RecusaMcp(str(exc)) from None
+            raise
+        await registrar_acao(db, ctx, "editar_post", post)
+        if dados is not None:
+            await registrar_acao(db, ctx, "imagem", post)
+        await db.refresh(discussion)
+        return {
+            "post": post,
+            "titulo": discussion.title,
+            "edicoes_restantes": edicoes_restantes(discussion, ctx.user_id),
+        }

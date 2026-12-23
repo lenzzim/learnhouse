@@ -2,7 +2,8 @@
 
 A mesma regra de leitura de ``check_resource_access``/``community_read_clause_for_user``:
 
-- ``public`` → ``open`` ("Aberto a todos": visitantes leem);
+- ``public`` → ``open`` ("Aberto a todos os membros": qualquer conta logada
+  lê; desde a N59 o visitante sem login não lê nenhum espaço);
 - privado sem grupo ligado (``UserGroupResource``) → ``members`` ("Só membros");
 - privado com grupo(s) → ``group`` com os nomes dos grupos ("Só Discípulos").
 
