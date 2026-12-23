@@ -148,3 +148,29 @@ def test_legal_router_is_not_gated():
     assert legal
     for route in legal:
         assert all(getattr(d.call, "legal_gate_area", None) is None for d in route.dependant.dependencies)
+
+
+async def test_publish_note_blocked_for_legacy_without_acceptance(db, regular_user):
+    from types import SimpleNamespace
+
+    from src.services.notes.notes import publish_note
+
+    await _patch_user(db, regular_user.id, terms_legacy=True)
+    data = SimpleNamespace(label=None, community_uuid="community_x")
+    with pytest.raises(HTTPException) as exc:
+        await publish_note(None, db, regular_user, "note_inexistente", data)
+    assert exc.value.status_code == 403
+    assert exc.value.detail["code"] == "TERMS_ACCEPTANCE_REQUIRED"
+
+
+async def test_publish_note_gate_lets_accepted_user_through(db, regular_user):
+    from types import SimpleNamespace
+
+    from src.services.notes.notes import publish_note
+
+    await _patch_user(db, regular_user.id, terms_legacy=True)
+    await aceitar(db, regular_user.id)
+    data = SimpleNamespace(label=None, community_uuid="community_x")
+    with pytest.raises(HTTPException) as exc:
+        await publish_note(None, db, regular_user, "note_inexistente", data)
+    assert exc.value.status_code == 404
