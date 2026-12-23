@@ -278,6 +278,65 @@ async def test_delete_account_keeps_other_peoples_posts(db, admin_user, regular_
     assert accepted is None
 
 
+async def test_moderation_cases_of_deleted_items_are_forgotten(db, admin_user, regular_user, org, storage):
+    from src.db.communities.moderacao import ContentReport, ModerationAction, ModerationCase
+
+    a, b = regular_user.id, admin_user.id
+    community = await _community(db, org)
+    post_a = await _post(db, org, community, a, "discussion_a")
+    post_b = await _post(db, org, community, b, "discussion_b")
+    comment_a = await _comment(db, post_b.id, a, "comment_a_on_b")
+
+    def case(uuid, target_type, target_id, evidence=None):
+        return ModerationCase(case_uuid=uuid, org_id=org.id, target_type=target_type, target_id=target_id,
+                              target_user_id=a, evidence=evidence)
+
+    plain = case("case_plain", "discussion", post_a.id)
+    grave = case("case_grave", "comment", comment_a.id, evidence={"content": "cópia"})
+    other = case("case_other", "discussion", post_b.id)
+    db.add_all([plain, grave, other])
+    await db.commit()
+    db.add_all([
+        ContentReport(org_id=org.id, case_id=plain.id, reporter_id=b, target_type="discussion",
+                      target_id=post_a.id, reason="spam"),
+        ModerationAction(case_id=plain.id, actor_id=b, action="hide"),
+    ])
+    await db.commit()
+
+    await delete_account(db, a)
+    await db.commit()
+
+    assert await _count(db, ModerationCase, ModerationCase.case_uuid == "case_plain") == 0
+    assert await _count(db, ContentReport) == 0
+    assert await _count(db, ModerationAction) == 0
+    kept = (await db.execute(
+        select(ModerationCase.evidence, ModerationCase.status).where(ModerationCase.case_uuid == "case_grave")
+    )).one()
+    assert kept.evidence["content"] == "cópia"
+    assert kept.evidence["item_deleted_at"]
+    assert kept.status == "open"
+    untouched = (await db.execute(
+        select(ModerationCase.evidence).where(ModerationCase.case_uuid == "case_other")
+    )).scalar_one()
+    assert untouched is None
+
+
+async def test_conclude_removes_images_of_published_posts(db, admin_user, regular_user, org, storage):
+    """As imagens de um post são cópias ``scope='discussion'`` com o user_id do autor."""
+    community = await _community(db, org)
+    post = await _post(db, org, community, regular_user.id, "discussion_a")
+    db.add(NoteAttachment(attachment_uuid="noteatt_pub", user_id=regular_user.id, org_id=org.id,
+                          scope="discussion", discussion_id=post.id, storage_key="1/2/pub.png",
+                          mime="image/png"))
+    await db.commit()
+    req = await pedidos.request_deletion(db, regular_user.id)
+
+    await exclusao.conclude_deletion(db, admin_user.id, req.request_uuid, "regular")
+
+    assert storage["bytes"] == ["1/2/pub.png"]
+    assert await _count(db, NoteAttachment) == 0
+
+
 async def test_original_email_is_free_again(db, regular_user, storage):
     await delete_account(db, regular_user.id)
     await db.commit()

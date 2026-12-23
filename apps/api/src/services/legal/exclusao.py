@@ -262,6 +262,8 @@ async def delete_account(db: AsyncSession, user_id: int) -> DeletionReport:
         table_name, column_name = key.split(".")
         await purger.by_column(table_name, column_name, user_id)
 
+    await _forget_moderation_cases(db, purger)
+
     scrub_user_fields(user, _now())
     user.extra_metadata = {}
     user.is_superadmin = False
@@ -270,6 +272,37 @@ async def delete_account(db: AsyncSession, user_id: int) -> DeletionReport:
 
     report.user_dir = f"content/users/{user_uuid}" if user_uuid else None
     return report
+
+
+async def _forget_moderation_cases(db: AsyncSession, purger: _Purger) -> None:
+    """Casos de moderação dos posts e comentários apagados, como ``moderacao.forget_item``.
+
+    ``moderation_case.target_id`` não tem FK. Caso sem evidência sai (as
+    denúncias e as ações vão em cascata); caso grave com evidência retida (A7)
+    fica e ganha ``item_deleted_at``. Sem commit.
+    """
+    from src.db.communities.moderacao import TARGET_COMMENT, TARGET_DISCUSSION, ModerationCase
+
+    now = str(datetime.now())  # mesmo formato de moderacao._now
+    to_purge: list[int] = []
+    for target_type, table_name in ((TARGET_DISCUSSION, "discussion"), (TARGET_COMMENT, "discussioncomment")):
+        for part in _chunks(sorted(purger.done.get(table_name, ()))):
+            cases = (
+                await db.execute(
+                    select(ModerationCase).where(
+                        ModerationCase.target_type == target_type,
+                        ModerationCase.target_id.in_(part),  # type: ignore[attr-defined]
+                    )
+                )
+            ).scalars().all()
+            for case in cases:
+                if case.evidence is not None:
+                    case.evidence = {**case.evidence, "item_deleted_at": now}
+                    case.update_date = now
+                    db.add(case)
+                else:
+                    to_purge.append(case.id)
+    await purger.purge(purger.table("moderation_case"), to_purge)
 
 
 def _read(row: AccountDeletionRequest) -> DeletionRequestRead:
