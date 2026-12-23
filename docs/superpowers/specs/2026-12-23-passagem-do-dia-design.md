@@ -29,7 +29,7 @@ começo e fim (um episódio, uma parábola, um salmo curto), não um versículo 
   - o trecho, na versão da Bíblia da própria pessoa;
   - uma pergunta de discipulado;
   - "Anotar" e "Conversar".
-- Um post por dia no espaço "Passagem do dia", publicado sozinho de manhã.
+- Um post por dia no espaço "Passagem do dia", publicado sozinho logo depois da meia-noite (00:01).
 - "N pessoas da igreja responderam", contando pessoas e não reações.
 
 **Não objetivos** (agora)
@@ -116,7 +116,7 @@ comunidade (onde já ficam os grupos de homens, mulheres e autores) ganha os doi
   mesmo com várias réplicas, como o ledger dos nudges.
 - **Agendador:** um laço `asyncio` dentro da API, no molde de `programados_scheduler.py`.
   A cada tique (por exemplo, 5 min), para cada org configurada:
-  - se já passou das **06:00 de Brasília**, há item para hoje e ainda não há linha em
+  - se já passou das **00:01 de Brasília** (decisão do dono, 23/12), há item para hoje e ainda não há linha em
     `daily_passage_post`, publica;
   - não recupera dias passados: se a API ficou fora, aquele dia fica sem post.
 - **Publicação:** `_publicar` em `services/communities/publicador.py` recebe um
@@ -142,7 +142,7 @@ comunidade (onde já ficam os grupos de homens, mulheres e autores) ganha os doi
 - Resposta: `{ ref, pergunta, discussion_uuid, respostas }` ou `204` sem passagem.
   `respostas` é o número de autores distintos de comentários no post, excluindo o autor do
   post.
-- Só devolve a passagem depois de o post do dia existir. Antes das 06:00, ou se a
+- Só devolve a passagem depois de o post do dia existir. Antes das 00:01, ou se a
   publicação falhou, o cartão não aparece. A fonte de verdade é `daily_passage_post`, não o
   arquivo.
 - Cache curto (por exemplo, 60 s) por org, porque é o mesmo para todos.
@@ -190,7 +190,7 @@ Chaves `passagem.*` em pt/en/es/ar:
 
 ## 7. O que fica para o builder
 
-- O tique do agendador, desde que publique em até cerca de 10 min depois das 06:00.
+- O tique do agendador, desde que publique em até cerca de 10 min depois das 00:01.
 - Como o editor recebe a citação inicial do TCD.
 - Onde exatamente ficam os dois campos na tela de configuração da comunidade.
 - A forma do erro de lista inválida no log.
