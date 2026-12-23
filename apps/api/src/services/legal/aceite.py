@@ -63,7 +63,7 @@ def _build_status(user: User, latest: Optional[TermsAcceptance], today: date) ->
         and latest.faith_consent is True
     )
     known = _birth_known(user.birth_month, today)
-    if known and not meets_min_age(user.birth_month, today):
+    if known and not meets_min_age(user.birth_month, today, user.birth_day):
         state = "blocked_age"
     elif current and known:
         state = "ok"
@@ -105,9 +105,10 @@ async def accept_terms(
         except ValueError:
             raise _error(422, versoes.BIRTH_MONTH_REQUIRED, "Mês e ano de nascimento inválidos (use AAAA-MM).")
         user.birth_month = data.birth_month
+        user.birth_day = None
         db.add(user)
 
-    if not meets_min_age(user.birth_month, today):
+    if not meets_min_age(user.birth_month, today, user.birth_day):
         await db.commit()
         latest = await _latest_acceptance(db, user_id)
         return _build_status(user, latest, today)
