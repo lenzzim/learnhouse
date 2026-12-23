@@ -1,9 +1,9 @@
 ---
-versao: 1
-vigente_desde: 2026-12-22
+versao: 2
+vigente_desde: 2026-12-23
 ---
 
-> PROPOSTA — o dono revisa e decide (ideal: revisão de advogado).
+> PROPOSTA — o dono revisa e decide (ideal: revisão de advogado). Data de vigência provisória: [DONO: data].
 
 # Termos de uso do Discipulei
 
@@ -11,7 +11,7 @@ Ao criar uma conta ou continuar usando o Discipulei, você concorda com estes te
 
 ## Quem pode usar
 
-O Discipulei é para pessoas com 16 anos ou mais. Ao criar a conta você informa o mês e o ano de nascimento, e só é considerado com 16 anos a partir do mês seguinte ao do seu aniversário. Contas de quem não atinge a idade mínima não podem ser usadas.
+O Discipulei é para pessoas com 16 anos ou mais. Ao criar a conta você informa a data de nascimento (dia, mês e ano), para confirmar a idade mínima e para te dar parabéns no seu dia. Só você vê. Os 16 anos contam a partir do próprio dia do aniversário (quem nasceu em 29 de fevereiro completa a idade em 1º de março nos anos que não são bissextos). Para quem informou só o mês e o ano, contam a partir do mês seguinte ao do aniversário. Contas de quem não atinge a idade mínima não podem ser usadas.
 
 ## Sua conta
 

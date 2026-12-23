@@ -115,6 +115,7 @@ function OpenSignUpComponent({ org: propOrg }: OpenSignUpComponentProps = {}) {
       first_name: '',
       last_name: '',
       birth_month: '',
+      birth_day: null as number | null,
       aceitou_termos: false,
       consentiu_fe: false,
       custom_fields: initialCustomFieldValues(customFields),
@@ -404,9 +405,13 @@ function OpenSignUpComponent({ org: propOrg }: OpenSignUpComponentProps = {}) {
               aceitou_termos: formik.touched.aceitou_termos ? (formik.errors.aceitou_termos as string | undefined) : undefined,
               consentiu_fe: formik.touched.consentiu_fe ? (formik.errors.consentiu_fe as string | undefined) : undefined,
             }}
-            onChange={(campo, valor) => {
-              formik.setFieldValue(campo, valor)
-              formik.setFieldTouched(campo, true, false)
+            onChange={(mudanca) => {
+              // Uma atualização só: dois setFieldValue seguidos validam com o
+              // estado antigo e deixam o erro de data na tela.
+              formik.setValues((v) => ({ ...v, ...mudanca }))
+              // A data de nascimento só mostra erro depois de enviar.
+              if ('aceitou_termos' in mudanca) formik.setFieldTouched('aceitou_termos', true, false)
+              if ('consentiu_fe' in mudanca) formik.setFieldTouched('consentiu_fe', true, false)
             }}
           />
 

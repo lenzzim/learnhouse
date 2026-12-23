@@ -2,6 +2,7 @@
 import React from 'react'
 import * as Form from '@radix-ui/react-form'
 import { Info } from 'lucide-react'
+import CaixaMarcar from '@components/Discipulei/Legal/CaixaMarcar'
 import Seletor from '@components/Discipulei/Seletor/Seletor'
 import { FormField } from '@components/Objects/StyledElements/Form/Form'
 import { useTranslation } from 'react-i18next'
@@ -169,15 +170,13 @@ export default function CustomSignupFields({
             )}
 
             {field.type === 'checkbox' && (
-              <label className="flex items-start gap-2.5 cursor-pointer">
+              <label className="flex min-h-11 items-start gap-2.5 cursor-pointer">
                 <Form.Control asChild>
-                  <input
+                  <CaixaMarcar
                     name={name}
-                    type="checkbox"
                     onChange={formik.handleChange}
                     onBlur={formik.handleBlur}
                     checked={!!value}
-                    className="mt-0.5 h-4 w-4 rounded border-neutral-300 accent-black"
                   />
                 </Form.Control>
                 <span className="text-[13px] text-black/70 leading-snug">

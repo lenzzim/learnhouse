@@ -24,6 +24,7 @@ from src.routers.users import (
     router as users_router,
 )
 from src.security.auth import get_authenticated_user, get_current_user
+from src.services.legal.versoes import PRIVACY_VERSION, TERMS_VERSION
 
 
 @pytest.fixture
@@ -48,8 +49,9 @@ async def client(app):
 # Complete adult email signup (N60): birth month, current versions, faith consent.
 _LEGAL_OK = {
     "birth_month": "1990-01",
-    "terms_version": 1,
-    "privacy_version": 1,
+    "birth_day": 15,
+    "terms_version": TERMS_VERSION,
+    "privacy_version": PRIVACY_VERSION,
     "faith_consent": True,
 }
 

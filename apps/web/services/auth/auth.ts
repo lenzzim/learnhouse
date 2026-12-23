@@ -218,6 +218,7 @@ interface NewAccountBody {
   // Turnstile-disabled deployments keep working.
   turnstileToken?: string | null
   birth_month?: string
+  birth_day?: number | null
   terms_version?: number
   privacy_version?: number
   faith_consent?: boolean
