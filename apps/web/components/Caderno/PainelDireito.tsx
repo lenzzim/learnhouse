@@ -23,6 +23,7 @@ import { useBibliaIdioma, useNomesLivros } from '@components/Biblia/useBibliaIdi
 import { AvisoRecuo } from '@components/Biblia/AvisoRecuo'
 import { URL_STEPBIBLE, ehNovoTestamento, haTextoTraduzido, idiomaOriginal, type PalavraOriginal } from '@/lib/biblia/original'
 import { transliteracaoNaLingua } from '@/lib/biblia/transliteracao'
+import { morfologiaPorExtenso, strongVisivel } from '@/lib/biblia/morfologia'
 import { DefinicaoNaLingua, GlosaNaLingua, temTraducao, textoCredito, useVerbeteNaLingua } from '@components/Biblia/VerbeteNaLingua'
 import { titulosDoDoc } from '@/lib/caderno/conteudo'
 import { backlinks, idDaNota } from '@services/caderno/notas'
@@ -323,6 +324,7 @@ function VerbeteInline({
   const { estado, idioma } = useVerbeteNaLingua(strong)
   const verbete = estado.tipo === 'pronto' ? estado.verbete : null
   const traduzido = temTraducao(estado, glosaTraduzida)
+  const extenso = idioma === 'pt' ? morfologiaPorExtenso(palavra[3], nt) : null
   useEffect(() => {
     onTraduzido(traduzido)
     return () => onTraduzido(false)
@@ -334,17 +336,21 @@ function VerbeteInline({
       </p>
       <p className="mt-0.5 text-sm text-[var(--text-2)]">{transliteracaoNaLingua(verbete?.translit || palavra[1], idioma, nt)}</p>
       <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-        <dt className="text-[var(--text-3)]">{t('biblia.strong')}</dt>
-        <dd className="font-mono text-xs leading-5 text-[var(--text)]">{strong}</dd>
-        <dt className="text-[var(--text-3)]">{t('biblia.morfologia')}</dt>
-        <dd className="font-mono text-xs leading-5 text-[var(--text)]">{palavra[3]}</dd>
         <GlosaNaLingua palavra={palavra} glosaTraduzida={glosaTraduzida} estado={estado} classeDt="text-[var(--text-3)]" classeDd="text-[var(--text)]" />
+        <dt className="text-[var(--text-3)]">{t(extenso ? 'biblia.classe_gramatical' : 'biblia.morfologia')}</dt>
+        <dd className={extenso ? 'text-[var(--text)]' : 'font-mono text-xs leading-5 text-[var(--text)]'}>{extenso ?? palavra[3]}</dd>
+        <dt className="text-[var(--text-3)]">{t('biblia.strong')}</dt>
+        <dd className="font-mono text-xs leading-5 text-[var(--text)]">
+          {strongVisivel(strong)}
+          {extenso ? <span className="text-[var(--text-3)]"> · {palavra[3]}</span> : null}
+        </dd>
       </dl>
       <div className="mt-3 border-t border-[var(--line)] pt-3">
         <DefinicaoNaLingua
           key={strong}
           estado={estado}
           idioma={idioma}
+          novoTestamento={nt}
           classeRotulo="text-xs font-medium text-[var(--text-2)]"
           classeTexto="text-sm leading-relaxed text-[var(--text)]"
           rotuloSemTraducao={false}

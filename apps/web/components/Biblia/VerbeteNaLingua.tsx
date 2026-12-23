@@ -13,6 +13,7 @@ import {
   type PalavraOriginal,
 } from '@/lib/biblia/original'
 import { carregarVerbeteNaLingua, type VerbeteNaLingua } from '@/lib/biblia/dados'
+import { limparDefinicao } from '@/lib/biblia/definicao'
 
 /**
  * Partes do verbete na língua de quem lê, usadas pelo PainelVerbete (leitor) e
@@ -91,6 +92,7 @@ export function DefinicaoNaLingua({
   classeRotulo,
   classeTexto,
   rotuloSemTraducao = true,
+  novoTestamento = false,
 }: {
   estado: EstadoVerbete
   idioma: IdiomaOriginal
@@ -98,13 +100,16 @@ export function DefinicaoNaLingua({
   classeTexto: string
   /** false = sem tradução não mostra rótulo (Caderno, que nunca teve) */
   rotuloSemTraducao?: boolean
+  /** grego (NT) ou hebraico/aramaico (AT): muda a adaptação da transliteração na definição */
+  novoTestamento?: boolean
 }) {
   const { t } = useTranslation()
   const [ingles, setIngles] = useState(false)
   const verbete = estado.tipo === 'pronto' ? estado.verbete : null
   const traducao = estado.tipo === 'pronto' ? estado.traducao : null
   const usarTraducao = traducao !== null && !ingles
-  const def = usarTraducao ? traducao.def : verbete?.def
+  const bruta = usarTraducao ? traducao.def : verbete?.def
+  const def = bruta ? limparDefinicao(bruta, idioma, novoTestamento) : bruta
   return (
     <>
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3">

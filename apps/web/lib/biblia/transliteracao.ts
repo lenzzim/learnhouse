@@ -12,7 +12,10 @@
  * - o apóstrofo (álef/áyin) fica só no meio da palavra;
  * - mantemos sh, ch, kh, tz e y, como no uso corrente em português
  *   (Shalom, Pessach, Tzedaká, Yom Kipur); "ph" do léxico vira "f".
- * No grego: ch -> kh (senão se lê "x"), ph -> f, rh -> r. O resto fica.
+ * No grego: ch -> kh (senão se lê "x"), ph -> f, rh -> r; as vogais longas
+ * ē e ō (eta e ômega) viram ê e ô, acento que o português conhece. No léxico,
+ * o espírito áspero de um ditongo às vezes vem no meio ("ohutos", "uhios"): vai
+ * para o começo, como no texto ("houtos", "huios").
  *
  * Funções puras, sem imports de runtime: roda no Node.
  */
@@ -52,12 +55,16 @@ export function hebraicoParaPt(t: string): string {
     .join('')
 }
 
-/** "archē" -> "arkhē", "Alpha" -> "Alfa", "Rhōmaiōn" -> "Rōmaiōn". */
+const LONGA: Record<string, string> = { ē: 'ê', ō: 'ô', Ē: 'Ê', Ō: 'Ô' }
+
+/** "archē" -> "arkhê", "Alpha" -> "Alfa", "Rhōmaiōn" -> "Rômaiôn". */
 export function gregoParaPt(t: string): string {
   return t
+    .replace(/(^|[\s,])([aeiouēō])h([aeiouēō])/g, '$1h$2$3')
     .replace(/([Cc])h/g, (_, c: string) => (c === 'C' ? 'Kh' : 'kh'))
     .replace(/([Pp])h/g, (_, p: string) => (p === 'P' ? 'F' : 'f'))
     .replace(/([Rr])h/g, '$1')
+    .replace(/[ēōĒŌ]/g, (v) => LONGA[v])
 }
 
 /** Em português, a transliteração adaptada; nas outras línguas, a do STEPBible. */
