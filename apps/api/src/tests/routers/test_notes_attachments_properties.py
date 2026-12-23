@@ -331,6 +331,13 @@ class TestPublish:
                 got = await e["c"].get(f"{API}/discussion-attachments/{copy_uuid}")
                 assert got.status_code == 200, got.text
                 assert got.headers["x-content-type-options"] == "nosniff"
+                if who is e["anon"]:
+                    # N59: visitante (leitura completa) não guarda cópia nem indexa.
+                    assert got.headers["cache-control"] == "no-store"
+                    assert got.headers["x-robots-tag"] == "noindex"
+                else:
+                    assert got.headers["cache-control"] == "private, max-age=300"
+                    assert "x-robots-tag" not in got.headers
                 # o anexo privado original continua fechado
                 assert (await e["c"].get(f"{API}/attachments/{a1}")).status_code in (401, 403, 404)
                 # e a cópia não abre pela rota do dono

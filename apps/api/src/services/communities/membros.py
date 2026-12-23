@@ -10,6 +10,8 @@ Privacidade, toda checada aqui:
 - "Salvos" é privado: só a própria pessoa lista, e só o que ainda pode ler.
 - O link público de um post só existe para posts que passam por
   :func:`discussion_is_shareable`; para o resto, 404 (igual a "não existe").
+- A leitura completa nesse link (N59) só sai quando
+  :func:`leitura_completa_vale`, conferido a cada leitura.
 """
 
 from __future__ import annotations
@@ -52,7 +54,11 @@ from src.db.usergroup_user import UserGroupUser
 from src.db.usergroups import UserGroup
 from src.db.users import AnonymousUser, APITokenUser, PublicUser, User
 from src.security.rbac import AccessAction, check_resource_access, readable_communities_clause
-from src.services.communities.publicacao import discussion_is_shareable
+from src.services.communities.publicacao import (
+    author_is_adult,
+    discussion_is_shareable,
+    leitura_completa_vale,
+)
 from src.services.communities.visibility import ensure_discussion_visible
 
 logger = logging.getLogger(__name__)
@@ -494,6 +500,9 @@ async def get_shared_post(db: AsyncSession, org_id: int, discussion_uuid: str) -
     if author:
         name = " ".join(p for p in (author.first_name or "", author.last_name or "") if p).strip() or author.username
     excerpt, truncated = _excerpt(d.content)
+    # N59: o conteúdo inteiro só sai se a leitura completa ainda vale agora.
+    # Sem comentários, reações ou nomes de quem comentou.
+    completa = await leitura_completa_vale(db, d, c)
     return SharedPostRead(
         discussion_uuid=d.discussion_uuid,
         community_uuid=c.community_uuid,
@@ -503,4 +512,35 @@ async def get_shared_post(db: AsyncSession, org_id: int, discussion_uuid: str) -
         truncated=truncated,
         label=d.label,
         creation_date=d.creation_date,
+        leitura_completa=completa,
+        content=d.content if completa else None,
     )
+
+
+async def set_leitura_completa(
+    db: AsyncSession, current_user: CurrentUser, discussion_uuid: str, enabled: bool
+) -> dict:
+    """Liga/desliga a leitura completa do link público (N59). Só o autor.
+
+    Ligar exige post compartilhável e autor adulto (mês desconhecido = menor);
+    desligar sempre funciona. A leitura confere tudo de novo
+    (:func:`leitura_completa_vale`), então ligar aqui não basta para abrir.
+    """
+    viewer_id = _viewer_id(current_user)
+    if not viewer_id:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    d = (await db.execute(select(Discussion).where(Discussion.discussion_uuid == discussion_uuid))).scalars().first()
+    if not d:
+        raise HTTPException(status_code=404, detail="Discussion not found")
+    if d.author_id != viewer_id:
+        raise HTTPException(status_code=403, detail="Only the author can change full reading for this post")
+    if enabled:
+        c = (await db.execute(select(Community).where(Community.id == d.community_id))).scalars().first()
+        if not c or not await discussion_is_shareable(db, d, c):
+            raise HTTPException(status_code=400, detail="POST_NAO_COMPARTILHAVEL")
+        if not await author_is_adult(db, d):
+            raise HTTPException(status_code=400, detail="AUTOR_NAO_ADULTO")
+    d.leitura_completa_publica = bool(enabled)
+    db.add(d)
+    await db.commit()
+    return {"enabled": bool(enabled)}

@@ -14,6 +14,8 @@ Access Rules:
     - Not Public + Not in UserGroup: Authenticated users only
     - Author of resource: Always accessible to author
 - Communities: Don't have a published field, only use public flag
+- Communities (N59, Discipulei): anonymous users never read them, whatever
+  the public flag (discussions follow their parent community)
 """
 
 import logging
@@ -194,6 +196,21 @@ class ResourceAccessChecker:
         config: ResourceConfig,
     ) -> AccessDecision:
         """Check if anonymous user can read the resource."""
+        # N59 (Discipulei): a comunidade é fechada para quem não tem login,
+        # mesmo com ``public=True`` ("aberta a todo membro" e "compartilhável").
+        # Discussões delegam para a comunidade-mãe, então posts, comentários,
+        # contagens e reações também fecham. Cursos e os outros tipos não mudam.
+        # O link ``/compartilhado/{uuid}`` não passa pelo RBAC e segue aberto.
+        # Mantenha em sincronia com ``community_read_clause_for_user`` (SQL).
+        if config.resource_type == "communities":
+            return AccessDecision(
+                allowed=False,
+                reason="Community content requires login",
+                resource_uuid=resource_uuid,
+                user_id=0,
+                action="read",
+            )
+
         is_public, is_published = await self._is_public_and_published(resource_uuid, config)
 
         # For resources with published field, both must be true
@@ -215,7 +232,7 @@ class ResourceAccessChecker:
                 action="read",
             )
 
-        # For resources without published field (communities), only check public
+        # For resources without published field (folders, media…), only check public
         if is_public:
             return AccessDecision(
                 allowed=True,
@@ -1066,7 +1083,7 @@ def api_token_has_right(
 #
 #   superadmin                         → everything
 #   API token                          → org boundary + ``communities.action_read``
-#   anonymous                          → public only
+#   anonymous                          → nothing (N59: comunidade só com login)
 #   org admin/maintainer (Rule 3)      → everything in the org
 #   otherwise                          → public (Rule 1)
 #                                        OR member of a linked UserGroup (Rule 5)
@@ -1121,15 +1138,19 @@ def course_enrollment_clause(user_id: int):
 def community_read_clause_for_user(user_id: int, org_id: int, is_org_member: bool):
     """SQL predicate over ``Community`` for a signed-in, non-admin user.
 
-    ``is_org_member`` must be the caller's membership in ``org_id``; the
+    Public communities are readable by any signed-in account; a visitor
+    (``user_id`` 0) reads none, not even public ones (N59). ``is_org_member`` must be the caller's membership in ``org_id``; the
     "no linked group" fallback is only granted for communities of that org.
     """
-    from sqlalchemy import and_, or_, true as sa_true
+    from sqlalchemy import and_, false as sa_false, or_, true as sa_true
     from src.db.communities.communities import Community
 
-    is_public = Community.public == sa_true()
+    # N59: visitante (sem login) não lê nenhuma comunidade, nem as públicas.
+    # Espelho de ``_check_anonymous_read_access``.
     if not user_id:
-        return and_(is_public, course_enrollment_clause(0))
+        return sa_false()
+
+    is_public = Community.public == sa_true()
 
     in_linked_group = (
         select(UserGroupResource.id)
@@ -1184,6 +1205,7 @@ async def readable_communities_clause(
 
     user_id = getattr(current_user, "id", 0) or 0
     if not user_id:
+        # Visitante: cláusula falsa (N59), via a mesma função da regra SQL.
         return community_read_clause_for_user(0, org.id, False)
 
     if await authorization_verify_based_on_org_admin_status(

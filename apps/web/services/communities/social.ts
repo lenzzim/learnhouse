@@ -78,6 +78,10 @@ export interface EstadoCompartilhar {
   disabled_by_author: boolean
   /** Só o autor liga/desliga. */
   can_toggle: boolean
+  /** N59: escolha salva do autor (leitura completa no link). Falso para os outros. */
+  leitura_completa?: boolean
+  /** N59 (§10.5): motivo de o autor não poder ligar ("AUTOR_NAO_ADULTO") ou null. Só para o autor. */
+  leitura_completa_bloqueio?: string | null
 }
 
 export interface ReacoesFe {

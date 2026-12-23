@@ -960,7 +960,7 @@
     "sort_name": "Name (A–Z)",
     "fixado": "Pinned",
     "audiencia": {
-      "open": "Open to everyone",
+      "open": "Open to all members",
       "members": "Members only",
       "group": "Only {{grupos}}"
     },
@@ -969,7 +969,46 @@
     "sort_recent": "Most recent",
     "view_grid": "Grid view",
     "view_list": "List view",
-    "acoes_comunidade": "Community actions"
+    "acoes_comunidade": "Community actions",
+    "secoes": {
+      "comunidade": "Community",
+      "discipulos": "Disciples",
+      "homens_mulheres": "Men and Women",
+      "desafios": "Challenges"
+    },
+    "cores": {
+      "areia": "Sand",
+      "oliva": "Olive",
+      "ceu": "Sky",
+      "terra": "Earth",
+      "vinho": "Wine",
+      "mel": "Honey",
+      "pedra": "Stone",
+      "musgo": "Moss"
+    },
+    "icones": {
+      "book-open": "Open book",
+      "heart-handshake": "Heart and hands",
+      "message-circle-question": "Question",
+      "sun": "Sun",
+      "users": "People",
+      "calendar": "Calendar",
+      "pen-line": "Pen",
+      "church": "Church",
+      "flame": "Flame",
+      "sprout": "Sprout",
+      "compass": "Compass",
+      "library": "Library",
+      "scroll-text": "Scroll",
+      "mountain": "Mountain",
+      "star": "Star",
+      "trophy": "Trophy",
+      "flag": "Flag",
+      "hand-heart": "Hand and heart",
+      "lightbulb": "Light bulb",
+      "megaphone": "Megaphone"
+    },
+    "sort_ordem": "Area order"
   },
   "boards": {
     "boards": "Boards",
@@ -2795,7 +2834,20 @@
             "description_placeholder": "Describe what this community is about",
             "public_label": "Public Community",
             "public_description": "Make this community visible to everyone",
-            "characters_left": "{{count}} characters left"
+            "characters_left": "{{count}} characters left",
+            "area_title": "Area organization",
+            "area_description": "How the area appears in the community list and on the entry page.",
+            "secao_label": "Section",
+            "secao_auto": "Automatic (by access)",
+            "ordem_label": "Order",
+            "ordem_hint": "Lower comes first. Empty goes last.",
+            "frase_label": "Tagline",
+            "frase_placeholder": "One line that explains the area",
+            "icone_label": "Icon",
+            "cor_label": "Color",
+            "nenhum": "None",
+            "nenhuma": "None",
+            "capa_previa": "Default cover preview (used when no image is uploaded)"
           },
           "toasts": {
             "updating": "Updating community...",
@@ -7677,6 +7729,13 @@
     "permitir": "Allow sharing outside the community",
     "permitir_ajuda": "People with the link see the title, your name and an excerpt. The full post is only for those who sign in.",
     "erro_permissao": "Couldn't change sharing.",
+    "leitura": {
+      "titulo": "Allow full reading for people without an account",
+      "ajuda": "Anyone with the link will read the whole post.",
+      "erro_autor_nao_adulto": "This option is only available to adult authors.",
+      "erro_nao_compartilhavel": "This post cannot be shared outside the community.",
+      "erro": "Couldn't change full reading."
+    },
     "publico": {
       "rotulo": "Community post",
       "por": "by {{nome}}",
@@ -7684,7 +7743,11 @@
       "entrar": "Sign in",
       "criar_conta": "Create account",
       "logado_titulo": "You're already signed in.",
-      "ler_completo": "Read the full post"
+      "ler_completo": "Read the full post",
+      "convite_comentar": "Sign in or create your account to comment",
+      "indisponivel_titulo": "Couldn't open this right now",
+      "indisponivel_texto": "Lots of people opening it at once, or a brief hiccup on our side. Please try again in a moment.",
+      "tentar_de_novo": "Try again"
     }
   },
   "agenda": {
@@ -7784,7 +7847,7 @@
       "regiao_obrigatoria": "Choose the region for the in-person event.",
       "cidade": "City",
       "bairro": "Neighborhood (optional)",
-      "bairro_dica": "Visible to everyone, including visitors.",
+      "bairro_dica": "Visible to everyone who is signed in.",
       "endereco": "Exact address",
       "endereco_dica": "Only people who RSVP \"Going\" can see it (plus you, the team and admins).",
       "vagas": "Spots (optional)",
@@ -7975,6 +8038,18 @@
       "moderadores_ajuda": "People in this group see the queue, hide content, warn and remove people. Blog authors do not moderate because of that. To add or remove someone, edit the group in Users › Groups."
     },
     "interacao_indisponivel": "You can't comment on or react to this content."
+  },
+  "entrada": {
+    "rotulo": "Christian community",
+    "titulo": "Discipulei is a place to read the Bible, write what God is saying and walk together with other disciples.",
+    "descricao": "Community conversations are for people with an account. Sign in or create yours to read, post and pray together.",
+    "entrar": "Sign in",
+    "criar_conta": "Create account",
+    "areas_titulo": "Community areas",
+    "areas_descricao": "Each area has its own topic. Sign in to see the conversations.",
+    "convite_fim": "Ready to join in?",
+    "sessao_titulo": "We couldn't renew your session",
+    "sessao_descricao": "Sign in again to pick up where you left off."
   },
   "legal": {
     "titulo_termos": "Terms of use",

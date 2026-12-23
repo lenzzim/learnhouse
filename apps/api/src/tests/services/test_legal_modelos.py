@@ -33,8 +33,10 @@ def _alembic_heads() -> set:
     return revisions - downs
 
 
-def test_single_alembic_head_is_n60():
-    assert _alembic_heads() == {"f2b4d6e8a0c3"}
+def test_single_alembic_head_is_n59():
+    # N59 (a3c5e7f9b1d2) is chained after N60 (f2b4d6e8a0c3). A second head
+    # means a newly merged migration was not re-chained.
+    assert _alembic_heads() == {"a3c5e7f9b1d2"}
 
 
 def test_tables_registered_with_user_fks():

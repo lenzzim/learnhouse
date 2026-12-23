@@ -11,7 +11,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '@/lib/query/keys'
 import { MoreVertical, Trash2, Edit, ExternalLink, Pin } from 'lucide-react'
 import Link from 'next/link'
-import { CapaAutomatica } from './CapaAutomatica'
+import { CapaArea } from '@components/Discipulei/Areas/CapaArea'
 import AudienciaSelo from './AudienciaSelo'
 import { useRouter } from 'next/navigation'
 import React from 'react'
@@ -75,7 +75,7 @@ function CommunityCard(props: PropsType) {
             className="w-full h-full object-cover"
           />
         ) : (
-          <CapaAutomatica nome={props.community.name} />
+          <CapaArea nome={props.community.name} cor={props.community.cor} icone={props.community.icone} />
         )}
         {fixadoEm(props.community) && (
           <span
@@ -96,6 +96,10 @@ function CommunityCard(props: PropsType) {
         >
           {props.community.name}
         </Link>
+
+        {props.community.frase && (
+          <p className="text-sm text-gray-700 line-clamp-2">{props.community.frase}</p>
+        )}
 
         {props.community.description && (
           <p className="text-xs text-gray-500 line-clamp-2 min-h-[1.5rem]">
