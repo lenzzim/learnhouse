@@ -245,7 +245,10 @@ v1_router.include_router(
     programados_router_module.router,
     prefix="/communities",
     tags=["communities"],
-    dependencies=[Depends(require_plan_for_community("standard", "Communities"))]
+    dependencies=[
+        Depends(require_plan_for_community("standard", "Communities")),
+        Depends(legal_gate("community")),
+    ],
 )
 v1_router.include_router(
     communities_router_module.router,

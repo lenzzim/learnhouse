@@ -23,6 +23,7 @@ from src.db.user_organizations import UserOrganization
 from src.db.usergroups import UserGroup
 from src.db.users import PublicUser, User
 from src.services.communities import programados
+from src.tests.services.legal_apoio import aceitar
 from src.db.communities.social import (
     NOTIFICATION_AVISO,
     NOTIFICATION_PROGRAMADO_FALHOU,
@@ -116,6 +117,9 @@ async def mundo(db, org, admin_user, regular_user, user_role):
     mantenedor = await _pessoa(db, org, id=5, username="mantenedor", role_id=2)
     outra = await _pessoa(db, org, id=6, username="outra", role_id=user_role.id)
     geral = await _espaco(db, org, id=10, uuid="community_geral")
+    # N60: publishing needs a current terms acceptance.
+    for u in (admin_user, regular_user, mantenedor, outra):
+        await aceitar(db, u.id)
     return dict(admin=admin_user, membro=regular_user, mantenedor=mantenedor, outra=outra,
                 org=org, geral=geral)
 
@@ -483,6 +487,14 @@ async def _deixa_de_ser_lider(db, m):
     await db.commit()
 
 
+async def _termos_sem_aceite(db, m):
+    # The author's acceptance is gone (e.g. new terms version not accepted yet).
+    from src.db.legal import TermsAcceptance
+    for row in (await db.exec(select(TermsAcceptance).where(TermsAcceptance.user_id == m["membro"].id))).all():
+        await db.delete(row)
+    await db.commit()
+
+
 async def _moderacao_recusa(db, m):
     geral = m["geral"]
     geral.moderation_words = ["proibido"]
@@ -497,6 +509,9 @@ async def _moderacao_recusa(db, m):
     pytest.param("mantenedor", True, _deixa_de_ser_lider, "você não é mais líder deste espaço",
                  id="deixou_de_ser_lider"),
     pytest.param("membro", False, _moderacao_recusa, "conteúdo recusado pela moderação", id="moderacao"),
+    pytest.param("membro", False, _termos_sem_aceite,
+                 "é preciso aceitar os termos de uso e a política de privacidade vigentes",
+                 id="sem_aceite_dos_termos"),
 ])
 async def test_falha_se_perdeu_permissao(db, mundo, sem_efeitos_externos, autor, aviso, mudar, motivo):
     m = mundo

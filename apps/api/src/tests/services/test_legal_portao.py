@@ -128,6 +128,7 @@ def test_every_community_and_notes_route_is_gated():
         "src.routers.communities.membros": "community",
         "src.routers.communities.moderacao": "community",
         "src.routers.communities.batepapos": "community",
+        "src.routers.communities.programados": "community",
         "src.routers.notes": "notes",
         "src.routers.bible_marks": "notes",
     }
