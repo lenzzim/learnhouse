@@ -45,6 +45,7 @@ from src.services.users.users import (
     update_user_password,
 )
 from src.services.courses.courses import get_user_courses
+from src.services.legal.aceite import record_signup_acceptance, validate_signup_legal
 
 _get_redis_client = _get_redis_pool_client
 
@@ -210,7 +211,10 @@ async def api_create_user_with_orgid(
             detail="You need an invite to join this organization",
         )
     else:
-        return await create_user(request, db_session, current_user, user_object, org_id)
+        validate_signup_legal(user_object)
+        created = await create_user(request, db_session, current_user, user_object, org_id)
+        await record_signup_acceptance(db_session, created.id, user_object)
+        return created
 
 
 @router.post(
@@ -258,9 +262,12 @@ async def api_create_user_with_orgid_and_invite(
         await get_org_join_mechanism(request, org_id, current_user, db_session)
         == "inviteOnly"
     ):
-        return await create_user_with_invite(
+        validate_signup_legal(user_object)
+        created = await create_user_with_invite(
             request, db_session, current_user, user_object, org_id, invite_code
         )
+        await record_signup_acceptance(db_session, created.id, user_object)
+        return created
     else:
         raise HTTPException(
             status_code=403,
@@ -289,7 +296,12 @@ async def api_create_user_without_org(
     """
     Create User
     """
-    return await create_user_without_org(request, db_session, current_user, user_object)
+    validate_signup_legal(user_object)
+    created = await create_user_without_org(
+        request, db_session, current_user, user_object
+    )
+    await record_signup_acceptance(db_session, created.id, user_object)
+    return created
 
 
 @router.get(

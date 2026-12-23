@@ -123,3 +123,17 @@ async def test_legacy_flag_is_reported(db, regular_user):
     s = await get_legal_status(db, regular_user.id)
     assert s.legacy is True
     assert is_legacy(user) is True
+
+
+async def test_invalid_stored_birth_month_counts_as_unknown(db, regular_user):
+    await _set_birth(db, regular_user.id, "2026-13")
+    s = await get_legal_status(db, regular_user.id)
+    assert (s.state, s.needs_age) == ("pending", True)
+
+    with pytest.raises(HTTPException) as e:
+        await accept_terms(db, regular_user.id, _body(birth_month=None))
+    assert e.value.detail["code"] == "BIRTH_MONTH_REQUIRED"
+
+    s = await accept_terms(db, regular_user.id, _body())
+    assert s.state == "ok"
+    assert (await db.get(User, regular_user.id)).birth_month == ADULT

@@ -35,6 +35,13 @@ class UserCreate(UserBase):
     # request could write an arbitrary blob. Values here are validated against
     # the org's declared fields before anything is stored.
     custom_fields: Optional[dict] = None
+    # N60: legal acceptance sent with the email signup. ``birth_month`` is
+    # copied to the user row; the others are only validated and recorded in the
+    # append-only acceptance table (they are not columns of ``User``).
+    birth_month: Optional[str] = None
+    terms_version: Optional[int] = None
+    privacy_version: Optional[int] = None
+    faith_consent: bool = False
 
 
 class UserUpdate(UserBase):
