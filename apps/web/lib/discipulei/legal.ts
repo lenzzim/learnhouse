@@ -46,12 +46,14 @@ export function validarCamposLegais(
   hoje: Date,
   /** Falso quando a conta já tem o mês de nascimento (portão de aceite). */
   exigirNascimento = true,
+  /** Falso na tela de aceite do portão: o menor de 16 segue e o servidor responde `blocked_age`. */
+  bloquearMenor16 = true,
 ): Partial<Record<CampoLegal, string>> {
   const erros: Partial<Record<CampoLegal, string>> = {}
   if (!exigirNascimento) {
     // sem mês pedido: não valida nascimento
   } else if (!v.birth_month) erros.birth_month = 'legal.erros.mes_obrigatorio'
-  else if (!temIdadeMinima(v.birth_month, hoje)) erros.birth_month = 'legal.erros.menor_16'
+  else if (bloquearMenor16 && !temIdadeMinima(v.birth_month, hoje)) erros.birth_month = 'legal.erros.menor_16'
   if (!v.aceitou_termos) erros.aceitou_termos = 'legal.erros.aceite_obrigatorio'
   if (!v.consentiu_fe) erros.consentiu_fe = 'legal.erros.fe_obrigatoria'
   return erros
@@ -59,6 +61,13 @@ export function validarCamposLegais(
 
 /** Códigos 403 que fecham o app atrás do portão. */
 export const CODIGOS_PORTAO = ['TERMS_ACCEPTANCE_REQUIRED', 'ACCOUNT_BLOCKED_AGE'] as const
+
+/** Código do portão se a resposta é um 403 do portão legal; senão null. `corpo` é o JSON da API. */
+export function codigoPortaoLegal(status: number, corpo: any): string | null {
+  const code = corpo?.detail?.code
+  if (status === 403 && typeof code === 'string' && (CODIGOS_PORTAO as readonly string[]).includes(code)) return code
+  return null
+}
 
 /** Evento de window disparado por `errorHandling` quando a API devolve um código do portão. */
 export const EVENTO_PORTAO_LEGAL = 'discipulei:portao-legal'

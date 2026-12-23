@@ -10,6 +10,7 @@ import {
   CODIGOS_PORTAO,
   EVENTO_PORTAO_LEGAL,
   chaveErroLegal,
+  codigoPortaoLegal,
 } from '../lib/discipulei/legal.ts'
 
 test('idade mínima é 16 e conta só a partir do mês seguinte ao aniversário', () => {
@@ -247,4 +248,30 @@ test('locales têm legal.portao e legal.bloqueio nos três idiomas', () => {
   const pt = JSON.parse(readFileSync('locales/pt.json', 'utf8'))
   assert.equal(pt.legal.bloqueio.titulo, 'Sua conta está pausada')
   assert.equal(pt.legal.portao.titulo, 'Antes de continuar')
+})
+
+test('codigoPortaoLegal: só 403 com código do portão', () => {
+  const corpo = (code) => ({ detail: { code, message: 'x' } })
+  assert.equal(codigoPortaoLegal(403, corpo('TERMS_ACCEPTANCE_REQUIRED')), 'TERMS_ACCEPTANCE_REQUIRED')
+  assert.equal(codigoPortaoLegal(403, corpo('ACCOUNT_BLOCKED_AGE')), 'ACCOUNT_BLOCKED_AGE')
+  assert.equal(codigoPortaoLegal(403, corpo('OUTRO')), null)
+  assert.equal(codigoPortaoLegal(422, { detail: [{ loc: ['body'], msg: 'x' }] }), null)
+  assert.equal(codigoPortaoLegal(401, corpo('TERMS_ACCEPTANCE_REQUIRED')), null)
+  assert.equal(codigoPortaoLegal(403, null), null)
+  assert.equal(codigoPortaoLegal(403, { detail: 'texto' }), null)
+})
+
+test('getResponseMetadata também avisa o portão', () => {
+  const src = readFileSync('services/utils/ts/requests.ts', 'utf8')
+  const trecho = src.slice(src.indexOf('export const getResponseMetadata'))
+  assert.ok(trecho.includes('avisarPortaoLegal('))
+  assert.ok(src.includes('codigoPortaoLegal(status, corpo)'))
+})
+
+test('validarCamposLegais: TelaAceite deixa o menor de 16 seguir para o servidor', () => {
+  const hoje = new Date(2026, 11, 22)
+  const v = { birth_month: '2011-06', aceitou_termos: true, consentiu_fe: true }
+  assert.equal(validarCamposLegais(v, hoje, true, false).birth_month, undefined)
+  assert.equal(validarCamposLegais(v, hoje).birth_month, 'legal.erros.menor_16')
+  assert.equal(validarCamposLegais({ ...v, birth_month: '' }, hoje, true, false).birth_month, 'legal.erros.mes_obrigatorio')
 })

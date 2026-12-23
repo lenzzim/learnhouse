@@ -39,7 +39,7 @@ export default function TelaAceite({
 
   if (dispensado) return null
 
-  const erros = validarCamposLegais(valores, new Date(), situacao.needs_age)
+  const erros = validarCamposLegais(valores, new Date(), situacao.needs_age, false)
 
   const aceitar = async () => {
     setTocado(true)
