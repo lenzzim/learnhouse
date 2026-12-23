@@ -7695,7 +7695,12 @@
     "conta_mulheres": "Mujeres",
     "conta_nenhum": "Prefiero no decirlo",
     "conta_salvo": "Elección guardada.",
-    "em_breve": "Pronto el enlace del grupo aparecerá aquí."
+    "em_breve": "Pronto el enlace del grupo aparecerá aquí.",
+    "entrar": "Entrar",
+    "confirmar_pergunta": "¿Entraste al grupo?",
+    "sim_entrei": "Sí, entré",
+    "ainda_nao": "Todavía no",
+    "abrir_grupo": "Abrir el grupo"
   },
   "salvos": {
     "titulo": "Guardados",

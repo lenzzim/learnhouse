@@ -7619,7 +7619,12 @@
     "conta_mulheres": "نساء",
     "conta_nenhum": "أفضّل عدم الإفصاح",
     "conta_salvo": "تم حفظ الاختيار.",
-    "em_breve": "سيظهر رابط المجموعة هنا قريبًا."
+    "em_breve": "سيظهر رابط المجموعة هنا قريبًا.",
+    "entrar": "انضمام",
+    "confirmar_pergunta": "هل انضممت إلى المجموعة؟",
+    "sim_entrei": "نعم، انضممت",
+    "ainda_nao": "ليس بعد",
+    "abrir_grupo": "افتح المجموعة"
   },
   "salvos": {
     "titulo": "المحفوظات",

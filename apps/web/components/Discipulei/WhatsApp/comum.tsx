@@ -2,7 +2,7 @@
 
 /**
  * Grupo do WhatsApp (decisão N42): estado compartilhado entre o passo único
- * da entrada, o cartão da tela Hoje, o menu do avatar e a Conta.
+ * da entrada, a linha discreta da tela Hoje e a Conta.
  *
  * A escolha "Sou homem / Sou mulher" só serve para mostrar o link do grupo
  * certo. Ela só volta da API para a própria pessoa (e para admins, no painel);
@@ -23,9 +23,20 @@ import {
   type GrupoWhatsapp,
   type MeuWhatsapp,
 } from '@services/communities/membros'
+import { marcarAbriuWhatsapp } from '@/lib/discipulei/whatsappLinha'
 
-/** Evento de janela que abre o passo de escolha (menu do avatar, cartão). */
+/** Evento de janela que abre o passo de escolha. */
 export const EVENTO_ABRIR_WHATSAPP = 'discipulei:whatsapp-abrir'
+
+/** Evento de janela: a pessoa tocou no link do grupo (a linha do Hoje pergunta "Entrou no grupo?"). */
+export const EVENTO_ABRIU_WHATSAPP = 'discipulei:whatsapp-abriu'
+
+/** Marca "abriu o link" neste aparelho e avisa a linha do Hoje. */
+export function registrarAbriuWhatsapp(orgId: number | undefined) {
+  if (!orgId) return
+  marcarAbriuWhatsapp(orgId)
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENTO_ABRIU_WHATSAPP))
+}
 
 export function abrirPassoWhatsapp() {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENTO_ABRIR_WHATSAPP))
@@ -48,19 +59,26 @@ export function useMeuWhatsapp() {
   })
 
   const mutation = useMutation({
-    mutationFn: (dados: { group: GrupoWhatsapp | null; dismissed?: boolean }) =>
+    mutationFn: (dados: { group: GrupoWhatsapp | null; dismissed?: boolean; joined?: boolean }) =>
       salvarMeuWhatsapp(orgId as number, dados, token),
     onSuccess: (dados) => queryClient.setQueryData(CHAVE_WHATSAPP(orgId), dados),
   })
 
-  return { habilitado, dados: query.data, carregando: query.isLoading, salvar: mutation.mutateAsync, salvando: mutation.isPending }
+  return {
+    habilitado,
+    orgId,
+    dados: query.data,
+    carregando: query.isLoading,
+    salvar: mutation.mutateAsync,
+    salvando: mutation.isPending,
+  }
 }
 
 /** Escolher o grupo, com toast de erro. Devolve o estado novo (ou null). */
 export function useEscolherWhatsapp() {
   const { t } = useTranslation()
   const { salvar, salvando } = useMeuWhatsapp()
-  const escolher = async (dados: { group: GrupoWhatsapp | null; dismissed?: boolean }) => {
+  const escolher = async (dados: { group: GrupoWhatsapp | null; dismissed?: boolean; joined?: boolean }) => {
     try {
       return await salvar(dados)
     } catch {
@@ -105,6 +123,7 @@ export function BotoesEscolha({
 /** Botão do grupo certo (nova aba, sem referer) + a linha da aprovação. */
 export function BotaoGrupo({ url, grupo }: { url: string | null; grupo: GrupoWhatsapp }) {
   const { t } = useTranslation()
+  const { orgId } = useDadosNav()
   // Sem link configurado pelo admin: avisa, sem link nenhum de reserva.
   if (!url) {
     return (
@@ -119,6 +138,7 @@ export function BotaoGrupo({ url, grupo }: { url: string | null; grupo: GrupoWha
         href={url}
         target="_blank"
         rel="noopener noreferrer"
+        onClick={() => registrarAbriuWhatsapp(orgId)}
         className={`${BOTAO_PRIMARIO} min-h-11 w-full px-4 text-sm`}
       >
         <WhatsappLogo size={18} aria-hidden="true" />

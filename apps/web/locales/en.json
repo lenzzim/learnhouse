@@ -7690,7 +7690,12 @@
     "conta_mulheres": "Women",
     "conta_nenhum": "Prefer not to say",
     "conta_salvo": "Choice saved.",
-    "em_breve": "The group link will show up here soon."
+    "em_breve": "The group link will show up here soon.",
+    "entrar": "Join",
+    "confirmar_pergunta": "Did you join the group?",
+    "sim_entrei": "Yes, I joined",
+    "ainda_nao": "Not yet",
+    "abrir_grupo": "Open the group"
   },
   "salvos": {
     "titulo": "Saved",

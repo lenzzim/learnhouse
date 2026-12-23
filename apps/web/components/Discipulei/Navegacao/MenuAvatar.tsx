@@ -20,7 +20,6 @@ import {
   SquaresFour,
   UserCircle,
   UsersThree,
-  WhatsappLogo,
 } from '@phosphor-icons/react'
 import {
   DropdownMenu,
@@ -41,7 +40,6 @@ import { useDadosNav } from './useDadosNav'
 import { useIdiomaDiscipulei } from '../useIdioma'
 import { FOCO } from './estilos'
 import { ROTA_NOTIFICACOES, ROTA_PESSOAS, useNaoLidas } from '../Social/comum'
-import { abrirPassoWhatsapp, useMeuWhatsapp } from '../WhatsApp/comum'
 import { ROTA_MODERACAO, useModeracaoNav } from '../Moderacao/useModeracaoNav'
 import { mailtoDenuncia, useContatoModeracao } from '../Moderacao/ContatoModeracao'
 import { useAssistentesLigados } from '../Assistentes/useAssistentesLigados'
@@ -68,7 +66,6 @@ export function MenuAvatar({ variante }: { variante: 'completa' | 'compacta' }) 
   const { usuario, ehAdmin, orgId } = useDadosNav()
   const assistentesLigados = useAssistentesLigados()
   const naoLidas = useNaoLidas()
-  const whatsapp = useMeuWhatsapp()
   // Moderação (admins e Equipe) e o contato publicado para denúncias.
   const moderacao = useModeracaoNav()
   const emailDenuncia = useContatoModeracao(orgId)
@@ -175,22 +172,6 @@ export function MenuAvatar({ variante }: { variante: 'completa' | 'compacta' }) 
             {t('agenda.nav')}
           </Link>
         </DropdownMenuItem>
-        {whatsapp.habilitado &&
-          (whatsapp.dados?.url ? (
-            <DropdownMenuItem asChild className={ITEM}>
-              <a href={whatsapp.dados.url} target="_blank" rel="noopener noreferrer">
-                <WhatsappLogo size={18} aria-hidden="true" />
-                <span className="flex-1">{t('whatsapp.cartao_titulo')}</span>
-                <ArrowUpRight size={14} aria-hidden="true" className="text-[var(--text-3)] rtl:-scale-x-100" />
-                <span className="sr-only">({t('whatsapp.nova_aba')})</span>
-              </a>
-            </DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem className={ITEM} onSelect={() => abrirPassoWhatsapp()}>
-              <WhatsappLogo size={18} aria-hidden="true" />
-              {t('whatsapp.cartao_titulo')}
-            </DropdownMenuItem>
-          ))}
         {variante === 'compacta' && (
           <DropdownMenuItem asChild className={ITEM}>
             <Link href={ROTA_APRENDER}>
