@@ -7458,13 +7458,13 @@
     "aceite": {
       "titulo": "Tu perfil aparecerá en la comunidad",
       "corpo": "Para que la comunidad esté más viva, todas las personas pasan a tener un perfil visible para los demás miembros con sesión iniciada: foto, nombre, biografía y cuántas personas te siguen. Participar en una comunidad cristiana puede revelar tu religión, que es un dato personal sensible. Por eso pedimos tu consentimiento. Puedes retirarlo cuando quieras, en Personas.",
-      "rotulo": "Mes y año de nacimiento",
+      "rotulo": "Fecha de nacimiento",
       "ajuda": "Las personas menores de 18 años no aparecen en la lista de personas.",
       "menor": "Sigues usando la comunidad con normalidad, pero no apareces en la lista de personas.",
       "aceitar": "Aceptar y aparecer",
       "agora": "Ahora no",
       "provisorio": "texto provisorio",
-      "escolha": "Elige el mes y el año",
+      "escolha": "Elige el día, el mes y el año",
       "erro": "No se pudo guardar. Inténtalo de nuevo.",
       "fechar": "Entendido",
       "status_aceito": "Tu perfil aparece en la comunidad",
@@ -8201,14 +8201,16 @@
       "sair": "Salir"
     },
     "campos": {
-      "nascimento": "Mes y año de nacimiento",
-      "nascimento_ajuda": "Debes tener 16 años o más.",
+      "nascimento": "Fecha de nacimiento",
+      "nascimento_ajuda": "Para confirmar la edad mínima y felicitarte en tu día. Solo tú lo ves.",
+      "dia": "Día",
+      "mes": "Mes",
+      "ano": "Año",
       "aceite": "He leído y acepto los {termos} y la {privacidade}.",
       "fe": "Autorizo a Discipulei a tratar datos sobre mi fe — lo que escribo en notas, publicaciones y desafíos — para que la app funcione. Es un dato sensible según la LGPD (art. 11). Sin esta autorización no es posible usar la app.",
       "selecione": "Selecciona"
     },
     "erros": {
-      "mes_obrigatorio": "Indica el mes y el año de nacimiento.",
       "data_obrigatoria": "Indica el día, el mes y el año de nacimiento.",
       "menor_16": "Debes tener 16 años o más para usar Discipulei.",
       "aceite_obrigatorio": "Acepta los Términos de uso y la Política de privacidad para continuar.",

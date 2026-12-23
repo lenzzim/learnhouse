@@ -115,6 +115,7 @@ function OpenSignUpComponent({ org: propOrg }: OpenSignUpComponentProps = {}) {
       first_name: '',
       last_name: '',
       birth_month: '',
+      birth_day: null as number | null,
       aceitou_termos: false,
       consentiu_fe: false,
       custom_fields: initialCustomFieldValues(customFields),
@@ -406,7 +407,8 @@ function OpenSignUpComponent({ org: propOrg }: OpenSignUpComponentProps = {}) {
             }}
             onChange={(campo, valor) => {
               formik.setFieldValue(campo, valor)
-              formik.setFieldTouched(campo, true, false)
+              // A data de nascimento só mostra erro depois de enviar.
+              if (campo !== 'birth_month' && campo !== 'birth_day') formik.setFieldTouched(campo, true, false)
             }}
           />
 

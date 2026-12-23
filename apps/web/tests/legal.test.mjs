@@ -157,7 +157,7 @@ test('OpenSignup e InviteOnlySignUp usam CamposLegais e validarCamposLegais', ()
 
 test('locales têm legal.campos e as 15 chaves legal.erros', () => {
   const erros = [
-    'mes_obrigatorio', 'data_obrigatoria', 'menor_16', 'aceite_obrigatorio', 'fe_obrigatoria',
+    'data_obrigatoria', 'menor_16', 'aceite_obrigatorio', 'fe_obrigatoria',
     'terms_acceptance_required', 'account_blocked_age', 'terms_version_outdated',
     'faith_consent_required', 'birth_month_required', 'under_min_age',
     'deletion_forbidden', 'deletion_not_pending', 'deletion_confirmation_mismatch',
@@ -165,7 +165,7 @@ test('locales têm legal.campos e as 15 chaves legal.erros', () => {
   ]
   for (const l of ['pt', 'en', 'es']) {
     const j = JSON.parse(readFileSync(`locales/${l}.json`, 'utf8'))
-    for (const k of ['nascimento', 'nascimento_ajuda', 'aceite', 'fe']) assert.ok(j.legal.campos?.[k], `${l} campos.${k}`)
+    for (const k of ['nascimento', 'nascimento_ajuda', 'dia', 'mes', 'ano', 'aceite', 'fe']) assert.ok(j.legal.campos?.[k], `${l} campos.${k}`)
     for (const k of erros) assert.ok(j.legal.erros?.[k], `${l} erros.${k}`)
     if (l === 'pt') assert.ok(j.legal.campos.fe.includes('art. 11'))
   }

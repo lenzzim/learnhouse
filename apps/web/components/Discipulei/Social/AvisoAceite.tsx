@@ -7,15 +7,16 @@
  * (revoked) não é incomodado.
  */
 
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { FolhaInferior } from '@components/Discipulei/Navegacao/FolhaInferior'
-import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, FOCO } from '@components/Discipulei/Navegacao/estilos'
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '@components/Discipulei/Navegacao/estilos'
 import { useDadosNav } from '@components/Discipulei/Navegacao/useDadosNav'
 import { ABRIR_AVISO_ACEITE, aceitarAceite, chaveAceite, naoRepetirEm4xx, obterAceite, type AceiteSituacao } from '@services/communities/social'
-import { CONSENT_TEXT_IS_DRAFT, eMaiorDeIdade, mesesDeNascimento } from '@/lib/discipulei/consentimento'
+import { CONSENT_TEXT_IS_DRAFT, eMaiorDeIdade } from '@/lib/discipulei/consentimento'
+import { CamposNascimento } from '@components/Discipulei/Legal/CamposLegais'
 
 export function AvisoAceite() {
   const { t } = useTranslation()
@@ -23,6 +24,7 @@ export function AvisoAceite() {
   const queryClient = useQueryClient()
   const [dispensado, setDispensado] = useState(false)
   const [valor, setValor] = useState('')
+  const [dia, setDia] = useState<number | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [menor, setMenor] = useState(false)
   // "Corrigir idade" (cartão Seu perfil): abre o formulário mesmo sem estar pendente.
@@ -47,18 +49,19 @@ export function AvisoAceite() {
     return () => window.removeEventListener(ABRIR_AVISO_ACEITE, reabrir)
   }, [])
 
-  const meses = useMemo(() => mesesDeNascimento(new Date()), [])
-
   const precisa = data?.state === 'needs_age' || data?.state === 'pending'
   const aberta = autenticado && !dispensado && (precisa || menor || corrigindo)
   if (!aberta) return null
 
+  // Data pedida (conta sem mês, correção) ou começada: mês e dia andam juntos.
+  const dataIncompleta = (data?.state === 'needs_age' || corrigindo || !!valor) && (!valor || dia === null)
+
   const aceitar = async () => {
-    if (!orgId || ((data?.state === 'needs_age' || corrigindo) && !valor)) return
+    if (!orgId || dataIncompleta) return
     // Menor: o servidor guarda a idade e marca underage, sem aceite.
     setOcupado(true)
     try {
-      const nova = await aceitarAceite(orgId, valor || data?.birth_month || null, token)
+      const nova = await aceitarAceite(orgId, valor || data?.birth_month || null, valor ? dia : null, token)
       queryClient.setQueryData(chave, nova)
       if (nova.state === 'underage') setMenor(true)
       else queryClient.invalidateQueries({ queryKey: ['social'] })
@@ -93,27 +96,22 @@ export function AvisoAceite() {
       ) : (
         <>
           <p className="text-sm leading-snug text-[var(--text-2)]">{t('social.aceite.corpo')}</p>
-          <label htmlFor="aceite-nascimento" className="mt-4 block text-sm font-medium text-[var(--text)]">
-            {t('social.aceite.rotulo')}
-          </label>
-          <select
-            id="aceite-nascimento"
-            value={valor}
-            onChange={(e) => setValor(e.target.value)}
-            aria-describedby="aceite-ajuda"
-            className={`mt-1 min-h-11 w-full rounded-lg border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-sm text-[var(--text)] ${FOCO}`}
-          >
-            <option value="">{t('social.aceite.escolha')}</option>
-            {meses.map((m) => (
-              <option key={m.valor} value={m.valor}>
-                {m.rotulo}
-              </option>
-            ))}
-          </select>
+          <div className="mt-4">
+            <CamposNascimento
+              idBase="aceite-nascimento"
+              variante="tokens"
+              mes={valor}
+              dia={dia}
+              onChange={(m, d) => {
+                setValor(m)
+                setDia(d)
+              }}
+            />
+          </div>
           <p id="aceite-ajuda" className="mt-1 text-xs text-[var(--text-2)]">
             {t('social.aceite.ajuda')}
           </p>
-          {valor && !eMaiorDeIdade(valor, new Date()) && (
+          {valor && dia !== null && !eMaiorDeIdade(valor, new Date()) && (
             <p role="status" className="mt-2 text-sm text-[var(--text-2)]">
               {t('social.aceite.menor')}
             </p>
@@ -125,7 +123,7 @@ export function AvisoAceite() {
             <button
               type="button"
               onClick={aceitar}
-              disabled={ocupado || ((data?.state === 'needs_age' || corrigindo) && !valor)}
+              disabled={ocupado || dataIncompleta}
               className={`${BOTAO_PRIMARIO} min-h-11 px-5 text-sm disabled:opacity-60`}
             >
               {t('social.aceite.aceitar')}

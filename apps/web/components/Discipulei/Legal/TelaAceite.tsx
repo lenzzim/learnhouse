@@ -2,8 +2,8 @@
 
 /**
  * Tela cheia de aceite dos termos (N60). Bloqueia o fundo; "Agora não" só
- * existe para conta legada (`dispensavel`). Sem o seletor de nascimento
- * quando a conta já tem o mês (`needs_age` falso).
+ * existe para conta legada (`dispensavel`). Sem os seletores de nascimento
+ * quando a conta já tem a data (`needs_age` falso).
  */
 
 import React, { useState } from 'react'
@@ -31,7 +31,7 @@ export default function TelaAceite({
   const session = useLHSession() as any
   const token: string | undefined = session?.data?.tokens?.access_token
   const queryClient = useQueryClient()
-  const [valores, setValores] = useState<ValoresLegais>({ birth_month: '', aceitou_termos: false, consentiu_fe: false })
+  const [valores, setValores] = useState<ValoresLegais>({ birth_month: '', birth_day: null, aceitou_termos: false, consentiu_fe: false })
   const [tocado, setTocado] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const [erroApi, setErroApi] = useState<string | null>(null)
@@ -52,7 +52,9 @@ export default function TelaAceite({
           terms_version: VERSOES_LEGAIS.termos,
           privacy_version: VERSOES_LEGAIS.privacidade,
           faith_consent: valores.consentiu_fe,
-          ...(situacao.needs_age ? { birth_month: valores.birth_month } : {}),
+          ...(situacao.needs_age && valores.birth_day !== null
+            ? { birth_month: valores.birth_month, birth_day: valores.birth_day }
+            : {}),
         },
         token,
       )
