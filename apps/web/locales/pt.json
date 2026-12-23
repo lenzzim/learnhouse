@@ -8280,5 +8280,17 @@
     "nada_encontrado": "Nada encontrado",
     "fechar": "Fechar",
     "escolher": "Escolher"
+  },
+  "aniversario": {
+    "pedido_titulo": "Quer receber parabéns no seu aniversário?",
+    "pedido_texto": "Informe o dia. Só você vê.",
+    "salvar": "Salvar",
+    "agora_nao": "Agora não",
+    "parabens_titulo": "Feliz {{nome}} aniversário",
+    "parabens_destaque": "aniversário",
+    "parabens_texto": "[DONO: texto final] Que este novo ano seja de caminhar perto de Deus.",
+    "fechar": "Fechar",
+    "data_invalida": "Data de nascimento inválida.",
+    "erro": "Não foi possível salvar. Tente de novo."
   }
 }

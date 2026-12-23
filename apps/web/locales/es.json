@@ -8285,5 +8285,17 @@
     "nada_encontrado": "No se encontró nada",
     "fechar": "Cerrar",
     "escolher": "Elegir"
+  },
+  "aniversario": {
+    "pedido_titulo": "¿Quieres que te felicitemos en tu cumpleaños?",
+    "pedido_texto": "Indica el día. Solo tú lo ves.",
+    "salvar": "Guardar",
+    "agora_nao": "Ahora no",
+    "parabens_titulo": "Feliz cumpleaños, {{nome}}",
+    "parabens_destaque": "cumpleaños",
+    "parabens_texto": "[DONO: texto final] Que este nuevo año sea de caminar cerca de Dios.",
+    "fechar": "Cerrar",
+    "data_invalida": "Fecha de nacimiento no válida.",
+    "erro": "No se pudo guardar. Inténtalo de nuevo."
   }
 }

@@ -88,6 +88,26 @@ export function aniversarioHoje(birthday: string | null | undefined, hoje: Date)
   return mes === 2 && dia === 29 && mesHoje === 2 && diaHoje === 28 && diasNoMes(hoje.getFullYear(), 2) === 28
 }
 
+/**
+ * Cartão "pedido do dia" em Hoje: só para quem já tem o mês e ainda não deu o dia.
+ * Sem mês (`needs_age`) a API recusa o dia sozinho; a data completa é do portão.
+ */
+export function mostrarPedidoDia(
+  situacao: { birth_day_known: boolean; needs_age: boolean } | undefined,
+  fechado: boolean,
+): boolean {
+  return !!situacao && situacao.birth_day_known === false && !situacao.needs_age && !fechado
+}
+
+/** Cartão de parabéns: no dia, até a pessoa fechar naquele ano (`anoFechado`, ex.: "2026"). */
+export function mostrarParabens(
+  birthday: string | null | undefined,
+  anoFechado: string | null,
+  hoje: Date,
+): boolean {
+  return aniversarioHoje(birthday, hoje) && anoFechado !== String(hoje.getFullYear())
+}
+
 /** Lê o front matter (`versao`, `vigente_desde`) de um texto legal em markdown. */
 export function lerCabecalho(md: string): { versao: number; vigenteDesde: string; corpo: string } {
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(md)

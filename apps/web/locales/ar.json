@@ -7977,5 +7977,17 @@
     "nada_encontrado": "لم يُعثر على شيء",
     "fechar": "إغلاق",
     "escolher": "اختر"
+  },
+  "aniversario": {
+    "pedido_titulo": "هل تودّ أن نهنّئك في عيد ميلادك؟",
+    "pedido_texto": "أدخل اليوم. أنت وحدك من يراه.",
+    "salvar": "حفظ",
+    "agora_nao": "ليس الآن",
+    "parabens_titulo": "عيد ميلاد سعيد يا {{nome}}",
+    "parabens_destaque": "ميلاد",
+    "parabens_texto": "[DONO: texto final] لتكن سنتك الجديدة مسيرةً قريبةً من الله.",
+    "fechar": "إغلاق",
+    "data_invalida": "تاريخ الميلاد غير صالح.",
+    "erro": "تعذّر الحفظ. حاول مرة أخرى."
   }
 }

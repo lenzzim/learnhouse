@@ -8280,5 +8280,17 @@
     "nada_encontrado": "Nothing found",
     "fechar": "Close",
     "escolher": "Choose"
+  },
+  "aniversario": {
+    "pedido_titulo": "Want birthday wishes on your day?",
+    "pedido_texto": "Tell us the day. Only you can see it.",
+    "salvar": "Save",
+    "agora_nao": "Not now",
+    "parabens_titulo": "Happy birthday, {{nome}}",
+    "parabens_destaque": "birthday",
+    "parabens_texto": "[DONO: texto final] May this new year be one of walking close to God.",
+    "fechar": "Close",
+    "data_invalida": "Invalid date of birth.",
+    "erro": "Couldn't save. Please try again."
   }
 }

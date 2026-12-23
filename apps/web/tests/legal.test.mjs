@@ -8,6 +8,8 @@ import {
   diasNoMes,
   ajustarDia,
   aniversarioHoje,
+  mostrarPedidoDia,
+  mostrarParabens,
   lerCabecalho,
   validarCamposLegais,
   CODIGOS_PORTAO,
@@ -388,4 +390,24 @@ test('validarCamposLegais: sem dia ou sem mês pede a data completa', () => {
   // 16 anos na própria data de aniversário
   assert.equal(validarCamposLegais({ ...ok, birth_month: '2010-12', birth_day: 22 }, hoje).birth_month, undefined)
   assert.equal(validarCamposLegais({ ...ok, birth_month: '2010-12', birth_day: 23 }, hoje).birth_month, 'legal.erros.menor_16')
+})
+
+test('pedido do dia: só para quem tem mês, não tem dia e não fechou', () => {
+  const semDia = { birth_day_known: false, needs_age: false }
+  assert.equal(mostrarPedidoDia(semDia, false), true)
+  assert.equal(mostrarPedidoDia(semDia, true), false)
+  assert.equal(mostrarPedidoDia({ birth_day_known: true, needs_age: false }, false), false)
+  // sem mês a API recusa o dia sozinho: quem pede a data completa é o portão
+  assert.equal(mostrarPedidoDia({ birth_day_known: false, needs_age: true }, false), false)
+  assert.equal(mostrarPedidoDia(undefined, false), false)
+})
+
+test('parabéns: no dia, até ser fechado naquele ano', () => {
+  const hoje = new Date(2026, 11, 23)
+  assert.equal(mostrarParabens('12-23', null, hoje), true)
+  assert.equal(mostrarParabens('12-23', '2025', hoje), true)
+  assert.equal(mostrarParabens('12-23', '2026', hoje), false)
+  assert.equal(mostrarParabens('12-24', null, hoje), false)
+  assert.equal(mostrarParabens(null, null, hoje), false)
+  assert.equal(mostrarParabens(undefined, null, hoje), false)
 })
