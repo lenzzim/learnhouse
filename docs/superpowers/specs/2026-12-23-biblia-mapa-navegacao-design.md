@@ -20,7 +20,8 @@ Esta é a Onda 1, **navegação**.
 **Objetivos (Onda 1)**
 - Quem já usou a YouVersion abre o leitor do Discipulei e sabe, sem pensar, onde trocar livro,
   capítulo e versão, onde buscar e como ir ao próximo capítulo.
-- Trocar de livro e capítulo em no máximo 2 toques a partir do leitor (livro → capítulo).
+- Trocar de capítulo no mesmo livro em 2 toques (abrir o seletor → número); ir a outro livro em 3
+  (abrir → livro → número).
 
 **Não-objetivos (ficam para depois)**
 - Onda 2: painel do versículo em dois níveis (no lugar da `BarraVersiculos` de uma linha).
@@ -86,6 +87,8 @@ Esboço no celular:
   2. Busca de livro (a mesma do `Seletor`).
   3. Lista de livros por Antigo/Novo Testamento, **já rolada até o livro atual**, que aparece
      marcado.
+- Ao abrir, o **livro atual já vem com a grade aberta**, e a lista rola até o nome dele (o topo da
+  grade fica visível; em Salmos a grade é longa e continua abaixo) [decisão da IA].
 - Tocar num livro **abre a grade de capítulos dele ali mesmo** (acordeão: a grade aparece embaixo do
   livro, empurrando a lista). Tocar num número fecha a folha e abre o capítulo. Tocar no livro aberto
   de novo fecha a grade.
@@ -147,7 +150,10 @@ Leva o que hoje fica solto no cabeçalho, nesta ordem:
   `ms/me/ps/pe/start/end`).
 - Alvos de toque ≥ 44px; raio pílula nos gatilhos.
 - A URL continua a mesma (`?ref=JHN.3&v=…&c=…`); links antigos funcionam.
-- Convidado (sem sessão) vê a mesma barra; "Meus destaques" some do ⋯.
+- Convidado (sem sessão) vê a mesma barra; "Meus destaques" some do ⋯. Onde fica o "Entrar" do
+  convidado: ver 9.1.
+- Quem tem sessão chega ao avatar (conta, idioma, sair) pelas outras abas; na tela da Bíblia ele sai
+  junto com a `BarraSuperior` [decisão da IA].
 - Acessibilidade: gatilhos com nome acessível ("Livro e capítulo: João 3", "Versão: NVI"); foco volta
   ao gatilho ao fechar; Esc fecha só a folha de cima.
 - Nada visual, textual ou icônico copiado da YouVersion; as medições de tempo do emulador são só
@@ -162,3 +168,16 @@ Leva o que hoje fica solto no cabeçalho, nesta ordem:
 - Como quebrar `LeitorBiblia.tsx` (858 linhas) para tirar o cabeçalho dele.
 - Testes: `node --test` para a lógica pura (recentes: inserir no topo, sem repetidos, máximo 5;
   capítulo anterior/seguinte nos extremos); captura 390×844 e 1280×800, escuro e claro, e `ar`.
+
+## 8. Decisões da IA após a revisão do construtor (o dono pode mudar)
+
+- O livro atual abre com a grade expandida (4.2), para trocar de capítulo no mesmo livro em 2 toques.
+- "Celular" é < 1024px, como o resto do shell (`LeituraImersiva`, abas).
+- O avatar de quem tem sessão não aparece na tela da Bíblia no celular; continua nas outras telas.
+
+## 9. Perguntas em aberto
+
+### 9.1 "Entrar" do convidado [DONO]
+Hoje o botão "Entrar" do visitante fica só na `BarraSuperior`, que sai da tela da Bíblia no celular.
+Quem chega por um link compartilhado precisa de um caminho para entrar ou criar conta.
+
