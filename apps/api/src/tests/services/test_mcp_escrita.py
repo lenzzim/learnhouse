@@ -723,6 +723,9 @@ async def test_mcp_write_tools_require_acceptance(aplicacao, db, org, regular_us
         ("anexar_imagem", {"programado": programado, "imagem_base64": _b64(_png()), "tipo": "png"}),
         ("editar_post", {"post": "discussion_meu", "titulo": "Novo"}),
         ("cancelar_programado", {"programado": programado}),
+        ("despublicar_post", {"post": "discussion_meu"}),
+        ("despublicar_post", {"post": "discussion_meu", "confirmar": True, "confirmacao": "x"}),
+        ("republicar_post", {"post": "discussion_meu"}),
     ]
     for ferramenta, args in chamadas:
         r = await chamar(aplicacao, org, TUDO, ferramenta, args)
@@ -977,3 +980,157 @@ async def test_anexar_imagem_e_editar_post_por_link(aplicacao, db, org, regular_
     await db.refresh(d)
     assert json.loads(d.content)["content"][-1]["attrs"]["alt"] == "Foto" and d.edit_count == 1
     assert len(rede_falsa) == 2
+
+
+# -- despublicar e republicar (item 5, aprovado em 23/12/2026) -------------------
+
+from src.db.communities.discussion_comments import DiscussionComment
+from src.db.communities.discussion_reactions import DiscussionReaction
+from src.db.communities.social import CommunityNotification
+from src.services.mcp import ferramentas_escrita
+
+MEUS = ["posts.meus"]
+
+
+async def _com_conversa(db, d, autor_id):
+    for i in range(2):
+        db.add(DiscussionComment(discussion_id=d.id, author_id=autor_id, content=f"c{i}", comment_uuid=f"comment_{i}"))
+    db.add(DiscussionReaction(discussion_id=d.id, user_id=autor_id, emoji="🙏", reaction_uuid="reaction_1"))
+    await db.commit()
+
+
+async def _sessao(aplicacao, org, escopos=MEUS):
+    return cliente_mcp(aplicacao, await conectar(aplicacao, org, escopos))
+
+
+async def test_despublicar_sem_confirmar_so_mostra_o_resumo(aplicacao, db, org, regular_user):
+    espaco = await _preparar(db, org, regular_user)
+    d = await _post(db, espaco, regular_user.id, "discussion_meu")
+    await _com_conversa(db, d, regular_user.id)
+    async with await _sessao(aplicacao, org) as sessao:
+        r = await sessao.call_tool("despublicar_post", {"post": "discussion_meu"})
+        falso = await sessao.call_tool("despublicar_post", {"post": "discussion_meu", "confirmar": False})
+    assert not r.is_error, texto(r)
+    resumo = r.structured_content
+    assert resumo["confirmado"] is False
+    assert (resumo["post"], resumo["titulo"], resumo["espaco"]) == ("discussion_meu", "Antigo", "Geral")
+    assert resumo["criado_em"] == "2026-12-20T06:00:00-03:00"
+    assert (resumo["comentarios"], resumo["reacoes"]) == (2, 1)
+    assert "republicar_post" in resumo["como_desfazer"] and resumo["o_que_acontece"]
+    assert resumo["confirmacao"] and resumo["expira_em"]
+    assert not falso.is_error and falso.structured_content["confirmado"] is False
+    await db.refresh(d)
+    assert d.visibility == "public"
+    assert await _acoes(db) == []
+
+
+async def test_despublicar_confirmado_tira_do_ar_e_republicar_desfaz(aplicacao, db, org, regular_user):
+    espaco = await _preparar(db, org, regular_user)
+    d = await _post(db, espaco, regular_user.id, "discussion_meu", edits=1)
+    d.is_pinned = True
+    db.add(d)
+    await db.commit()
+    await _com_conversa(db, d, regular_user.id)
+    notificacoes_antes = len((await db.exec(select(CommunityNotification))).all())
+    async with await _sessao(aplicacao, org) as sessao:
+        resumo = (await sessao.call_tool("despublicar_post", {"post": "discussion_meu"})).structured_content
+        feito = await sessao.call_tool("despublicar_post", {
+            "post": "discussion_meu", "confirmar": True, "confirmacao": resumo["confirmacao"]})
+        de_novo = await sessao.call_tool("despublicar_post", {
+            "post": "discussion_meu", "confirmar": True, "confirmacao": resumo["confirmacao"]})
+        lido = await sessao.call_tool("ler_post", {"post": "discussion_meu"})
+        lista = _lista_de(await sessao.call_tool("meus_posts", {}))
+        # O limite diário de publicações esgotado não impede o republicar.
+        for _ in range(20):
+            db.add(McpAction(connection_id=1, user_id=regular_user.id, org_id=org.id, action="publicar",
+                             target_uuid="x", created_at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")))
+        await db.commit()
+        volta = await sessao.call_tool("republicar_post", {"post": "discussion_meu"})
+        outra_volta = await sessao.call_tool("republicar_post", {"post": "discussion_meu"})
+    assert not feito.is_error, texto(feito)
+    assert feito.structured_content["confirmado"] is True and feito.structured_content["status"] == "despublicado"
+    assert de_novo.is_error  # confirmação vale uma vez só
+    assert lido.is_error and texto(lido) == "Post não encontrado" and lista == []
+    assert not volta.is_error, texto(volta)
+    assert volta.structured_content["status"] == "publicado"
+    assert volta.structured_content["url"] == "https://exemplo.test/community/geral/discussion/meu"
+    assert outra_volta.is_error and texto(outra_volta) == "Post não encontrado"
+    await db.refresh(d)
+    # Volta como era: mesma data (não sobe no feed), fixado, mesmas edições, conversa preservada.
+    assert d.visibility == "public" and d.is_pinned is True
+    assert d.creation_date == "2026-12-20 09:00:00" and d.edit_count == 1
+    assert len((await db.exec(select(DiscussionComment))).all()) == 2
+    assert len((await db.exec(select(DiscussionReaction))).all()) == 1
+    assert len((await db.exec(select(CommunityNotification))).all()) == notificacoes_antes
+    acoes = [a for a in await _acoes(db) if a != "publicar"]
+    assert acoes == ["despublicar_post_fixado", "republicar_post"]
+
+
+def _lista_de(resultado):
+    assert not resultado.is_error, texto(resultado)
+    return resultado.structured_content["result"]
+
+
+async def test_confirmacao_presa_ao_post_a_pessoa_e_ao_tempo(aplicacao, db, org, regular_user, monkeypatch):
+    espaco = await _preparar(db, org, regular_user)
+    a = await _post(db, espaco, regular_user.id, "discussion_a")
+    b = await _post(db, espaco, regular_user.id, "discussion_b")
+    async with await _sessao(aplicacao, org) as sessao:
+        sem = await sessao.call_tool("despublicar_post", {"post": "discussion_a", "confirmar": True})
+        inventada = await sessao.call_tool("despublicar_post", {"post": "discussion_a", "confirmar": True, "confirmacao": "abc"})
+        do_a = (await sessao.call_tool("despublicar_post", {"post": "discussion_a"})).structured_content["confirmacao"]
+        no_b = await sessao.call_tool("despublicar_post", {"post": "discussion_b", "confirmar": True, "confirmacao": do_a})
+        # Vencida (10 minutos): o relógio anda 11 minutos.
+        real = ferramentas_escrita._agora_monotonico
+        monkeypatch.setattr(ferramentas_escrita, "_agora_monotonico", lambda: real() + 11 * 60)
+        vencida = await sessao.call_tool("despublicar_post", {"post": "discussion_a", "confirmar": True, "confirmacao": do_a})
+    # Outra conexão (outro assistente) não usa a confirmação desta.
+    monkeypatch.setattr(ferramentas_escrita, "_agora_monotonico", real)
+    async with await _sessao(aplicacao, org) as outra:
+        do_a2 = (await outra.call_tool("despublicar_post", {"post": "discussion_a"})).structured_content["confirmacao"]
+    async with await _sessao(aplicacao, org) as terceira:
+        alheia = await terceira.call_tool("despublicar_post", {"post": "discussion_a", "confirmar": True, "confirmacao": do_a2})
+    for r in (sem, inventada, no_b, vencida, alheia):
+        assert r.is_error and texto(r) == ferramentas_escrita.MSG_CONFIRMACAO
+    for d in (a, b):
+        await db.refresh(d)
+        assert d.visibility == "public"
+    assert await _acoes(db) == []
+
+
+async def test_despublicar_ou_republicar_post_de_outra_pessoa_recusa(aplicacao, db, org, regular_user):
+    espaco = await _preparar(db, org, regular_user)
+    db.add(User(id=50, username="outra", first_name="O", last_name="P", email="outra@exemplo.test",
+                password="x", user_uuid="user_outra", creation_date=_agora(), update_date=_agora()))
+    await db.commit()
+    alheio = await _post(db, espaco, 50, "discussion_alheio")
+    aviso = await _post(db, espaco, 50, "discussion_aviso_alheio")
+    aviso.is_pinned = True
+    privado = await _post(db, espaco, 50, "discussion_privado_alheio")
+    privado.visibility = "private"
+    db.add_all([aviso, privado])
+    await db.commit()
+    async with await _sessao(aplicacao, org) as sessao:
+        respostas = [await sessao.call_tool("despublicar_post", {"post": u})
+                     for u in ("discussion_alheio", "discussion_aviso_alheio", "discussion_nenhum")]
+        respostas.append(await sessao.call_tool("republicar_post", {"post": "discussion_privado_alheio"}))
+    for r in respostas:
+        assert r.is_error and texto(r) == "Post não encontrado"
+        assert "confirmacao" not in texto(r)
+    for d, vis in ((alheio, "public"), (aviso, "public"), (privado, "private")):
+        await db.refresh(d)
+        assert d.visibility == vis
+    assert await _acoes(db) == []
+
+
+async def test_republicar_so_desfaz_o_que_o_assistente_despublicou(aplicacao, db, org, regular_user):
+    """Post privado que nunca foi despublicado pelo assistente é do Caderno (N30): fica onde está."""
+    espaco = await _preparar(db, org, regular_user)
+    nota = await _post(db, espaco, regular_user.id, "discussion_caderno")
+    nota.visibility = "private"
+    db.add(nota)
+    await db.commit()
+    r = await chamar(aplicacao, org, MEUS, "republicar_post", {"post": "discussion_caderno"})
+    assert r.is_error and texto(r) == "Post não encontrado"
+    await db.refresh(nota)
+    assert nota.visibility == "private"
