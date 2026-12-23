@@ -10,6 +10,7 @@ from src.routers import instance
 from src.routers import plans
 from src.routers import biblia as biblia_router_module
 from src.routers import bible_marks as bible_marks_router_module
+from src.routers import legal as legal_router_module
 from src.routers import usergroups
 from src.routers import dev, trail, users, auth, orgs, roles, search
 from src.routers import mfa as mfa_router_module
@@ -449,6 +450,9 @@ v1_router.include_router(bible_marks_router_module.router, prefix="/biblia/marca
 # Discipulei: versões licenciadas da Bíblia (proxy da API.Bible com cache).
 # /versoes é público; o texto exige sessão (dependência por rota).
 v1_router.include_router(biblia_router_module.router, prefix="/biblia", tags=["biblia"])
+
+# Discipulei: situação legal e aceite de termos (da própria pessoa, só sessão).
+v1_router.include_router(legal_router_module.router, prefix="/legal", tags=["legal"])
 
 # Register EE Routers if available
 register_ee_routers(v1_router)
