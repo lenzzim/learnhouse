@@ -99,6 +99,11 @@ export function mostrarPedidoDia(
   return !!situacao && situacao.birth_day_known === false && !situacao.needs_age && !fechado
 }
 
+/** Dias da grade do pedido: os do mês de nascimento; sem o dado, 31 (a API valida). */
+export function diasDoPedido(diasNoMesDeNascimento: number | null | undefined): number[] {
+  return Array.from({ length: diasNoMesDeNascimento ?? 31 }, (_, i) => i + 1)
+}
+
 /** Cartão de parabéns: no dia, até a pessoa fechar naquele ano (`anoFechado`, ex.: "2026"). */
 export function mostrarParabens(
   birthday: string | null | undefined,

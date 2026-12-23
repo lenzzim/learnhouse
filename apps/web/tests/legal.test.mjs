@@ -9,6 +9,7 @@ import {
   ajustarDia,
   aniversarioHoje,
   mostrarPedidoDia,
+  diasDoPedido,
   mostrarParabens,
   lerCabecalho,
   validarCamposLegais,
@@ -421,4 +422,11 @@ test('título dos parabéns: saudação, palavra em destaque e só então o prim
   }
   const pt = JSON.parse(readFileSync(new URL('../locales/pt.json', import.meta.url), 'utf8'))
   assert.equal(pt.aniversario.parabens_titulo, 'Feliz aniversário, {{nome}}')
+})
+
+test('grade do pedido do dia: só os dias do mês de nascimento; sem o dado, 31', () => {
+  assert.deepEqual(diasDoPedido(28), Array.from({ length: 28 }, (_, i) => i + 1))
+  assert.equal(diasDoPedido(30).at(-1), 30)
+  assert.equal(diasDoPedido(null).length, 31)
+  assert.equal(diasDoPedido(undefined).length, 31)
 })

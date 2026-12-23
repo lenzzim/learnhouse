@@ -5,6 +5,7 @@ O aceite é por usuário, em tabela append-only. A idade vem só de
 lidas de ``versoes`` por atributo do módulo, em tempo de chamada.
 """
 
+from calendar import monthrange
 from datetime import date, datetime, timezone
 from typing import Optional
 
@@ -55,6 +56,11 @@ def _birthday(user: User, today: date) -> Optional[str]:
     return f"{born.month:02d}-{born.day:02d}"
 
 
+def _birth_month_days(value: str, today: date) -> int:
+    """Dias do mês de um "AAAA-MM" já validado (o ano é conhecido: fevereiro exato)."""
+    return monthrange(*parse_birth_month(value, today))[1]
+
+
 _full_date = exigir_data_completa
 
 
@@ -100,6 +106,7 @@ def _build_status(user: User, latest: Optional[TermsAcceptance], today: date) ->
         accepted_privacy_version=latest.privacy_version if latest else None,
         birth_day_known=birthday is not None,
         birthday=birthday,
+        birth_month_days=_birth_month_days(user.birth_month, today) if known else None,
     )
 
 

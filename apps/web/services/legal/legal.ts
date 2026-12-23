@@ -19,6 +19,8 @@ export interface SituacaoLegal {
   birth_day_known: boolean
   /** "MM-DD"; só na situação do próprio usuário. */
   birthday: string | null
+  /** Dias do mês de nascimento guardado; null sem mês válido. */
+  birth_month_days: number | null
 }
 
 export interface AceiteBody {

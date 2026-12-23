@@ -3,7 +3,7 @@
 /**
  * Cartão "pedido do dia" em Hoje: quem tem mês de nascimento mas não o dia
  * pode informá-lo, ou dispensar de vez neste aparelho. Nunca bloqueia a tela.
- * O status não traz o mês: a grade vai de 1 a 31 e a API valida o dia.
+ * O status não traz o mês, só quantos dias ele tem: a grade para aí.
  */
 
 import React, { useEffect, useState } from 'react'
@@ -13,13 +13,11 @@ import Seletor, { type OpcaoSeletor } from '@components/Discipulei/Seletor/Selet
 import { CHAVE_SITUACAO_LEGAL } from '@components/Discipulei/Legal/PortaoLegal'
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, SERIF } from '@components/Discipulei/Navegacao/estilos'
 import { salvarDiaNascimento } from '@services/legal/legal'
-import { mostrarPedidoDia } from '@/lib/discipulei/legal'
+import { diasDoPedido, mostrarPedidoDia } from '@/lib/discipulei/legal'
 import { cn } from '@/lib/utils'
 import { useSituacaoLegal } from './useSituacaoLegal'
 
 const CHAVE_FECHADO = 'discipulei:pedido-dia-fechado'
-
-const DIAS: OpcaoSeletor[] = Array.from({ length: 31 }, (_, i) => ({ valor: String(i + 1), rotulo: String(i + 1) }))
 
 export function PedidoDia() {
   const { t } = useTranslation()
@@ -40,6 +38,8 @@ export function PedidoDia() {
   }, [])
 
   if (!mostrarPedidoDia(situacao, fechado)) return null
+
+  const dias: OpcaoSeletor[] = diasDoPedido(situacao?.birth_month_days).map((d) => ({ valor: String(d), rotulo: String(d) }))
 
   const dispensar = () => {
     try {
@@ -79,7 +79,7 @@ export function PedidoDia() {
           marcador={t('legal.campos.dia')}
           disposicao="grade"
           valor={dia}
-          opcoes={DIAS}
+          opcoes={dias}
           erro={erro ? 'hoje-pedido-dia-erro' : undefined}
           className="w-24 px-3"
           onMudar={(v) => {

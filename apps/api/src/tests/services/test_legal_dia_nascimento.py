@@ -105,6 +105,17 @@ async def test_callers_pass_the_day_to_the_age_rule(db, regular_user):
     assert (await get_legal_status(db, regular_user.id, today=TODAY)).state == "blocked_age"
 
 
+@pytest.mark.parametrize(
+    "month, days",
+    [("2000-04", 30), ("2000-02", 29), ("2001-02", 28), ("2000-05", 31), (None, None), ("abc", None)],
+)
+async def test_status_reports_days_of_own_birth_month(db, regular_user, month, days):
+    await _set(db, regular_user.id, month)
+    s = await get_legal_status(db, regular_user.id, today=TODAY)
+    assert s.birth_month_days == days
+    assert "birth_month" not in s.model_dump()
+
+
 # -- rota ---------------------------------------------------------------------
 
 
@@ -122,6 +133,7 @@ async def test_route_puts_day_for_current_user(db, regular_user):
         assert bad.status_code == 422
         s = await c.get("/api/v1/legal/status")
         assert s.json()["birthday"] == "05-10"
+        assert s.json()["birth_month_days"] == 31 and "birth_month" not in s.json()
     app.dependency_overrides.clear()
 
 

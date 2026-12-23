@@ -60,6 +60,8 @@ class LegalStatusRead(BaseModel):
     # Só nesta resposta, para a própria pessoa: nunca em perfil, Pessoas, admin ou MCP.
     birth_day_known: bool = False
     birthday: Optional[str] = None  # "MM-DD", sem ano
+    # Dias do mês de nascimento guardado (para a grade do dia); o mês em si não vai.
+    birth_month_days: Optional[int] = None
 
 
 class BirthDayUpdate(BaseModel):
