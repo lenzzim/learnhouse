@@ -111,6 +111,10 @@ def _pkce() -> tuple[str, str]:
 
 async def adulto(db, user, org):
     await consentimento.accept_consent(db, user, org.id, ConsentAccept(birth_month="1990-01"))
+    # N60: writing to the community needs a current terms acceptance.
+    from src.tests.services.legal_apoio import aceitar
+
+    await aceitar(db, user.id)
 
 
 async def conectar(application, org, escopos: list[str]) -> str:

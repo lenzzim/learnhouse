@@ -691,6 +691,43 @@ async def test_cada_escrita_registra_acao(aplicacao, db, org, regular_user):
     assert agora["status"] == "publicado"
 
 
+async def test_mcp_write_tools_require_acceptance(aplicacao, db, org, regular_user):
+    # N60: every MCP write tool refuses when the person has no current terms
+    # acceptance (e.g. a new version not accepted yet), and records nothing.
+    from src.db.legal import TermsAcceptance
+
+    espaco = await _preparar(db, org, regular_user)
+    await _lider(db, org, regular_user)
+    await _post(db, espaco, regular_user.id, "discussion_meu")
+    await _nota(db, regular_user.id, org.id, "note_a")
+    r = await chamar(aplicacao, org, TUDO, "publicar_post",
+                     {"espaco": "community_geral", "titulo": "B", "texto": "c", "quando": _quando()})
+    assert not r.is_error, texto(r)
+    programado = r.structured_content["programado"]
+
+    for row in (await db.exec(select(TermsAcceptance).where(TermsAcceptance.user_id == regular_user.id))).all():
+        await db.delete(row)
+    await db.commit()
+    antes = await _acoes(db)
+
+    chamadas = [
+        ("publicar_post", {"espaco": "community_geral", "titulo": "A", "texto": "b"}),
+        ("publicar_aviso", {"espaco": "community_geral", "titulo": "Av", "texto": "x"}),
+        ("publicar_nota_do_caderno", {"nota": "note_a", "espaco": "community_geral"}),
+        ("editar_programado", {"programado": programado, "titulo": "B2"}),
+        ("anexar_imagem", {"programado": programado, "imagem_base64": _b64(_png()), "tipo": "png"}),
+        ("editar_post", {"post": "discussion_meu", "titulo": "Novo"}),
+        ("cancelar_programado", {"programado": programado}),
+    ]
+    for ferramenta, args in chamadas:
+        r = await chamar(aplicacao, org, TUDO, ferramenta, args)
+        assert r.is_error, ferramenta
+        assert "termos de uso" in texto(r).lower(), (ferramenta, texto(r))
+    assert await _acoes(db) == antes
+    sp = (await db.exec(select(ScheduledPost).where(ScheduledPost.scheduled_uuid == programado))).one()
+    assert sp.title == "B"
+
+
 # -- revisão: outra org, arquivos órfãos ---------------------------------------
 
 

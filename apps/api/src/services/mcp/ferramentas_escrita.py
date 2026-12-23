@@ -40,6 +40,7 @@ from src.services.communities.discussions import edicoes_restantes, update_discu
 from src.services.communities.moderation import validate_discussion_content
 from src.services.communities.publicacao import eh_lider_do_espaco, ensure_can_post
 from src.services.communities.publicador import request_de_sistema
+from src.services.legal.portao import check_legal_access
 from src.services.mcp import imagens
 from src.services.mcp.config import (
     ESCOPO_AVISOS,
@@ -169,10 +170,18 @@ async def _espaco(db, ctx: ContextoMcp, espaco: str) -> Community:
     return comunidade
 
 
+async def _exigir_aceite(db, ctx: ContextoMcp) -> None:
+    """N60: escrever na comunidade exige o aceite vigente dos termos (a mesma
+    trava das rotas do site). A recusa vem em português do próprio portão."""
+    with _recusando(MSG_FALHA):
+        await check_legal_access(db, ctx.user_id, scope="write")
+
+
 async def _contexto_de_programados(db) -> ContextoMcp:
     """Gerir agendamentos: área Publicar (posts) ou Avisos (avisos); cada linha confere a sua."""
     ctx = await contexto(db)
     exigir_alguma(ctx, ESCOPO_PUBLICAR, ESCOPO_AVISOS)
+    await _exigir_aceite(db, ctx)
     return ctx
 
 
@@ -293,6 +302,7 @@ async def publicar_post(espaco: str, titulo: str, texto: str, quando: Optional[s
     conteudo = _tiptap(texto)
     async with sessao() as db:
         ctx = await contexto(db, ESCOPO_PUBLICAR)
+        await _exigir_aceite(db, ctx)
         await _conferir_limite(db, ctx, ACOES_PUBLICACAO, LIMITE_PUBLICACOES_DIA)
         dados = ScheduledPostCreate(title=titulo, content=conteudo, label="general")
         return await _agendar(db, ctx, espaco, dados, quando, "publicar")
@@ -308,6 +318,7 @@ async def publicar_post(espaco: str, titulo: str, texto: str, quando: Optional[s
 async def publicar_nota_do_caderno(nota: str, espaco: str, quando: Optional[str] = None) -> dict[str, Any]:
     async with sessao() as db:
         ctx = await contexto(db, ESCOPO_PUBLICAR, ESCOPO_CADERNO)
+        await _exigir_aceite(db, ctx)
         await _conferir_limite(db, ctx, ACOES_PUBLICACAO, LIMITE_PUBLICACOES_DIA)
         existe = (
             await db.execute(
@@ -337,6 +348,7 @@ async def publicar_aviso(espaco: str, titulo: str, texto: str, quando: Optional[
     conteudo = _tiptap(texto)
     async with sessao() as db:
         ctx = await contexto(db, ESCOPO_AVISOS)
+        await _exigir_aceite(db, ctx)
         await _conferir_limite(db, ctx, ACOES_PUBLICACAO, LIMITE_PUBLICACOES_DIA)
         comunidade = await _espaco(db, ctx, espaco)
         if not await eh_lider_do_espaco(db, ctx.user_id, comunidade):
@@ -445,6 +457,7 @@ async def editar_post(
     dados = _dados_da_imagem(imagem_base64, tipo) if imagem_base64 is not None else None
     async with sessao() as db:
         ctx = await contexto(db, ESCOPO_POSTS_MEUS)
+        await _exigir_aceite(db, ctx)
         discussion = (
             await db.execute(
                 select(Discussion).where(
