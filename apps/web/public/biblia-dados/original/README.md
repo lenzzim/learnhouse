@@ -43,3 +43,6 @@ Os arquivos aqui foram **reformatados** (não editados) por
   espanhol ("Gén 1:1").
 - **Licença:** CC BY 4.0, como os dados originais, com o aviso de mudança:
   "Glosas e definições traduzidas do inglês por IA pelo Discipulei."
+- **Estado (23/12/2026):** `original-pt/` e `lexico-pt/` publicados **sem revisão
+  humana**; a interface mostra o aviso "tradução por IA, não revisada" e o botão
+  "ver em inglês" até `REVISADA_POR_AMOSTRAGEM` (`lib/biblia/original.ts`) virar `true`.
