@@ -632,14 +632,21 @@ html:not(.dark) .logo img {
     transform: translateY(-100%);
   }
   /* O Caderno rola por dentro e a barra superior ocupa lugar no fluxo: a
-     área sobe para o espaço dela e cresce no lugar das abas. */
+     área sobe para o espaço dela (--altura-topo-reservada, a mesma altura da
+     barra superior h-14 de BarrasCelular) e cresce no lugar das abas. A
+     geometria anima com os mesmos 200ms das barras, para o texto acompanhar
+     a barra em vez de pular. */
+  .caderno-area {
+    transition: margin 200ms ease, height 200ms ease;
+  }
   .discipulei-app[data-interface-oculta] .caderno-area {
-    margin-top: -3.5rem;
+    margin-top: calc(-1 * var(--altura-topo-reservada, 3.5rem));
     margin-bottom: calc(-1 * var(--altura-barra-inferior-reservada, 0px));
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-barra-imersiva] {
+  [data-barra-imersiva],
+  .caderno-area {
     transition: none;
   }
 }
@@ -685,6 +692,8 @@ html:not(.dark) .logo img {
    do shell (56px) fica acima; no desktop a área ocupa a altura toda. */
 .discipulei-app {
   --altura-topo-caderno: 3.5rem;
+  /* Não zera na leitura imersiva: é a altura da barra superior (h-14). */
+  --altura-topo-reservada: 3.5rem;
 }
 @media (min-width: 1024px) {
   .discipulei-app {

@@ -119,9 +119,16 @@ export function useLeituraImersiva(rolagem?: React.RefObject<HTMLElement | null>
         : { y: window.scrollY, visivel: window.innerHeight, total: document.documentElement.scrollHeight }
 
     let estado: EstadoImersivo = { ...ESTADO_INICIAL, ultimoY: ler().y }
-    // Com as barras fora, o contêiner pode crescer (Caderno). A altura de
-    // referência é a de quando estavam visíveis, para o "fim" não oscilar.
+    // Com as barras fora, o contêiner de rolagem pode crescer (Caderno: o CSS
+    // devolve o espaço do topo e das abas, animando por 200ms). Para o "fim"
+    // não oscilar: visível, a decisão de esconder usa a altura que o contêiner
+    // terá oculto (atual + `crescimento`); oculto, usa a altura real, de modo
+    // que chegar ao fim ainda reabre as barras. `crescimento` começa na soma
+    // das barras e passa a ser o medido na primeira vez que as barras saem.
     let alturaComBarras = ler().visivel
+    let crescimento = el
+      ? Array.from(document.querySelectorAll<HTMLElement>(SELETOR_BARRAS)).reduce((soma, b) => soma + b.offsetHeight, 0)
+      : 0
     let quadro = 0
 
     const aplicar = (novo: EstadoImersivo) => {
@@ -138,7 +145,9 @@ export function useLeituraImersiva(rolagem?: React.RefObject<HTMLElement | null>
         return
       }
       if (!estado.oculto) alturaComBarras = visivel
-      const novo = proximoEstado(estado, y, alturaComBarras, total)
+      else if (visivel > alturaComBarras) crescimento = visivel - alturaComBarras
+      const alturaDoFim = estado.oculto ? visivel : visivel + crescimento
+      const novo = proximoEstado(estado, y, alturaDoFim, total)
       if (novo !== estado) aplicar(novo)
     }
 
