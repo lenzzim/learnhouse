@@ -4,8 +4,8 @@ As versões precisam bater com o cabeçalho ``versao:`` dos markdown em
 ``apps/web/content/legal``. Subir a versão exige novo aceite.
 """
 
-TERMS_VERSION: int = 1
-PRIVACY_VERSION: int = 1
+TERMS_VERSION: int = 2
+PRIVACY_VERSION: int = 2
 
 TERMS_ACCEPTANCE_REQUIRED = "TERMS_ACCEPTANCE_REQUIRED"
 ACCOUNT_BLOCKED_AGE = "ACCOUNT_BLOCKED_AGE"

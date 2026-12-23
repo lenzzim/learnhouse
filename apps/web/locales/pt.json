@@ -7455,13 +7455,13 @@
     "aceite": {
       "titulo": "Seu perfil vai aparecer na comunidade",
       "corpo": "Para a comunidade ficar mais viva, todas as pessoas passam a ter um perfil visível para os outros membros logados: foto, nome, bio e quantas pessoas seguem você. Participar de uma comunidade cristã pode revelar a sua religião, que é um dado pessoal sensível. Por isso pedimos o seu aceite. Você pode retirá-lo quando quiser, em Pessoas.",
-      "rotulo": "Mês e ano de nascimento",
+      "rotulo": "Data de nascimento",
       "ajuda": "Pessoas com menos de 18 anos não aparecem na lista de pessoas.",
       "menor": "Você continua usando a comunidade normalmente, mas não aparece na lista de pessoas.",
       "aceitar": "Aceitar e aparecer",
       "agora": "Agora não",
       "provisorio": "texto provisório",
-      "escolha": "Escolha o mês e o ano",
+      "escolha": "Escolha o dia, o mês e o ano",
       "erro": "Não foi possível salvar. Tente de novo.",
       "fechar": "Entendi",
       "status_aceito": "Seu perfil aparece na comunidade",
@@ -8198,14 +8198,17 @@
       "sair": "Sair"
     },
     "campos": {
-      "nascimento": "Mês e ano de nascimento",
-      "nascimento_ajuda": "Você precisa ter 16 anos ou mais.",
+      "nascimento": "Data de nascimento",
+      "nascimento_ajuda": "Para confirmar a idade mínima e te dar parabéns no seu dia. Só você vê.",
+      "dia": "Dia",
+      "mes": "Mês",
+      "ano": "Ano",
       "aceite": "Li e aceito os {termos} e a {privacidade}.",
       "fe": "Autorizo o Discipulei a tratar dados sobre a minha fé — o que escrevo em notas, posts e desafios — para o app funcionar. É um dado sensível pela LGPD (art. 11). Sem essa autorização não é possível usar o app.",
       "selecione": "Selecione"
     },
     "erros": {
-      "mes_obrigatorio": "Informe o mês e o ano de nascimento.",
+      "data_obrigatoria": "Informe o dia, o mês e o ano de nascimento.",
       "menor_16": "É preciso ter 16 anos ou mais para usar o Discipulei.",
       "aceite_obrigatorio": "Aceite os Termos de uso e a Política de privacidade para continuar.",
       "fe_obrigatoria": "Sem a autorização para tratar dados sobre fé não é possível usar o app.",
@@ -8213,7 +8216,7 @@
       "account_blocked_age": "Esta conta está bloqueada por não atingir a idade mínima de 16 anos.",
       "terms_version_outdated": "Os termos mudaram. Recarregue a página e aceite a versão atual.",
       "faith_consent_required": "A autorização para tratar dados sobre fé é obrigatória.",
-      "birth_month_required": "Informe o mês e o ano de nascimento.",
+      "birth_month_required": "Informe o dia, o mês e o ano de nascimento.",
       "under_min_age": "É preciso ter 16 anos ou mais para criar uma conta.",
       "deletion_forbidden": "Você não tem permissão para concluir esta exclusão.",
       "deletion_not_pending": "Este pedido de exclusão não está mais pendente.",
@@ -8279,5 +8282,17 @@
     "nada_encontrado": "Nada encontrado",
     "fechar": "Fechar",
     "escolher": "Escolher"
+  },
+  "aniversario": {
+    "pedido_titulo": "Quer receber parabéns no seu aniversário?",
+    "pedido_texto": "Informe o dia. Só você vê.",
+    "salvar": "Salvar",
+    "agora_nao": "Agora não",
+    "parabens_titulo": "Feliz aniversário, {{nome}}",
+    "parabens_destaque": "aniversário",
+    "parabens_texto": "[DONO: texto final] Que este novo ano seja de caminhar perto de Deus.",
+    "fechar": "Fechar",
+    "data_invalida": "Data de nascimento inválida.",
+    "erro": "Não foi possível salvar. Tente de novo."
   }
 }

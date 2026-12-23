@@ -18,6 +18,8 @@ import { CartaoDesafio } from '@components/Discipulei/Aprender/CartaoDesafio'
 import { CartaoWhatsapp } from '@components/Discipulei/WhatsApp/CartaoWhatsapp'
 import { CartaoProximoBatepapo } from '@components/Discipulei/Batepapos/CartaoProximoBatepapo'
 import { ConviteEstudo } from '@components/Discipulei/ChamadaEstudo'
+import { CartaoParabens } from '@components/Discipulei/Aniversario/CartaoParabens'
+import { PedidoDia } from '@components/Discipulei/Aniversario/PedidoDia'
 import { feedSeguindo } from '@services/communities/social'
 import { ROTA_PESSOAS } from '@components/Discipulei/Social/comum'
 import {
@@ -151,6 +153,10 @@ export default function HojeClient({ orgslug }: { orgslug: string }) {
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 pb-12 pt-6 sm:pt-10">
+      {/* Aniversário: parabéns no dia; pedido do dia para quem não o informou. */}
+      <CartaoParabens />
+      <PedidoDia />
+
       <header>
         <h1 className="text-3xl leading-tight text-[var(--text)] sm:text-4xl" style={SERIF} suppressHydrationWarning>
           {(() => {

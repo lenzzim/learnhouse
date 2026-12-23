@@ -5,6 +5,7 @@ O aceite é por usuário, em tabela append-only. A idade vem só de
 lidas de ``versoes`` por atributo do módulo, em tempo de chamada.
 """
 
+from calendar import monthrange
 from datetime import date, datetime, timezone
 from typing import Optional
 
@@ -14,7 +15,13 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.db.legal import LegalStatusRead, TermsAccept, TermsAcceptance
 from src.db.users import User, UserCreate
-from src.services.communities.consentimento import meets_min_age, parse_birth_month
+from src.services.communities.consentimento import (
+    MSG_DATA_OBRIGATORIA,
+    exigir_data_completa,
+    meets_min_age,
+    parse_birth_date,
+    parse_birth_month,
+)
 from src.services.demo.flags import DEMO_SIGNUP_METHOD
 from src.services.legal import versoes
 
@@ -36,6 +43,25 @@ def _birth_known(value: Optional[str], today: date) -> bool:
     except ValueError:
         return False
     return True
+
+
+def _birthday(user: User, today: date) -> Optional[str]:
+    """``MM-DD`` quando há mês e dia válidos e formando data real; senão ``None``."""
+    if not user.birth_month or user.birth_day is None:
+        return None
+    try:
+        born = parse_birth_date(user.birth_month, user.birth_day, today)
+    except ValueError:
+        return None
+    return f"{born.month:02d}-{born.day:02d}"
+
+
+def _birth_month_days(value: str, today: date) -> int:
+    """Dias do mês de um "AAAA-MM" já validado (o ano é conhecido: fevereiro exato)."""
+    return monthrange(*parse_birth_month(value, today))[1]
+
+
+_full_date = exigir_data_completa
 
 
 async def _get_user(db: AsyncSession, user_id: int) -> User:
@@ -63,12 +89,13 @@ def _build_status(user: User, latest: Optional[TermsAcceptance], today: date) ->
         and latest.faith_consent is True
     )
     known = _birth_known(user.birth_month, today)
-    if known and not meets_min_age(user.birth_month, today):
+    if known and not meets_min_age(user.birth_month, today, user.birth_day):
         state = "blocked_age"
     elif current and known:
         state = "ok"
     else:
         state = "pending"
+    birthday = _birthday(user, today) if known else None
     return LegalStatusRead(
         state=state,
         needs_age=not known,
@@ -77,6 +104,9 @@ def _build_status(user: User, latest: Optional[TermsAcceptance], today: date) ->
         privacy_version=versoes.PRIVACY_VERSION,
         accepted_terms_version=latest.terms_version if latest else None,
         accepted_privacy_version=latest.privacy_version if latest else None,
+        birth_day_known=birthday is not None,
+        birthday=birthday,
+        birth_month_days=_birth_month_days(user.birth_month, today) if known else None,
     )
 
 
@@ -98,16 +128,12 @@ async def accept_terms(
         raise _error(422, versoes.FAITH_CONSENT_REQUIRED, "É preciso ciência de que o Discipulei é uma plataforma de conteúdo cristão.")
 
     if not _birth_known(user.birth_month, today):
-        if not data.birth_month:
-            raise _error(422, versoes.BIRTH_MONTH_REQUIRED, "Informe o mês e o ano de nascimento.")
-        try:
-            parse_birth_month(data.birth_month, today)
-        except ValueError:
-            raise _error(422, versoes.BIRTH_MONTH_REQUIRED, "Mês e ano de nascimento inválidos (use AAAA-MM).")
+        _full_date(data.birth_month, data.birth_day, today)
         user.birth_month = data.birth_month
+        user.birth_day = data.birth_day
         db.add(user)
 
-    if not meets_min_age(user.birth_month, today):
+    if not meets_min_age(user.birth_month, today, user.birth_day):
         await db.commit()
         latest = await _latest_acceptance(db, user_id)
         return _build_status(user, latest, today)
@@ -124,19 +150,30 @@ async def accept_terms(
     return _build_status(user, row, today)
 
 
+async def set_birth_day(
+    db: AsyncSession, user_id: int, birth_day: int, today: Optional[date] = None
+) -> LegalStatusRead:
+    """Grava o dia de quem já tem mês/ano; não altera ``birth_month``. Pode ser chamado de novo para corrigir."""
+    today = today or date.today()
+    user = await _get_user(db, user_id)
+    if not _birth_known(user.birth_month, today):
+        raise _error(422, versoes.BIRTH_MONTH_REQUIRED, MSG_DATA_OBRIGATORIA)
+    _full_date(user.birth_month, birth_day, today)
+    user.birth_day = birth_day
+    db.add(user)
+    await db.commit()
+    latest = await _latest_acceptance(db, user_id)
+    return _build_status(user, latest, today)
+
+
 def validate_signup_legal(data: UserCreate, today: Optional[date] = None) -> None:
     """Valida idade, versões vigentes e ciência da fé no cadastro por e-mail.
 
     Roda antes de ``create_user``: se levantar, nenhuma conta é criada.
     """
     today = today or date.today()
-    if not data.birth_month:
-        raise _error(422, versoes.BIRTH_MONTH_REQUIRED, "Informe o mês e o ano de nascimento.")
-    try:
-        parse_birth_month(data.birth_month, today)
-    except ValueError:
-        raise _error(422, versoes.BIRTH_MONTH_REQUIRED, "Mês e ano de nascimento inválidos (use AAAA-MM).")
-    if not meets_min_age(data.birth_month, today):
+    _full_date(data.birth_month, data.birth_day, today)
+    if not meets_min_age(data.birth_month, today, data.birth_day):
         raise _error(422, versoes.UNDER_MIN_AGE, "É preciso ter 16 anos ou mais para criar uma conta.")
     if data.terms_version != versoes.TERMS_VERSION or data.privacy_version != versoes.PRIVACY_VERSION:
         raise _error(409, versoes.TERMS_VERSION_OUTDATED, "Os termos foram atualizados. Recarregue e leia a nova versão.")
@@ -148,6 +185,7 @@ async def record_signup_acceptance(db: AsyncSession, user_id: int, data: UserCre
     """Grava o mês de nascimento e a linha de aceite da conta recém-criada."""
     user = await _get_user(db, user_id)
     user.birth_month = data.birth_month
+    user.birth_day = data.birth_day
     db.add(user)
     db.add(
         TermsAcceptance(

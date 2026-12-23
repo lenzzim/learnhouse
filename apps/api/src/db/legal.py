@@ -2,7 +2,7 @@
 
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictInt
 from sqlalchemy import Boolean, Column, ForeignKey, Integer, String
 from sqlmodel import Field, SQLModel
 
@@ -46,6 +46,7 @@ class TermsAccept(BaseModel):
     privacy_version: int
     faith_consent: bool
     birth_month: Optional[str] = None
+    birth_day: Optional[StrictInt] = None
 
 
 class LegalStatusRead(BaseModel):
@@ -56,6 +57,15 @@ class LegalStatusRead(BaseModel):
     privacy_version: int
     accepted_terms_version: Optional[int] = None
     accepted_privacy_version: Optional[int] = None
+    # Só nesta resposta, para a própria pessoa: nunca em perfil, Pessoas, admin ou MCP.
+    birth_day_known: bool = False
+    birthday: Optional[str] = None  # "MM-DD", sem ano
+    # Dias do mês de nascimento guardado (para a grade do dia); o mês em si não vai.
+    birth_month_days: Optional[int] = None
+
+
+class BirthDayUpdate(BaseModel):
+    birth_day: StrictInt
 
 
 class DeletionRequestRead(BaseModel):
