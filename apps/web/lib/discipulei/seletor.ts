@@ -107,3 +107,22 @@ export function indicePorDigitacao(
   }
   return -1
 }
+
+/**
+ * Para onde a digitação leva, dado o buffer inteiro e a opção ativa.
+ * Lista: a mesma letra repetida percorre as opções que começam com ela; um
+ * prefixo de várias letras fica na opção ativa enquanto ela ainda casa.
+ * Grade (números): o buffer é o número procurado, sempre a partir do início,
+ * então "12" é o 12 e não o 120 que viria depois do atual.
+ */
+export function indiceDigitado(
+  opcoes: OpcaoSeletor[],
+  buffer: string,
+  atual: number,
+  grade = false,
+): number {
+  if (grade) return indicePorDigitacao(opcoes, buffer, -1)
+  const repetida = buffer.length > 1 && [...buffer].every((c) => c === buffer[0])
+  if (repetida) return indicePorDigitacao(opcoes, buffer[0], atual)
+  return indicePorDigitacao(opcoes, buffer, buffer.length > 1 ? atual - 1 : atual)
+}

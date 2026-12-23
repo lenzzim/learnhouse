@@ -6,6 +6,7 @@ import {
   agruparOpcoes,
   proximoIndice,
   indicePorDigitacao,
+  indiceDigitado,
 } from '../lib/discipulei/seletor.ts'
 
 test('normalizarBusca remove acento, caixa e espaços', () => {
@@ -71,4 +72,24 @@ test('proximoIndice: ArrowDown na grade cai no último item da linha incompleta'
   assert.equal(proximoIndice(27, 'ArrowDown', 31, 7, new Set([30])), 29)
   assert.equal(proximoIndice(29, 'ArrowDown', 31, 7, new Set()), 29)
   assert.equal(proximoIndice(20, 'ArrowDown', 31, 7, new Set()), 27)
+})
+
+test('indiceDigitado na grade: o número digitado, não o primeiro que começa com ele', () => {
+  const caps = Array.from({ length: 150 }, (_, i) => ({ valor: String(i + 1), rotulo: String(i + 1) }))
+  const atual = 22 // capítulo 23
+  assert.equal(indiceDigitado(caps, '1', atual, true), 0)
+  assert.equal(indiceDigitado(caps, '12', atual, true), 11)
+  assert.equal(indiceDigitado(caps, '11', atual, true), 10)
+  assert.equal(indiceDigitado(caps, '150', atual, true), 149)
+  assert.equal(indiceDigitado(caps, '15', 140, true), 14)
+  assert.equal(indiceDigitado(caps, '9', atual, true), 8)
+  assert.equal(indiceDigitado(caps, '999', atual, true), -1)
+})
+
+test('indiceDigitado na lista: letra repetida cicla; prefixo fica no item se ainda casa', () => {
+  const ops = ['Jó', 'Joel', 'Jonas', 'Josué'].map((rotulo, i) => ({ valor: String(i), rotulo }))
+  assert.equal(indiceDigitado(ops, 'j', -1), 0)
+  assert.equal(indiceDigitado(ops, 'jj', 0), 1)
+  assert.equal(indiceDigitado(ops, 'jo', 1), 1)
+  assert.equal(indiceDigitado(ops, 'jon', 1), 2)
 })

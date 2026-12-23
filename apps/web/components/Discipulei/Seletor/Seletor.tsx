@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import * as PopoverPrimitive from '@radix-ui/react-popover'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { Check, ChevronDown, Search, X } from 'lucide-react'
@@ -10,7 +10,7 @@ import { Z_INDEX } from '@/lib/z-index'
 import {
   agruparOpcoes,
   filtrarOpcoes,
-  indicePorDigitacao,
+  indiceDigitado,
   proximoIndice,
   type OpcaoSeletor,
   type TeclaSeletor,
@@ -56,6 +56,9 @@ const CONSULTA_COMPUTADOR = '(min-width: 640px)'
 // Acima de tudo: da barra inferior (NAV) e dos modais Radix já abertos, porque
 // o Seletor também é usado dentro deles.
 const Z_SELETOR = Z_INDEX.NAV_MENU + 1
+
+/** Marca, em history.state, a entrada empilhada pela folha aberta. */
+const CHAVE_HISTORICO = '__seletorFolha'
 
 const TECLAS_NAVEGACAO: readonly string[] = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End']
 
@@ -159,10 +162,66 @@ export default function Seletor({
 
   const fechar = () => setAberto(false)
 
+  // Folha do celular e o "voltar" (Android/Capacitor, gesto, botão do
+  // navegador): abrir a folha empilha uma entrada no histórico, na mesma URL
+  // (pushState nativo, que o App Router do Next integra sem recarregar).
+  // Voltar fecha a folha; fechar de outro jeito tira a entrada com
+  // history.back(), só se ela ainda estiver no topo. O valor escolhido só é
+  // entregue depois desse back, para um onMudar que navega (router.push) não
+  // disputar o histórico com ele.
+  const folhaAberta = aberto && !computador
+  const onMudarRef = useRef(onMudar)
+  onMudarRef.current = onMudar
+  const pendente = useRef<string | null>(null)
+  const naPilha = useRef(false)
+
+  useEffect(() => {
+    if (!folhaAberta) return
+    const marca = `${base}:${Date.now()}`
+    window.history.pushState({ ...window.history.state, [CHAVE_HISTORICO]: marca }, '')
+    naPilha.current = true
+
+    const aoVoltar = () => {
+      if (window.history.state?.[CHAVE_HISTORICO] === marca) return
+      naPilha.current = false
+      setAberto(false)
+    }
+    window.addEventListener('popstate', aoVoltar)
+
+    return () => {
+      window.removeEventListener('popstate', aoVoltar)
+      const entregar = () => {
+        const v = pendente.current
+        pendente.current = null
+        if (v !== null) onMudarRef.current(v)
+      }
+      const noTopo = naPilha.current && window.history.state?.[CHAVE_HISTORICO] === marca
+      naPilha.current = false
+      if (!noTopo) {
+        entregar()
+        return
+      }
+      let feito = false
+      const depois = () => {
+        if (feito) return
+        feito = true
+        window.removeEventListener('popstate', depois)
+        entregar()
+      }
+      window.addEventListener('popstate', depois)
+      // Rede de segurança caso o popstate não chegue.
+      window.setTimeout(depois, 400)
+      window.history.back()
+    }
+  }, [folhaAberta, base])
+
   function escolher(i: number) {
     const o = exibidas[i]
     if (!o || o.desativada) return
-    if (o.valor !== valor) onMudar(o.valor)
+    if (o.valor !== valor) {
+      if (folhaAberta) pendente.current = o.valor
+      else onMudar(o.valor)
+    }
     fechar()
   }
 
@@ -224,15 +283,11 @@ export default function Seletor({
       return
     }
 
-    // Digitação para pular: letras seguidas formam um prefixo; a mesma letra
-    // repetida percorre as opções que começam com ela.
+    // Digitação para pular (regras em indiceDigitado).
     e.preventDefault()
     d.buffer = (agora > d.ate ? '' : d.buffer) + tecla
     d.ate = agora + 600
-    const repetida = d.buffer.length > 1 && [...d.buffer].every((c) => c === d.buffer[0])
-    const prefixo = repetida ? d.buffer[0] : d.buffer
-    const desde = d.buffer.length > 1 && !repetida ? ativo - 1 : ativo
-    const i = indicePorDigitacao(exibidas, prefixo, desde)
+    const i = indiceDigitado(exibidas, d.buffer, ativo, grade)
     if (i >= 0) irPara(i)
   }
 
