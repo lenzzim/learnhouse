@@ -79,6 +79,7 @@ import { DialogoImagem, DialogoVideo } from './DialogosMidia'
 import { BlocoPropriedades } from './Propriedades'
 import { GuiaMarkdown } from './GuiaMarkdown'
 import { useCaderno } from './CadernoContexto'
+import { useLeituraImersiva } from '@components/Discipulei/Navegacao/LeituraImersiva'
 import { criarSugestoes, LigacoesETags, type FontesSugestao } from './editor/extensoes'
 import type { ItemSugestao } from './editor/MenuSugestao'
 import { DialogoCompartilhar } from './DialogoCompartilhar'
@@ -159,6 +160,9 @@ export function EditorNota({
   const c = useCaderno()
   const router = useRouter()
   const colecoes = useColecoes()
+  // Leitura imersiva: aqui quem rola é o corpo (#caderno-rolagem), não a janela.
+  const rolagemRef = useRef<HTMLDivElement>(null)
+  useLeituraImersiva(rolagemRef)
   const [nota, setNota] = useState<Nota>(notaInicial)
   const [titulo, setTitulo] = useState(notaInicial.title)
   const [status, setStatus] = useState<Status>('salvo')
@@ -1202,7 +1206,7 @@ export function EditorNota({
       )}
 
       {/* Corpo */}
-      <div className="min-h-0 flex-1 overflow-y-auto" id="caderno-rolagem">
+      <div ref={rolagemRef} className="min-h-0 flex-1 overflow-y-auto" id="caderno-rolagem">
         <article className="mx-auto w-full max-w-[44rem] px-5 pb-32 pt-8 sm:px-8 lg:pt-12">
           {tituloTcd && (
             <p className="mb-2 text-sm text-[var(--text-3)]">{tituloTcd}</p>

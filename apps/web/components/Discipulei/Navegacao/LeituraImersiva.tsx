@@ -1,0 +1,138 @@
+'use client'
+
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { ESTADO_INICIAL, proximoEstado, type EstadoImersivo } from '@/lib/discipulei/leituraImersiva'
+
+/**
+ * Leitura imersiva: no celular/tablet as barras do shell (topo e abas) saem
+ * da tela ao rolar para baixo e voltam ao rolar para cima. A regra de quando
+ * esconder fica em lib/discipulei/leituraImersiva.ts; aqui só se lê a posição
+ * da rolagem e se marca o app.
+ *
+ * - O provedor (no ShellDiscipulei) guarda se está oculto e põe
+ *   `data-interface-oculta` no elemento `.discipulei-app`, que define
+ *   `--altura-barra-inferior` (o CSS zera a variável e desliza as barras).
+ * - Cada tela de leitura liga `useLeituraImersiva()`; só uma por vez.
+ * - Abaixo de 1024px apenas: o CSS ignora o atributo no computador.
+ */
+
+type Contexto = { oculto: boolean; definir: (oculto: boolean) => void }
+
+const ContextoImersivo = createContext<Contexto>({ oculto: false, definir: () => {} })
+
+export function LeituraImersivaProvider({ children }: { children: React.ReactNode }) {
+  const [oculto, setOculto] = useState(false)
+  const sentinela = useRef<HTMLSpanElement>(null)
+
+  // `.discipulei-app` vive no layout, acima do shell: marca-se o elemento de fora.
+  useEffect(() => {
+    const raiz = sentinela.current?.closest('.discipulei-app')
+    if (!raiz) return
+    raiz.toggleAttribute('data-interface-oculta', oculto)
+    return () => raiz.removeAttribute('data-interface-oculta')
+  }, [oculto])
+
+  const valor = useMemo(() => ({ oculto, definir: setOculto }), [oculto])
+  return (
+    <ContextoImersivo.Provider value={valor}>
+      <span ref={sentinela} hidden />
+      {children}
+    </ContextoImersivo.Provider>
+  )
+}
+
+/** As barras do shell estão recolhidas agora? (Para o que flutua junto com elas.) */
+export function useInterfaceOculta(): boolean {
+  return useContext(ContextoImersivo).oculto
+}
+
+const SELETOR_BARRAS = '[data-barra-imersiva]'
+
+function focoNasBarras(): boolean {
+  const ativo = document.activeElement
+  if (!ativo || !ativo.closest(SELETOR_BARRAS)) return false
+  // Só foco de teclado: o toque numa aba também a foca e não deve travar as barras.
+  try {
+    return ativo.matches(':focus-visible')
+  } catch {
+    return true
+  }
+}
+
+/** Seletor, modal ou menu aberto, ou foco de teclado numa das barras. */
+function bloqueado(): boolean {
+  return (
+    !!document.querySelector('[data-seletor-conteudo]') ||
+    !!document.querySelector('[role="dialog"][data-state="open"]') ||
+    !!document.querySelector('[role="menu"][data-state="open"]') ||
+    focoNasBarras()
+  )
+}
+
+/**
+ * Liga a leitura imersiva enquanto a tela está montada. Sem `rolagem` observa
+ * a janela; com ela, o contêiner que rola (ex.: `#caderno-rolagem`). Ao
+ * desmontar, as barras voltam.
+ */
+export function useLeituraImersiva(rolagem?: React.RefObject<HTMLElement | null>): void {
+  const { definir } = useContext(ContextoImersivo)
+
+  useEffect(() => {
+    const el = rolagem ? rolagem.current : null
+    if (rolagem && !el) return
+
+    const ler = () =>
+      el
+        ? { y: el.scrollTop, visivel: el.clientHeight, total: el.scrollHeight }
+        : { y: window.scrollY, visivel: window.innerHeight, total: document.documentElement.scrollHeight }
+
+    let estado: EstadoImersivo = { ...ESTADO_INICIAL, ultimoY: ler().y }
+    // Com as barras fora, o contêiner pode crescer (Caderno). A altura de
+    // referência é a de quando estavam visíveis, para o "fim" não oscilar.
+    let alturaComBarras = ler().visivel
+    let quadro = 0
+
+    const aplicar = (novo: EstadoImersivo) => {
+      estado = novo
+      definir(novo.oculto)
+    }
+
+    const avaliar = () => {
+      quadro = 0
+      const { y, visivel, total } = ler()
+      if (bloqueado()) {
+        aplicar({ oculto: false, ultimoY: y, acumulado: 0 })
+        alturaComBarras = visivel
+        return
+      }
+      if (!estado.oculto) alturaComBarras = visivel
+      const novo = proximoEstado(estado, y, alturaComBarras, total)
+      if (novo !== estado) aplicar(novo)
+    }
+
+    const agendar = () => {
+      if (!quadro) quadro = requestAnimationFrame(avaliar)
+    }
+
+    const aoFocar = (e: FocusEvent) => {
+      if ((e.target as Element | null)?.closest?.(SELETOR_BARRAS)) agendar()
+    }
+
+    const alvo: HTMLElement | Window = el ?? window
+    alvo.addEventListener('scroll', agendar, { passive: true })
+    window.addEventListener('resize', agendar, { passive: true })
+    document.addEventListener('focusin', aoFocar)
+    // Seletor/modal/menu abrem num portal filho do <body>: reavalia sem rolagem.
+    const observador = new MutationObserver(agendar)
+    observador.observe(document.body, { childList: true })
+
+    return () => {
+      alvo.removeEventListener('scroll', agendar)
+      window.removeEventListener('resize', agendar)
+      document.removeEventListener('focusin', aoFocar)
+      observador.disconnect()
+      if (quadro) cancelAnimationFrame(quadro)
+      definir(false)
+    }
+  }, [rolagem, definir])
+}

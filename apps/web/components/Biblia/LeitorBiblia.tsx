@@ -49,6 +49,7 @@ import { useMarcas } from './useMarcas'
 import { CHAVE_ULTIMO_CAPITULO } from '@/lib/discipulei/nav'
 import { CampoBuscaBiblia } from '@components/Busca/CampoBuscaBiblia'
 import { useCantoInferior } from '@components/Discipulei/useCantoInferior'
+import { useLeituraImersiva } from '@components/Discipulei/Navegacao/LeituraImersiva'
 
 /**
  * Leitor da Bíblia. Esquema de URL único em todo o app:
@@ -156,6 +157,8 @@ function Credito({ versao, copyright }: { versao: VersaoInfo; copyright?: string
 
 export default function LeitorBiblia() {
   const { t, i18n } = useTranslation()
+  // Leitura imersiva: a janela rola; topo e abas recolhem no celular.
+  useLeituraImersiva()
   const idiomaOrig = idiomaOriginal(i18n.language)
   const router = useRouter()
   const params = useSearchParams()
