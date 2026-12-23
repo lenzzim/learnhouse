@@ -10,7 +10,9 @@ concluir, chama :func:`registrar_acao`.
 ``HTTPException`` de serviço (em inglês, ou com ``detail`` em dicionário) nunca
 chega ao cliente: vira :class:`RecusaMcp` com mensagem em português. O texto chega
 em Markdown e vira o JSON do editor (:func:`markdown_para_tiptap`). Imagem chega em
-base64 (png, jpeg ou webp, até 5 MB) e nunca é registrada em log.
+base64 ou por link https (``imagem_url``, baixado com proteção contra SSRF em
+:mod:`~src.services.mcp.imagem_por_link`), png, jpeg ou webp, até 5 MB, e nunca
+é registrada em log. O limite diário de imagens é conferido antes do download.
 """
 
 import logging
@@ -41,7 +43,7 @@ from src.services.communities.moderation import validate_discussion_content
 from src.services.communities.publicacao import eh_lider_do_espaco, ensure_can_post
 from src.services.communities.publicador import request_de_sistema
 from src.services.legal.portao import check_legal_access
-from src.services.mcp import imagens
+from src.services.mcp import imagem_por_link, imagens
 from src.services.mcp.config import (
     ESCOPO_AVISOS,
     ESCOPO_CADERNO,
@@ -75,6 +77,17 @@ MSG_LIMITE_EDICOES = "Limite de edições deste post atingido"
 MSG_AVISO_NOTA = "Este programado deixou de acompanhar a nota e vai sair com o texto revisado."
 MSG_NADA_A_EDITAR = "Informe o que mudar: título, texto ou imagem."
 MSG_SO_PENDENTE_IMAGEM = "Só dá para anexar imagem a um agendamento pendente"
+MSG_IMAGEM_DUPLA = "Envie a imagem em imagem_base64 ou em imagem_url, não nos dois."
+MSG_SEM_IMAGEM = "Envie a imagem em imagem_base64 (com o tipo) ou em imagem_url."
+MSG_IMAGEM_NAO_SAIU = "O post saiu, mas a imagem não pôde ser anexada. Tente de novo com editar_post."
+MSG_IMAGEM_NAO_GUARDADA = "O agendamento foi criado, mas a imagem não pôde ser guardada. Tente de novo com anexar_imagem."
+MSG_ALT_AGENDADO = "O texto alternativo (alt) não fica guardado em post agendado; a imagem sai sem ele."
+
+_DESCRICAO_IMAGEM = (
+    "Imagem: png, jpeg ou webp, até 5 MB, em imagem_base64 (com tipo) ou em imagem_url (link https público, "
+    "baixado pelo Discipulei; endereços internos são recusados), nunca os dois; entra no fim do texto. "
+    "Limite de 10 imagens por dia."
+)
 
 ACOES_PUBLICACAO = ("publicar", "agendar", "aviso")
 ACOES_IMAGEM = ("imagem",)
@@ -149,6 +162,25 @@ def _tiptap(texto: str, imagens_permitidas: frozenset = frozenset()) -> str:
 def _dados_da_imagem(imagem_base64: str, tipo: Optional[str]) -> bytes:
     try:
         return imagens.validar_imagem(imagem_base64, tipo or "")
+    except ValueError as exc:
+        raise RecusaMcp(str(exc)) from None
+
+
+def _so_uma_imagem(imagem_base64: Optional[str], imagem_url: Optional[str]) -> None:
+    if imagem_base64 is not None and imagem_url is not None:
+        raise RecusaMcp(MSG_IMAGEM_DUPLA)
+
+
+async def _baixar(imagem_url: str, tipo: Optional[str]) -> tuple[bytes, str]:
+    try:
+        return await imagem_por_link.baixar_imagem(imagem_url, tipo)
+    except ValueError as exc:  # LinkRecusado e tipo inválido: mensagem em português
+        raise RecusaMcp(str(exc)) from None
+
+
+def _limpa(dados: bytes, tipo: str) -> imagens.ImagemLimpa:
+    try:
+        return imagens.limpar_imagem(dados, tipo)
     except ValueError as exc:
         raise RecusaMcp(str(exc)) from None
 
@@ -296,17 +328,74 @@ async def espacos_onde_posso_publicar() -> list[dict[str, Any]]:
         "Publica um post num espaço (código de espacos_onde_posso_publicar). Sem 'quando', publica agora "
         "e devolve o código e o endereço (url) do post; com 'quando' (AAAA-MM-DDTHH:MM, horário de "
         "Brasília, de 5 minutos a 90 dias à frente) agenda. Limite de 20 publicações por dia. "
-        "Texto em " + FORMATO_MARKDOWN
+        "Pode levar uma imagem na mesma chamada (alt: texto alternativo, opcional; só no post que sai na "
+        "hora). " + _DESCRICAO_IMAGEM + " Texto em " + FORMATO_MARKDOWN
     )
 )
-async def publicar_post(espaco: str, titulo: str, texto: str, quando: Optional[str] = None) -> dict[str, Any]:
+async def publicar_post(
+    espaco: str,
+    titulo: str,
+    texto: str,
+    quando: Optional[str] = None,
+    imagem_base64: Optional[str] = None,
+    imagem_url: Optional[str] = None,
+    tipo: Optional[str] = None,
+    alt: Optional[str] = None,
+) -> dict[str, Any]:
     conteudo = _tiptap(texto)
+    _so_uma_imagem(imagem_base64, imagem_url)
+    dados_imagem = _dados_da_imagem(imagem_base64, tipo) if imagem_base64 is not None else None
     async with sessao() as db:
         ctx = await contexto(db, ESCOPO_PUBLICAR)
         await _exigir_aceite(db, ctx)
         await _conferir_limite(db, ctx, ACOES_PUBLICACAO, LIMITE_PUBLICACOES_DIA)
+        limpa = None
+        if dados_imagem is not None or imagem_url is not None:
+            # Tudo da imagem antes de publicar: recusa não deixa post nem agendamento.
+            await _conferir_limite(db, ctx, ACOES_IMAGEM, LIMITE_IMAGENS_DIA)
+            if imagem_url is not None:
+                dados_imagem, tipo = await _baixar(imagem_url, tipo)
+            limpa = _limpa(dados_imagem, tipo or "")
         dados = ScheduledPostCreate(title=titulo, content=conteudo, label="general")
-        return await _agendar(db, ctx, espaco, dados, quando, "publicar")
+        resposta = await _agendar(db, ctx, espaco, dados, quando, "publicar")
+        if limpa is not None:
+            resposta.update(await _imagem_no_que_saiu(db, ctx, resposta, limpa, tipo or "", alt))
+        return resposta
+
+
+async def _imagem_no_que_saiu(
+    db, ctx: ContextoMcp, resposta: dict[str, Any], limpa: imagens.ImagemLimpa, tipo: str, alt: Optional[str]
+) -> dict[str, Any]:
+    """Imagem de ``publicar_post``: no post que saiu agora (com o alt) ou no agendamento.
+
+    O post (ou o agendamento) já existe: falha aqui só custa a imagem, e a resposta avisa.
+    Não conta como edição do post.
+    """
+    chave: Optional[str] = None
+    try:
+        if "post" in resposta:
+            discussion = (
+                await db.execute(select(Discussion).where(Discussion.discussion_uuid == resposta["post"]))
+            ).scalars().one()
+            conteudo, chave = await imagens.anexar_imagem_com_arquivo(db, discussion, limpa, tipo, None, alt=alt)
+            discussion.content = conteudo
+            db.add(discussion)
+            await db.commit()
+            alvo, extra = resposta["post"], {}
+        else:
+            linha = (
+                await db.execute(select(ScheduledPost).where(ScheduledPost.scheduled_uuid == resposta["programado"]))
+            ).scalars().one()
+            await imagens.guardar_imagem_de_programado(db, linha, limpa, tipo)
+            alvo, extra = resposta["programado"], ({"aviso": MSG_ALT_AGENDADO} if imagens.texto_alternativo(alt) else {})
+    except Exception:
+        logger.exception("Imagem de publicar_post não entrou (%s)", resposta.get("programado"))
+        await db.rollback()
+        if chave is not None and not await _arquivo_em_uso(db, chave):
+            await imagens.apagar_arquivo(chave)
+        return {"imagem_anexada": False, "aviso": MSG_IMAGEM_NAO_SAIU if "post" in resposta else MSG_IMAGEM_NAO_GUARDADA}
+    await registrar_acao(db, ctx, "imagem", alvo)
+    return {"imagem_anexada": True, **extra}
 
 
 @ferramenta(
@@ -415,20 +504,27 @@ async def cancelar_programado(programado: str) -> dict[str, Any]:
 
 @ferramenta(
     description=(
-        "Anexa uma imagem (png, jpeg ou webp, até 5 MB, em base64) a um post ou aviso agendado que ainda "
-        "não saiu (aviso precisa da área Avisos); ela entra no fim do texto quando o post for publicado. Limite de 10 imagens por dia."
+        "Anexa uma imagem a um post ou aviso agendado que ainda não saiu (aviso precisa da área Avisos); "
+        "ela entra no fim do texto quando o post for publicado. " + _DESCRICAO_IMAGEM
     )
 )
-async def anexar_imagem(programado: str, imagem_base64: str, tipo: str) -> dict[str, Any]:
-    dados = _dados_da_imagem(imagem_base64, tipo)
+async def anexar_imagem(
+    programado: str, imagem_base64: Optional[str] = None, tipo: Optional[str] = None, imagem_url: Optional[str] = None
+) -> dict[str, Any]:
+    _so_uma_imagem(imagem_base64, imagem_url)
+    if imagem_base64 is None and imagem_url is None:
+        raise RecusaMcp(MSG_SEM_IMAGEM)
+    dados = _dados_da_imagem(imagem_base64, tipo) if imagem_base64 is not None else None
     async with sessao() as db:
         ctx = await _contexto_de_programados(db)
         linha = await _meu_programado(db, ctx, programado)
         if linha.status != STATUS_PENDENTE:
             raise RecusaMcp(MSG_SO_PENDENTE_IMAGEM)
         await _conferir_limite(db, ctx, ACOES_IMAGEM, LIMITE_IMAGENS_DIA)
+        if imagem_url is not None:
+            dados, tipo = await _baixar(imagem_url, tipo)
         try:
-            await imagens.guardar_imagem_de_programado(db, linha, dados, tipo)
+            await imagens.guardar_imagem_de_programado(db, linha, dados, tipo or "")
         except ValueError as exc:
             raise RecusaMcp(str(exc)) from None
         await registrar_acao(db, ctx, "imagem", linha.scheduled_uuid)
@@ -441,7 +537,7 @@ async def anexar_imagem(programado: str, imagem_base64: str, tipo: str) -> dict[
 @ferramenta(
     description=(
         "Edita um post publicado da própria pessoa (código de meus_posts): título, texto (Markdown) e/ou uma "
-        "imagem (png, jpeg ou webp, até 5 MB, em base64, que entra no fim do texto). Tudo numa só "
+        "imagem (alt: texto alternativo, opcional). " + _DESCRICAO_IMAGEM + " Tudo numa só "
         "edição; cada post aceita um número limitado de edições (veja meus_posts). O texto novo substitui "
         "o post inteiro: para mudar só uma parte, parta do texto de ler_post (as imagens que o post já tem, "
         "linhas ![...](caderno:anexo/...), voltam como imagem). Texto em " + FORMATO_MARKDOWN
@@ -453,9 +549,12 @@ async def editar_post(
     texto: Optional[str] = None,
     imagem_base64: Optional[str] = None,
     tipo: Optional[str] = None,
+    imagem_url: Optional[str] = None,
+    alt: Optional[str] = None,
 ) -> dict[str, Any]:
-    if titulo is None and texto is None and imagem_base64 is None:
+    if titulo is None and texto is None and imagem_base64 is None and imagem_url is None:
         raise RecusaMcp(MSG_NADA_A_EDITAR)
+    _so_uma_imagem(imagem_base64, imagem_url)
     if texto is not None:
         _tiptap(texto)  # texto longo demais: recusa antes de abrir a sessão
     dados = _dados_da_imagem(imagem_base64, tipo) if imagem_base64 is not None else None
@@ -477,11 +576,13 @@ async def editar_post(
             raise RecusaMcp(MSG_POST)
         # As imagens que o post já tem voltam como imagem (ida e volta com ler_post).
         conteudo = _tiptap(texto, imagens_do_conteudo(discussion.content)) if texto is not None else None
-        if dados is not None:
+        if dados is not None or imagem_url is not None:
             await _conferir_limite(db, ctx, ACOES_IMAGEM, LIMITE_IMAGENS_DIA)
-        # Antes de gravar qualquer arquivo: a edição precisa poder acontecer.
+        # Antes de gravar (ou baixar) qualquer arquivo: a edição precisa poder acontecer.
         if edicoes_restantes(discussion, ctx.user_id) == 0:
             raise RecusaMcp(MSG_LIMITE_EDICOES)
+        if imagem_url is not None:
+            dados, tipo = await _baixar(imagem_url, tipo)
         arquivo: Optional[str] = None
         try:
             with _recusando(MSG_POST):
@@ -492,7 +593,9 @@ async def editar_post(
                     db,
                 )
             if dados is not None:
-                conteudo, arquivo = await imagens.anexar_imagem_com_arquivo(db, discussion, dados, tipo or "", conteudo)
+                conteudo, arquivo = await imagens.anexar_imagem_com_arquivo(
+                    db, discussion, dados, tipo or "", conteudo, alt=alt
+                )
             with _recusando(MSG_POST):
                 # Uma única chamada: título, texto e imagem contam como uma edição.
                 await update_discussion(

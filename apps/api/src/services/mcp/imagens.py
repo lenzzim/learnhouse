@@ -16,8 +16,9 @@ Nunca se registra em log o conteúdo da imagem, nem o base64.
 import base64
 import binascii
 import json
+from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Optional, Tuple
+from typing import Optional, Tuple, Union
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -78,18 +79,46 @@ def _limpar(dados: bytes) -> Tuple[bytes, str, str, int, int]:
         raise ValueError(MSG_INVALIDA) from None
 
 
+@dataclass(frozen=True)
+class ImagemLimpa:
+    """Imagem já conferida e regravada sem metadados (:func:`limpar_imagem`)."""
+
+    dados: bytes
+    mime: str
+    ext: str
+    largura: int
+    altura: int
+
+
+def limpar_imagem(dados: bytes, tipo: str) -> ImagemLimpa:
+    """Confere o tipo e regrava (Pillow) já, para recusar antes de publicar."""
+    _normalizar_tipo(tipo)
+    return ImagemLimpa(*_limpar(dados))
+
+
+def _pronta(dados: Union[bytes, ImagemLimpa], tipo: str) -> ImagemLimpa:
+    return dados if isinstance(dados, ImagemLimpa) else limpar_imagem(dados, tipo)
+
+
+def texto_alternativo(alt: Optional[str]) -> Optional[str]:
+    """Texto alternativo da imagem: sem caracteres de controle, até 300 caracteres (como o editor)."""
+    limpo = "".join(c for c in (alt or "") if c.isprintable()).strip()[:300]
+    return limpo or None
+
+
 def _agora() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-async def guardar_imagem_de_programado(db: AsyncSession, sp: ScheduledPost, dados: bytes, tipo: str) -> None:
+async def guardar_imagem_de_programado(
+    db: AsyncSession, sp: ScheduledPost, dados: Union[bytes, ImagemLimpa], tipo: str
+) -> None:
     """Guarda a imagem de um agendamento (sai junto com o post, no fim do conteúdo)."""
-    _normalizar_tipo(tipo)
-    limpos, mime, ext, _l, _a = _limpar(dados)
-    chave = anexos._new_storage_key(sp.org_id, sp.author_id, ext)
-    await anexos.store_bytes(chave, limpos)
+    imagem = _pronta(dados, tipo)
+    chave = anexos._new_storage_key(sp.org_id, sp.author_id, imagem.ext)
+    await anexos.store_bytes(chave, imagem.dados)
     db.add(ScheduledPostImage(
-        scheduled_post_id=sp.id, storage_key=chave, mime=mime, size=len(limpos), created_at=_agora(),
+        scheduled_post_id=sp.id, storage_key=chave, mime=imagem.mime, size=len(imagem.dados), created_at=_agora(),
     ))
     await db.commit()
 
@@ -107,33 +136,42 @@ def _documento(conteudo: str) -> dict:
     return {"type": "doc", "content": paragrafos}
 
 
-def acrescentar_imagens(conteudo: Optional[str], uuids: list[str]) -> str:
-    """Conteúdo Tiptap com um nó de imagem por anexo, ao fim."""
+def acrescentar_imagens(conteudo: Optional[str], uuids: list[str], alt: Optional[str] = None) -> str:
+    """Conteúdo Tiptap com um nó de imagem por anexo, ao fim (``alt``: texto alternativo de todas)."""
     doc = _documento(conteudo)
     for u in uuids:
-        doc["content"].append({"type": "image", "attrs": {"anexo": u}})
+        attrs = {"anexo": u}
+        if alt:
+            attrs["alt"] = alt
+        doc["content"].append({"type": "image", "attrs": attrs})
     return json.dumps(doc, ensure_ascii=False)
 
 
 async def anexar_imagem_com_arquivo(
-    db: AsyncSession, discussion: Discussion, dados: bytes, tipo: str, conteudo_base: Optional[str] = None
+    db: AsyncSession,
+    discussion: Discussion,
+    dados: Union[bytes, ImagemLimpa],
+    tipo: str,
+    conteudo_base: Optional[str] = None,
+    alt: Optional[str] = None,
 ) -> Tuple[str, str]:
     """Como :func:`anexar_imagem_ao_post`, devolvendo também a chave do arquivo gravado.
 
     Quem chama apaga o arquivo com :func:`apagar_arquivo` se a edição não for adiante.
     """
-    _normalizar_tipo(tipo)
-    limpos, mime, ext, largura, altura = _limpar(dados)
-    chave = anexos._new_storage_key(discussion.org_id, discussion.author_id, ext)
-    await anexos.store_bytes(chave, limpos)
+    imagem = _pronta(dados, tipo)
+    chave = anexos._new_storage_key(discussion.org_id, discussion.author_id, imagem.ext)
+    await anexos.store_bytes(chave, imagem.dados)
     uuid = f"noteatt_{uuid4()}"
     db.add(NoteAttachment(
         attachment_uuid=uuid, user_id=discussion.author_id, org_id=discussion.org_id,
         scope=ATTACHMENT_SCOPE_DISCUSSION, note_id=None, discussion_id=discussion.id,
-        storage_key=chave, mime=mime, size=len(limpos), width=largura, height=altura, created_at=_agora(),
+        storage_key=chave, mime=imagem.mime, size=len(imagem.dados), width=imagem.largura, height=imagem.altura,
+        created_at=_agora(),
     ))
     await db.flush()
-    return acrescentar_imagens(discussion.content if conteudo_base is None else conteudo_base, [uuid]), chave
+    base = discussion.content if conteudo_base is None else conteudo_base
+    return acrescentar_imagens(base, [uuid], texto_alternativo(alt)), chave
 
 
 async def anexar_imagem_ao_post(

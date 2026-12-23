@@ -877,3 +877,103 @@ async def test_descricoes_citam_nomes_reais_e_o_formato(aplicacao, db, org, regu
     assert "espacos_onde_posso_publicar" in ferramentas["publicar_post"].description
     for nome in ("publicar_post", "editar_post", "ler_post", "caderno_ler_nota", "editar_programado"):
         assert '<mark data-cor="' in ferramentas[nome].description, nome
+
+
+# -- imagem por link (imagem_url) e imagem em publicar_post ---------------------
+
+import httpx
+
+from src.services.mcp import imagem_por_link
+
+_IP_PUBLICO = "93.184.216.34"
+
+
+@pytest.fixture
+def rede_falsa(monkeypatch):
+    """DNS e servidor falsos (nada sai para a rede): imagens.exemplo.test é público, interno.exemplo.test não."""
+    pedidos = []
+
+    async def resolver(host):
+        return {"imagens.exemplo.test": [_IP_PUBLICO], "interno.exemplo.test": ["10.0.0.7"]}[host]
+
+    def tratar(pedido):
+        pedidos.append(pedido)
+        assert pedido.url.host == _IP_PUBLICO
+        return httpx.Response(200, content=_png())
+
+    monkeypatch.setattr(imagem_por_link, "_resolver", resolver)
+    monkeypatch.setattr(imagem_por_link, "_transporte", lambda: httpx.MockTransport(tratar))
+    return pedidos
+
+
+async def test_publicar_post_com_imagem_por_link_numa_chamada(aplicacao, db, org, regular_user, armazenamento, rede_falsa):
+    await _preparar(db, org, regular_user)
+    r = await chamar(aplicacao, org, PUBLICAR, "publicar_post", {
+        "espaco": "community_geral", "titulo": "Capa", "texto": "Com capa",
+        "imagem_url": "https://imagens.exemplo.test/capa.png", "alt": "Pôr do sol no monte",
+    })
+    assert not r.is_error, texto(r)
+    assert r.structured_content["status"] == "publicado" and r.structured_content["imagem_anexada"] is True
+    d = (await db.exec(select(Discussion).where(Discussion.discussion_uuid == r.structured_content["post"]))).one()
+    anexo = (await db.exec(select(NoteAttachment))).one()
+    assert anexo.discussion_id == d.id and anexo.mime == "image/png"
+    blocos = json.loads(d.content)["content"]
+    assert blocos[-1] == {"type": "image", "attrs": {"anexo": anexo.attachment_uuid, "alt": "Pôr do sol no monte"}}
+    assert d.edit_count == 0
+    assert list(armazenamento) == [anexo.storage_key] and len(rede_falsa) == 1
+    assert await _acoes(db) == ["imagem", "publicar"]
+
+
+async def test_publicar_post_com_link_interno_e_recusado_e_nada_sai(aplicacao, db, org, regular_user, armazenamento, rede_falsa):
+    await _preparar(db, org, regular_user)
+    for url in ("https://interno.exemplo.test/x.png", "https://169.254.169.254/latest/meta-data", "http://imagens.exemplo.test/a.png"):
+        r = await chamar(aplicacao, org, PUBLICAR, "publicar_post",
+                         {"espaco": "community_geral", "titulo": "X", "texto": "y", "imagem_url": url})
+        assert r.is_error, url
+    assert texto(r) == imagem_por_link.MSG_LINK
+    assert (await db.exec(select(Discussion))).all() == [] and (await db.exec(select(ScheduledPost))).all() == []
+    assert rede_falsa == [] and armazenamento == {} and await _acoes(db) == []
+
+
+async def test_publicar_post_agendado_com_imagem_em_base64(aplicacao, db, org, regular_user, armazenamento):
+    await _preparar(db, org, regular_user)
+    r = await chamar(aplicacao, org, PUBLICAR, "publicar_post", {
+        "espaco": "community_geral", "titulo": "Depois", "texto": "x", "quando": _quando(),
+        "imagem_base64": _b64(_png()), "tipo": "png",
+    })
+    assert not r.is_error, texto(r)
+    assert r.structured_content["status"] == "pendente" and r.structured_content["imagem_anexada"] is True
+    assert (await db.exec(select(ScheduledPostImage))).one().mime == "image/png"
+    assert sorted(await _acoes(db)) == ["agendar", "imagem"]
+
+
+async def test_imagem_em_base64_e_link_juntos_recusa(aplicacao, db, org, regular_user):
+    await _preparar(db, org, regular_user)
+    r = await chamar(aplicacao, org, PUBLICAR, "publicar_post", {
+        "espaco": "community_geral", "titulo": "X", "texto": "y",
+        "imagem_base64": _b64(_png()), "tipo": "png", "imagem_url": "https://imagens.exemplo.test/a.png",
+    })
+    assert r.is_error and texto(r) == "Envie a imagem em imagem_base64 ou em imagem_url, não nos dois."
+    assert (await db.exec(select(Discussion))).all() == []
+
+
+async def test_anexar_imagem_e_editar_post_por_link(aplicacao, db, org, regular_user, armazenamento, rede_falsa):
+    espaco = await _preparar(db, org, regular_user)
+    await _post(db, espaco, regular_user.id, "discussion_meu")
+    criado = await chamar(aplicacao, org, PUBLICAR, "publicar_post",
+                          {"espaco": "community_geral", "titulo": "A", "texto": "b", "quando": _quando()})
+    r = await chamar(aplicacao, org, PUBLICAR, "anexar_imagem", {
+        "programado": criado.structured_content["programado"], "imagem_url": "https://imagens.exemplo.test/a.png"})
+    assert not r.is_error, texto(r)
+    assert (await db.exec(select(ScheduledPostImage))).one().mime == "image/png"
+    interno = await chamar(aplicacao, org, PUBLICAR, "anexar_imagem", {
+        "programado": criado.structured_content["programado"], "imagem_url": "https://interno.exemplo.test/a.png"})
+    assert interno.is_error and texto(interno) == imagem_por_link.MSG_LINK_INTERNO
+
+    e = await chamar(aplicacao, org, ["posts.meus"], "editar_post", {
+        "post": "discussion_meu", "imagem_url": "https://imagens.exemplo.test/a.png", "alt": "Foto"})
+    assert not e.is_error, texto(e)
+    d = (await db.exec(select(Discussion).where(Discussion.discussion_uuid == "discussion_meu"))).one()
+    await db.refresh(d)
+    assert json.loads(d.content)["content"][-1]["attrs"]["alt"] == "Foto" and d.edit_count == 1
+    assert len(rede_falsa) == 2
