@@ -242,7 +242,9 @@ Rascunho (o construtor põe em `entrada.*`, nos 4 idiomas; o dono aprova):
 Mudar o texto de privacidade/termos com finalidade nova (parabéns) pede informar os usuários.
 O mecanismo atual é subir `PRIVACY_VERSION`/`TERMS_VERSION` (`services/legal/versoes.py`), o que faz
 **todo mundo** ver a tela de aceite de novo.
-Resposta do dono: _pendente_.
+Resposta do dono (23/12): **subir as duas versões juntas** (`TERMS_VERSION` e `PRIVACY_VERSION` → 2),
+uma tela de aceite só, no mesmo deploy da Parte 2. O PR 2 só vai para produção depois que o dono
+aprovar o texto final dos dois documentos.
 
 ## 10. Decisões da IA após a revisão do construtor (o dono pode mudar)
 
