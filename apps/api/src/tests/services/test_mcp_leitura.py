@@ -224,11 +224,14 @@ async def test_meus_posts_lista_so_os_meus_com_edicoes_restantes(aplicacao, db, 
         todos = _lista(await sessao.call_tool("meus_posts", {}))
         so_b = _lista(await sessao.call_tool("meus_posts", {"espaco": "community_b"}))
         um = _lista(await sessao.call_tool("meus_posts", {"limite": 1}))
+    # Data de criação (gravada em UTC, sem fuso) sai no horário de Brasília, com o fuso.
     assert todos == [
         {"post": "discussion_2", "titulo": "Segundo", "espaco": "Oração",
-         "criado_em": "2026-12-20 08:00:00", "edicoes_restantes": 0},
+         "criado_em": "2026-12-20T05:00:00-03:00", "edicoes_restantes": 0,
+         "url": "https://exemplo.test/community/b/discussion/2"},
         {"post": "discussion_1", "titulo": "Primeiro", "espaco": "Geral",
-         "criado_em": "2026-12-19 08:00:00", "edicoes_restantes": 2},
+         "criado_em": "2026-12-19T05:00:00-03:00", "edicoes_restantes": 2,
+         "url": "https://exemplo.test/community/a/discussion/1"},
     ]
     assert [p["post"] for p in so_b] == ["discussion_2"]
     assert [p["post"] for p in um] == ["discussion_2"]
@@ -254,7 +257,7 @@ async def test_ler_post(aplicacao, db, org, regular_user):
     assert not r.is_error, texto(r)
     assert r.structured_content == {
         "post": "discussion_1", "titulo": "Meu post", "texto": "Texto do post\n", "espaco": "Geral",
-        "edicoes_restantes": 1, "fixado": True,
+        "edicoes_restantes": 1, "fixado": True, "url": "https://exemplo.test/community/a/discussion/1",
     }
 
 
@@ -316,3 +319,124 @@ async def test_post_privado_e_caderno_fica_fora_de_posts_meus(aplicacao, db, org
     for r in lidos:
         assert r.is_error and texto(r) == "Post não encontrado"
         assert "segredo-do-caderno" not in texto(r)
+
+
+# -- relatório do conector (23/12/2026) ---------------------------------------
+
+import json
+
+
+def _par(texto, *marcas):
+    no = {"type": "text", "text": texto}
+    if marcas:
+        no["marks"] = list(marcas)
+    return {"type": "paragraph", "content": [no]}
+
+
+_CONTEUDO_RELATORIO = json.dumps({"type": "doc", "content": [
+    {"type": "heading", "attrs": {"level": 2}, "content": [{"type": "text", "text": "Leitura"}]},
+    {"type": "blockquote", "content": [
+        {"type": "blockquote", "content": [_par("— João 1:1 (NVI)")]},
+        {"type": "paragraph"}, {"type": "paragraph"}, _par("— Isaías 43:9-13 (NVI)"),
+    ]},
+    {"type": "blockquote", "content": [_par("No princípio era o Verbo"), _par("— João 1:1 (BLIVRE)")]},
+    {"type": "paragraph"}, {"type": "paragraph"}, {"type": "paragraph"},
+    {"type": "heading", "attrs": {"level": 3}},
+    {"type": "paragraph", "content": [
+        {"type": "text", "text": "Desejem o "},
+        {"type": "text", "text": "leite espiritual puro ", "marks": [{"type": "italic"}]},
+        {"type": "text", "text": "e a "},
+        {"type": "text", "text": "graça", "marks": [{"type": "highlight", "attrs": {"cor": "verde"}}]},
+        {"type": "text", "text": " e a "},
+        {"type": "text", "text": "fé", "marks": [{"type": "highlight", "attrs": {"cor": "azul"}}]},
+    ]},
+]}, ensure_ascii=False)
+
+_MARKDOWN_RELATORIO = (
+    "## Leitura\n\n"
+    "> — João 1:1 (NVI)\n\n"
+    "> — Isaías 43:9-13 (NVI)\n\n"
+    "> No princípio era o Verbo\n>\n> — João 1:1 (BLIVRE)\n\n"
+    'Desejem o *leite espiritual puro* e a <mark data-cor="verde">graça</mark> e a '
+    '<mark data-cor="azul">fé</mark>\n'
+)
+
+
+async def test_ler_nota_e_tcd_com_markdown_limpo_e_citacoes_ao_vivo(aplicacao, db, org, regular_user):
+    """Versão licenciada (NVI) guarda só a referência: o texto não existe no conteúdo salvo.
+    A resposta diz quais citações o app mostra ao vivo, em vez de parecer que o texto sumiu."""
+    await adulto(db, regular_user, org)
+    for uuid, kind, tcd in (("note_rel", "note", None), ("note_rel_tcd", "tcd", "2026-12-21")):
+        db.add(Note(
+            note_uuid=uuid, user_id=regular_user.id, org_id=org.id, title="Estudo", content_json=_CONTEUDO_RELATORIO,
+            content_text="x", kind=kind, tcd_date=tcd, created_at="2026-12-21T10:00:00Z",
+            updated_at="2026-12-21T10:00:00Z", created_day="2026-12-21", day="2026-12-21",
+        ))
+    await db.commit()
+    token = await conectar(aplicacao, org, AMBAS)
+    async with cliente_mcp(aplicacao, token) as sessao:
+        nota = await sessao.call_tool("caderno_ler_nota", {"nota": "note_rel"})
+        tcd = await sessao.call_tool("caderno_tempo_com_deus", {"data": "2026-12-21"})
+    for r in (nota, tcd):
+        assert not r.is_error, texto(r)
+        assert r.structured_content["texto"] == _MARKDOWN_RELATORIO
+        assert r.structured_content["citacoes_ao_vivo"] == ["João 1:1 (NVI)", "Isaías 43:9-13 (NVI)"]
+
+
+async def test_ler_post_com_citacao_ao_vivo(aplicacao, db, org, regular_user):
+    await adulto(db, regular_user, org)
+    a = await _espaco(db, org.id, "community_a", "Geral")
+    post = await _post(db, a, regular_user.id, "discussion_1", "Meu post", "x")
+    post.content = json.dumps({"type": "doc", "content": [
+        {"type": "blockquote", "content": [_par("— Mateus 5:3 (NVI)")]},
+    ]}, ensure_ascii=False)
+    db.add(post)
+    await db.commit()
+    r = await chamar(aplicacao, org, AMBAS, "ler_post", {"post": "discussion_1"})
+    assert r.structured_content["texto"] == "> — Mateus 5:3 (NVI)\n"
+    assert r.structured_content["citacoes_ao_vivo"] == ["Mateus 5:3 (NVI)"]
+
+
+async def test_nota_sem_titulo_ganha_titulo_provisorio(aplicacao, db, org, regular_user):
+    await adulto(db, regular_user, org)
+    await _nota(db, regular_user.id, org.id, "note_vazia", "", "Leitura do dia", dia="2026-12-22")
+    token = await conectar(aplicacao, org, AMBAS)
+    async with cliente_mcp(aplicacao, token) as sessao:
+        lida = await sessao.call_tool("caderno_ler_nota", {"nota": "note_vazia"})
+        do_dia = _lista(await sessao.call_tool("caderno_notas_do_dia", {"data": "2026-12-22"}))
+        achadas = _lista(await sessao.call_tool("caderno_buscar", {"texto": "Leitura"}))
+    assert lida.structured_content["titulo"] == "Sem título (22/12/2026)"
+    assert lida.structured_content["sem_titulo"] is True
+    assert do_dia == [{"nota": "note_vazia", "titulo": "Sem título (22/12/2026)", "tipo": "note", "sem_titulo": True}]
+    assert achadas[0]["titulo"] == "Sem título (22/12/2026)" and achadas[0]["sem_titulo"] is True
+
+
+async def test_criado_em_com_microssegundos_vira_iso_de_brasilia(aplicacao, db, org, regular_user):
+    await adulto(db, regular_user, org)
+    a = await _espaco(db, org.id, "community_a", "Geral")
+    await _post(db, a, regular_user.id, "discussion_1", "P", "x", criado="2026-12-23 09:02:51.881607")
+    itens = _lista(await chamar(aplicacao, org, AMBAS, "meus_posts"))
+    assert itens[0]["criado_em"] == "2026-12-23T06:02:51-03:00"
+
+
+async def test_tcd_e_notas_do_dia_de_outra_pessoa_nao_aparecem(aplicacao, db, org, regular_user):
+    """Ler dados de outra pessoa pelo MCP é recusado (complementa
+    ``test_nota_e_post_de_outra_pessoa_dao_nao_encontrado`` e ``test_buscar_so_acha_notas_da_propria_pessoa``)."""
+    await adulto(db, regular_user, org)
+    outra = await _outra_pessoa(db)
+    await _nota(db, outra.id, org.id, "note_tcd_alheio", "TCD alheio", "segredo-alheio", kind="tcd", tcd="2026-12-21")
+    await _nota(db, outra.id, org.id, "note_alheia", "Alheia", "segredo-alheio")
+    a = await _espaco(db, org.id, "community_a", "Geral")
+    await _post(db, a, outra.id, "discussion_alheio", "Alheio", "segredo-alheio")
+    token = await conectar(aplicacao, org, AMBAS)
+    async with cliente_mcp(aplicacao, token) as sessao:
+        tcd = await sessao.call_tool("caderno_tempo_com_deus", {"data": "2026-12-21"})
+        do_dia = await sessao.call_tool("caderno_notas_do_dia", {"data": "2026-12-21"})
+        lida = await sessao.call_tool("caderno_ler_nota", {"nota": "note_tcd_alheio"})
+        posts = await sessao.call_tool("meus_posts", {})
+    assert tcd.structured_content == {"encontrado": False}
+    assert _lista(do_dia) == []
+    assert lida.is_error and texto(lida) == "Nota não encontrada"
+    assert _lista(posts) == []
+    for r in (tcd, do_dia, lida, posts):
+        assert "segredo-alheio" not in texto(r)
