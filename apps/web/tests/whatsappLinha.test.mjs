@@ -6,6 +6,9 @@ import {
   lerAbriuWhatsapp,
   limparAbriuWhatsapp,
   marcarAbriuWhatsapp,
+  marcarAbriuEAvisarDepois,
+  lerDicaEntrouWhatsapp,
+  guardarDicaEntrouWhatsapp,
 } from '../lib/discipulei/whatsappLinha.ts'
 
 test('ordem dos estados da linha do WhatsApp', () => {
@@ -56,4 +59,51 @@ test('armazenamento que lança vira "não abriu" e não quebra', () => {
   assert.equal(lerAbriuWhatsapp(7, quebrado), false)
   assert.doesNotThrow(() => marcarAbriuWhatsapp(7, quebrado))
   assert.doesNotThrow(() => limparAbriuWhatsapp(7, quebrado))
+})
+
+test('"Entrar": a marca é gravada já, o aviso só depois do clique (a âncora não some antes de abrir)', () => {
+  const a = armazenamentoFalso()
+  const agendados = []
+  let avisos = 0
+  marcarAbriuEAvisarDepois(7, () => avisos++, (f) => agendados.push(f), a)
+  assert.equal(lerAbriuWhatsapp(7, a), true)
+  assert.equal(avisos, 0)
+  assert.equal(agendados.length, 1)
+  agendados[0]()
+  assert.equal(avisos, 1)
+})
+
+test('dica local de "já entrou" esconde a linha enquanto carrega (sem salto de layout)', () => {
+  const base = { habilitado: true, carregando: true, group: null, joined: false, url: null, abriu: false }
+  assert.equal(estadoLinhaWhatsapp({ ...base, dicaEntrou: true }), 'oculta')
+  assert.equal(estadoLinhaWhatsapp({ ...base, dicaEntrou: false }), 'carregando')
+  // O servidor manda: com os dados na mão, a dica não conta.
+  assert.equal(
+    estadoLinhaWhatsapp({ ...base, carregando: false, group: 'homens', url: 'x', dicaEntrou: true }),
+    'entrar',
+  )
+})
+
+test('dica "já entrou" por org: guarda, apaga e tolera armazenamento quebrado', () => {
+  const a = armazenamentoFalso()
+  assert.equal(lerDicaEntrouWhatsapp(7, a), false)
+  guardarDicaEntrouWhatsapp(7, true, a)
+  assert.equal(lerDicaEntrouWhatsapp(7, a), true)
+  assert.equal(lerDicaEntrouWhatsapp(8, a), false)
+  guardarDicaEntrouWhatsapp(7, false, a)
+  assert.equal(lerDicaEntrouWhatsapp(7, a), false)
+  const quebrado = {
+    getItem: () => {
+      throw new Error('SecurityError')
+    },
+    setItem: () => {
+      throw new Error('QuotaExceededError')
+    },
+    removeItem: () => {
+      throw new Error('SecurityError')
+    },
+  }
+  assert.equal(lerDicaEntrouWhatsapp(7, quebrado), false)
+  assert.doesNotThrow(() => guardarDicaEntrouWhatsapp(7, true, quebrado))
+  assert.doesNotThrow(() => guardarDicaEntrouWhatsapp(7, false, quebrado))
 })

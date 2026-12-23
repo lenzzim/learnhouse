@@ -16,9 +16,12 @@ export function estadoLinhaWhatsapp(e: {
   joined: boolean
   url: string | null
   abriu: boolean
+  /** Última resposta do servidor neste aparelho dizia "já entrou". Só vale enquanto carrega. */
+  dicaEntrou?: boolean
 }): EstadoLinhaWhatsapp {
   if (!e.habilitado || e.joined) return 'oculta'
-  if (e.carregando) return 'carregando'
+  // Sem a dica, quem já entrou veria um espaço reservado sumir a cada carga.
+  if (e.carregando) return e.dicaEntrou ? 'oculta' : 'carregando'
   if (!e.group) return 'escolher'
   // Sem link configurado não há o que abrir: a pergunta não faz sentido.
   if (!e.url) return 'em_breve'
@@ -51,6 +54,48 @@ export function marcarAbriuWhatsapp(orgId: number, armazenamento?: Pick<Storage,
     ;(armazenamento ?? armazenamentoPadrao())?.setItem(chaveAbriuWhatsapp(orgId), '1')
   } catch {
     // Safari privado / cota cheia: segue sem a pergunta.
+  }
+}
+
+/**
+ * Grava a marca já e só avisa a linha depois do clique. Se o aviso fosse
+ * síncrono, a linha trocaria para a pergunta e tiraria o link do DOM antes de
+ * o navegador abrir a nova aba.
+ */
+export function marcarAbriuEAvisarDepois(
+  orgId: number,
+  avisar: () => void,
+  agendar: (f: () => void) => void = (f) => void setTimeout(f, 0),
+  armazenamento?: Pick<Storage, 'setItem'>,
+): void {
+  marcarAbriuWhatsapp(orgId, armazenamento)
+  agendar(avisar)
+}
+
+export function chaveDicaEntrouWhatsapp(orgId: number): string {
+  return `discipulei:whatsapp-entrou:${orgId}`
+}
+
+export function lerDicaEntrouWhatsapp(orgId: number, armazenamento?: Pick<Storage, 'getItem'>): boolean {
+  try {
+    return (armazenamento ?? armazenamentoPadrao())?.getItem(chaveDicaEntrouWhatsapp(orgId)) === '1'
+  } catch {
+    return false
+  }
+}
+
+/** Espelha o `joined` que o servidor devolveu, para a próxima carga não reservar espaço à toa. */
+export function guardarDicaEntrouWhatsapp(
+  orgId: number,
+  entrou: boolean,
+  armazenamento?: Pick<Storage, 'setItem' | 'removeItem'>,
+): void {
+  try {
+    const a = armazenamento ?? armazenamentoPadrao()
+    if (entrou) a?.setItem(chaveDicaEntrouWhatsapp(orgId), '1')
+    else a?.removeItem(chaveDicaEntrouWhatsapp(orgId))
+  } catch {
+    // idem
   }
 }
 

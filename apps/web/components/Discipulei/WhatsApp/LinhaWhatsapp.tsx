@@ -7,13 +7,15 @@
  * "Ainda não" volta para a linha normal. Para abrir o grupo de novo: Conta > Geral.
  */
 
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { WhatsappLogo } from '@phosphor-icons/react'
 import { FOCO } from '@components/Discipulei/Navegacao/estilos'
 import {
   estadoLinhaWhatsapp,
+  guardarDicaEntrouWhatsapp,
   lerAbriuWhatsapp,
+  lerDicaEntrouWhatsapp,
   limparAbriuWhatsapp,
 } from '@/lib/discipulei/whatsappLinha'
 import { EVENTO_ABRIU_WHATSAPP, registrarAbriuWhatsapp, useEscolherWhatsapp, useMeuWhatsapp } from './comum'
@@ -26,6 +28,16 @@ export function LinhaWhatsapp({ className = '' }: { className?: string }) {
   const { habilitado, orgId, dados, carregando } = useMeuWhatsapp()
   const { escolher, salvando } = useEscolherWhatsapp()
   const [abriu, setAbriu] = useState(false)
+  const [dicaEntrou, setDicaEntrou] = useState(false)
+
+  // Antes da pintura: quem já entrou não vê o espaço reservado aparecer e sumir.
+  useLayoutEffect(() => {
+    if (orgId) setDicaEntrou(lerDicaEntrouWhatsapp(orgId))
+  }, [orgId])
+
+  useEffect(() => {
+    if (orgId && dados) guardarDicaEntrouWhatsapp(orgId, !!dados.joined)
+  }, [orgId, dados])
 
   const reler = useCallback(() => {
     if (orgId) setAbriu(lerAbriuWhatsapp(orgId))
@@ -52,10 +64,11 @@ export function LinhaWhatsapp({ className = '' }: { className?: string }) {
     joined: !!dados?.joined,
     url: dados?.url ?? null,
     abriu,
+    dicaEntrou,
   })
 
   if (estado === 'oculta') return null
-  if (estado === 'carregando') return <div aria-hidden="true" className={`min-h-11 ${className}`} />
+  if (estado === 'carregando') return <div aria-hidden="true" className={`min-h-11 border-y border-transparent ${className}`} />
 
   const naoEntrei = () => {
     if (orgId) limparAbriuWhatsapp(orgId)

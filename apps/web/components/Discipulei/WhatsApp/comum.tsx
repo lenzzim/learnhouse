@@ -23,7 +23,7 @@ import {
   type GrupoWhatsapp,
   type MeuWhatsapp,
 } from '@services/communities/membros'
-import { marcarAbriuWhatsapp } from '@/lib/discipulei/whatsappLinha'
+import { marcarAbriuEAvisarDepois } from '@/lib/discipulei/whatsappLinha'
 
 /** Evento de janela que abre o passo de escolha. */
 export const EVENTO_ABRIR_WHATSAPP = 'discipulei:whatsapp-abrir'
@@ -31,11 +31,10 @@ export const EVENTO_ABRIR_WHATSAPP = 'discipulei:whatsapp-abrir'
 /** Evento de janela: a pessoa tocou no link do grupo (a linha do Hoje pergunta "Entrou no grupo?"). */
 export const EVENTO_ABRIU_WHATSAPP = 'discipulei:whatsapp-abriu'
 
-/** Marca "abriu o link" neste aparelho e avisa a linha do Hoje. */
+/** Marca "abriu o link" neste aparelho e avisa a linha do Hoje depois do clique. */
 export function registrarAbriuWhatsapp(orgId: number | undefined) {
-  if (!orgId) return
-  marcarAbriuWhatsapp(orgId)
-  if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENTO_ABRIU_WHATSAPP))
+  if (!orgId || typeof window === 'undefined') return
+  marcarAbriuEAvisarDepois(orgId, () => window.dispatchEvent(new Event(EVENTO_ABRIU_WHATSAPP)))
 }
 
 export function abrirPassoWhatsapp() {
