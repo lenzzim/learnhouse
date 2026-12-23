@@ -8167,15 +8167,18 @@
   },
   "entrada": {
     "rotulo": "Comunidade cristã",
-    "titulo": "O Discipulei é um lugar para ler a Bíblia, escrever o que Deus fala e caminhar junto com outros discípulos.",
-    "descricao": "As conversas da comunidade são para quem tem conta. Entre ou crie a sua para ler, publicar e orar junto.",
+    "titulo": "Ler a Bíblia de {{destaque}}, junto com outros discípulos.",
+    "descricao": "As conversas da comunidade são para quem tem conta. Entre ou crie a sua — é de graça.",
     "entrar": "Entrar",
     "criar_conta": "Criar conta",
     "areas_titulo": "Áreas da comunidade",
     "areas_descricao": "Cada área tem um assunto. Entre para ver as conversas.",
-    "convite_fim": "Pronto para participar?",
     "sessao_titulo": "Não foi possível renovar sua sessão",
-    "sessao_descricao": "Entre de novo para continuar de onde parou."
+    "sessao_descricao": "Entre de novo para continuar de onde parou.",
+    "titulo_destaque": "perto",
+    "trilha_titulo": "Trilha do Discipulado",
+    "trilha_texto": "Estudos no seu ritmo para começar a caminhar com Jesus.",
+    "trilha_link": "Conhecer a Trilha"
   },
   "legal": {
     "titulo_termos": "Termos de uso",
