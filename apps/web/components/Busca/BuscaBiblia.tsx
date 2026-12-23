@@ -26,6 +26,7 @@ import { livrosDoTestamento } from '@/lib/biblia/consulta'
 import { VERSOES, VERSOES_LICENCIADAS, versaoPorId } from '@/lib/biblia/versoes'
 import { reportarFums } from '@/lib/biblia/fums'
 import { useBibliaIdioma } from '@components/Biblia/useBibliaIdioma'
+import Seletor, { type OpcaoSeletor } from '@components/Discipulei/Seletor/Seletor'
 import { ListaVersiculos, type BibliaResultadoApi } from './ResultadosBiblicos'
 
 const POR_PAGINA = 20
@@ -33,7 +34,7 @@ const POR_PAGINA = 20
 const LICENCIADAS_BUSCA = new Set(['nvi', 'ara', 'arc', 'ntlh', 'rc69', 'niv', 'nkjv'])
 
 const CAMPO =
-  'h-11 min-w-0 rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3 text-sm text-[var(--text)] focus:border-[var(--line-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]'
+  'h-11 min-w-0 font-normal normal-case tracking-normal rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3 text-sm text-[var(--text)] focus:border-[var(--line-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]'
 
 export default function BuscaBiblia() {
   const { t } = useTranslation()
@@ -111,6 +112,27 @@ export default function BuscaBiblia() {
   }, [res?.fums])
 
   const livros = useMemo(() => livrosDoTestamento(testamento), [testamento])
+  const opcoesVersao: OpcaoSeletor[] = [
+    ...VERSOES.map((x) => ({ valor: x.id, rotulo: `${x.sigla} — ${x.nome}`, grupo: t('busca.versoes_abertas') })),
+    ...VERSOES_LICENCIADAS.filter((x) => LICENCIADAS_BUSCA.has(x.id)).map((x) => ({
+      valor: x.id,
+      rotulo: `${x.sigla} — ${x.nome}`,
+      grupo: t('biblia.grupo_licenciadas'),
+    })),
+  ]
+  const opcoesTestamento: OpcaoSeletor[] = [
+    { valor: '', rotulo: t('busca.toda_biblia') },
+    { valor: 'AT', rotulo: t('biblia.antigo_testamento') },
+    { valor: 'NT', rotulo: t('biblia.novo_testamento') },
+  ]
+  const opcoesLivro: OpcaoSeletor[] = [
+    { valor: '', rotulo: t('busca.todos_livros') },
+    ...livros.map((l) => ({ valor: l.id, rotulo: l.nome })),
+  ]
+  const opcoesOrdem: OpcaoSeletor[] = [
+    { valor: 'relevancia', rotulo: t('busca.relevancia') },
+    { valor: 'canonica', rotulo: t('busca.ordem_biblica') },
+  ]
   const versaoPedida = versaoPorId(res?.versao ?? v)
   const versaoTexto = versaoPorId(res?.versao_texto ?? v)
   const totalPaginas = res ? Math.max(1, Math.ceil(res.total / POR_PAGINA)) : 1
@@ -154,55 +176,52 @@ export default function BuscaBiblia() {
         </div>
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <label className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
+          <div className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
             {t('busca.versao')}
-            <select className={CAMPO} value={v} onChange={(e) => atualizar({ v: e.target.value, page: null })}>
-              <optgroup label={t('busca.versoes_abertas')}>
-                {VERSOES.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.sigla} — {x.nome}
-                  </option>
-                ))}
-              </optgroup>
-              <optgroup label={t('biblia.grupo_licenciadas')}>
-                {VERSOES_LICENCIADAS.filter((x) => LICENCIADAS_BUSCA.has(x.id)).map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.sigla} — {x.nome}
-                  </option>
-                ))}
-              </optgroup>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
-            {t('busca.testamento')}
-            <select
+            <Seletor
+              rotulo={t('busca.versao')}
               className={CAMPO}
-              value={testamento}
-              onChange={(e) => atualizar({ t: e.target.value, l: null, page: null })}
-            >
-              <option value="">{t('busca.toda_biblia')}</option>
-              <option value="AT">{t('biblia.antigo_testamento')}</option>
-              <option value="NT">{t('biblia.novo_testamento')}</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
+              valor={v}
+              opcoes={opcoesVersao}
+              disposicao="lista"
+              busca
+              onMudar={(id) => atualizar({ v: id, page: null })}
+            />
+          </div>
+          <div className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
+            {t('busca.testamento')}
+            <Seletor
+              rotulo={t('busca.testamento')}
+              className={CAMPO}
+              valor={testamento}
+              opcoes={opcoesTestamento}
+              disposicao="lista"
+              onMudar={(id) => atualizar({ t: id, l: null, page: null })}
+            />
+          </div>
+          <div className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
             {t('busca.livro')}
-            <select className={CAMPO} value={livro} onChange={(e) => atualizar({ l: e.target.value, page: null })}>
-              <option value="">{t('busca.todos_livros')}</option>
-              {livros.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.nome}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
+            <Seletor
+              rotulo={t('busca.livro')}
+              className={CAMPO}
+              valor={livro}
+              opcoes={opcoesLivro}
+              disposicao="lista"
+              busca
+              onMudar={(id) => atualizar({ l: id, page: null })}
+            />
+          </div>
+          <div className="flex flex-col gap-1 text-[11px] font-medium uppercase tracking-wider text-[var(--text-2)]">
             {t('busca.ordem')}
-            <select className={CAMPO} value={ordem} onChange={(e) => atualizar({ o: e.target.value === 'canonica' ? 'canonica' : null, page: null })}>
-              <option value="relevancia">{t('busca.relevancia')}</option>
-              <option value="canonica">{t('busca.ordem_biblica')}</option>
-            </select>
-          </label>
+            <Seletor
+              rotulo={t('busca.ordem')}
+              className={CAMPO}
+              valor={ordem}
+              opcoes={opcoesOrdem}
+              disposicao="lista"
+              onMudar={(id) => atualizar({ o: id === 'canonica' ? 'canonica' : null, page: null })}
+            />
+          </div>
         </div>
       </form>
 
