@@ -7,6 +7,7 @@ data de Brasília; o resultado fica em cache no processo.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -30,6 +31,8 @@ _TOTAL = 366
 _VERSOS_MAX = 3
 _FUSO = ZoneInfo("America/Sao_Paulo")
 RETENTAR_EM = 1800  # segundos com a lista, após uma falha, até tentar a YouVersion de novo
+# pedaços curtos de USFM: o que pode ir para o log sem risco de levar um segredo
+_FORMA_LOGAVEL = re.compile(r"[A-Z0-9]{1,4}(?:[.+,_-][A-Z0-9]{1,4})*")
 # LIVRO.C.V, LIVRO.C.V-W ou LIVRO.C.V-LIVRO.C.W (mesmo livro e capítulo)
 _PASSAGEM = re.compile(r"([1-3]?[A-Z]{2,3})\.([0-9]{1,3})\.([0-9]{1,3})(?:-(?:\1\.\2\.)?([0-9]{1,3}))?")
 
@@ -99,27 +102,69 @@ class VersiculoDoDia(BaseModel):
 
 # dia -> (resultado, validade); validade None = até o dia mudar
 _CACHE: dict[date, tuple[VersiculoDoDia, Optional[datetime]]] = {}
+# dia -> busca em andamento: quem chega junto espera a mesma, para gastar a cota uma vez
+_EM_VOO: dict[date, asyncio.Task[VersiculoDoDia]] = {}
 
 
 def _limpar_cache() -> None:
     _CACHE.clear()
+    _EM_VOO.clear()
 
 
-async def _ref_da_youversion(dia: date) -> Optional[str]:
-    """A referência da YouVersion para o dia; None em qualquer falha."""
+def _forma(valor: object) -> str:
+    """O que veio em ``passage_id``, sem copiar para o log um texto estranho."""
+    if valor is None:
+        return "ausente"
+    if not isinstance(valor, str):
+        return f"tipo {type(valor).__name__}"
+    if len(valor) <= 40 and _FORMA_LOGAVEL.fullmatch(valor):
+        return repr(valor)
+    return f"texto de {len(valor)} caracteres"
+
+
+async def _ref_da_youversion(dia: date) -> tuple[Optional[str], bool]:
+    """(referência ou None, vale tentar de novo hoje?)."""
     try:
         resposta = await youversion._get_api(f"/v1/verse-of-the-days/{dia.timetuple().tm_yday}")
-        ref = normalizar_passage_id(youversion._corpo(resposta).get("passage_id"))
+        valor = youversion._corpo(resposta).get("passage_id")
+        ref = normalizar_passage_id(valor)
     except ErroBiblia as e:
         logger.warning("biblia: versículo do dia pela lista (YouVersion: %s %s)", e.status, e.codigo)
-        return None
+        return None, True
     except Exception as e:
         # só o tipo: a mensagem pode trazer a requisição
         logger.warning("biblia: versículo do dia pela lista (%s)", type(e).__name__)
-        return None
+        return None, True
     if ref is None:
-        logger.warning("biblia: versículo do dia pela lista (passage_id inutilizável)")
-    return ref
+        # a resposta do dia não muda: repetir só gastaria a cota
+        logger.warning("biblia: versículo do dia pela lista (passage_id inutilizável: %s)", _forma(valor))
+    return ref, False
+
+
+def _resultado(dia: date, ref: Optional[str]) -> VersiculoDoDia:
+    return VersiculoDoDia(
+        dia=dia.isoformat(),
+        ref=ref or item_da_lista(carregar_lista_versiculos(), dia),
+        fonte="youversion" if ref else "lista",
+    )
+
+
+def _guardar(dia: date, res: VersiculoDoDia, validade: Optional[datetime]) -> VersiculoDoDia:
+    """Grava no cache e devolve o que vale para o dia."""
+    atual = _CACHE.get(dia)
+    if atual and atual[0].fonte == "youversion" and res.fonte == "lista":
+        return atual[0]
+    if any(outro > dia for outro in _CACHE):
+        return res  # resposta atrasada de um dia que já passou
+    _CACHE.clear()  # só o dia corrente interessa
+    _CACHE[dia] = (res, validade)
+    return res
+
+
+async def _buscar(dia: date, agora: datetime) -> VersiculoDoDia:
+    ref, tentar_de_novo = await _ref_da_youversion(dia)
+    validade = agora + timedelta(seconds=RETENTAR_EM) if tentar_de_novo else None
+    return _guardar(dia, _resultado(dia, ref), validade)
 
 
 async def obter_versiculo_do_dia(agora: Optional[datetime] = None) -> VersiculoDoDia:
@@ -128,17 +173,12 @@ async def obter_versiculo_do_dia(agora: Optional[datetime] = None) -> VersiculoD
     em_cache = _CACHE.get(dia)
     if em_cache and (em_cache[1] is None or agora < em_cache[1]):
         return em_cache[0]
+    if not youversion.chave_configurada():
+        return _guardar(dia, _resultado(dia, None), None)
 
-    ref, validade = None, None
-    if youversion.chave_configurada():
-        ref = await _ref_da_youversion(dia)
-        if ref is None:
-            validade = agora + timedelta(seconds=RETENTAR_EM)
-    res = VersiculoDoDia(
-        dia=dia.isoformat(),
-        ref=ref or item_da_lista(carregar_lista_versiculos(), dia),
-        fonte="youversion" if ref else "lista",
-    )
-    _CACHE.clear()  # só o dia corrente interessa
-    _CACHE[dia] = (res, validade)
-    return res
+    busca = _EM_VOO.get(dia)
+    if busca is None:
+        busca = _EM_VOO[dia] = asyncio.create_task(_buscar(dia, agora))
+        busca.add_done_callback(lambda _: _EM_VOO.pop(dia, None))
+    # shield: um pedido HTTP cancelado não derruba a busca que os outros esperam
+    return await asyncio.shield(busca)
