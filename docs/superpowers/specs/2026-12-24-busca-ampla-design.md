@@ -114,12 +114,11 @@ outra palavra diferente, e ver o versículo na versão que se está lendo.
   palavras".
 - Dica da busca atualizada para dizer que procura também em inglês e espanhol.
 
+## Restrições
+
 - No caminho SQLite (testes), as palavras vazias saem por uma lista curta
   por idioma (pt, en, es), a mesma usada para o limite de 8, para os testes e
   a produção concordarem.
-
-## Restrições
-
 - Sem dependência nova; sem migração; sem chave nova.
 - SQL só com parâmetros; dicionários da lista fechada `DICIONARIOS`.
 - A consulta do usuário nunca vai para log.
