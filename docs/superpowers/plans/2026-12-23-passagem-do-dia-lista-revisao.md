@@ -47,7 +47,7 @@ para nenhuma data entrar sem a sua decisão: no mesmo commit, apague a linha
 | Marcos 2:1–12 | Quem você poderia carregar em oração ou com um gesto prático nesta semana? |
 | Marcos 2:13–17 | Com quem você pode se sentar à mesa, mesmo sendo alguém diferente de você? |
 | Marcos 2:18–22 | Que costume antigo pode estar impedindo você de receber algo novo de Deus? |
-| Marcos 2:23–28 | Como o seu descanso pode se tornar um presente, e não mais uma obrigação? |
+| Marcos 2:23–28 | Como você pode receber o descanso desta semana como um presente de Deus? |
 | Marcos 3:1–6 | Que bem você pode fazer hoje, mesmo que isso cause desconforto? |
 | Marcos 3:7–12 | O que leva você a procurar Jesus neste momento da sua vida? |
 | Marcos 3:13–19 | Como você pode reservar tempo para estar com Jesus antes de sair para servir? |
@@ -60,8 +60,8 @@ para nenhuma data entrar sem a sua decisão: no mesmo commit, apague a linha
 | Marcos 4:30–34 | Que pequeno gesto de fé você pode plantar hoje? |
 | Marcos 4:35–41 | Qual é a tempestade que você está enfrentando, e o que gostaria de dizer a Jesus sobre ela? |
 | Marcos 5:1–20 | O que Deus já fez por você que vale a pena contar a alguém próximo? |
-| Marcos 5:21–34 | Que dor antiga você ainda não teve coragem de levar a Jesus? |
-| Marcos 5:35–43 | Como seria continuar crendo naquilo que hoje parece não ter mais jeito? |
+| Marcos 5:21–34 | Que dor antiga você gostaria de levar a Jesus hoje, do jeito que ela está? |
+| Marcos 5:35–43 | Onde você precisa da companhia de Jesus quando algo parece não ter mais jeito? |
 | Marcos 6:1–6 | Em que situações a familiaridade faz você deixar de esperar algo de Deus? |
 | Marcos 6:7–13 | De que segurança você poderia abrir mão para depender mais de Deus? |
 | Marcos 6:14–29 | Onde você precisa de coragem para manter o que é certo, mesmo com pressão à sua volta? |
@@ -73,7 +73,7 @@ para nenhuma data entrar sem a sua decisão: no mesmo commit, apague a linha
 | Marcos 7:24–30 | Por quem você quer continuar pedindo, mesmo quando a resposta parece demorar? |
 | Marcos 7:31–37 | Em que você precisa que Jesus abra os seus ouvidos ou solte a sua voz? |
 | Marcos 8:1–10 | Como lembrar das provisões que já recebeu pode mudar a sua preocupação de hoje? |
-| Marcos 8:11–13 | Que sinal você tem exigido de Deus antes de dar o próximo passo? |
+| Marcos 8:11–13 | O que ajuda você a dar o próximo passo quando não há um sinal claro? |
 | Marcos 8:14–21 | O que você já viu Deus fazer e acaba esquecendo quando a falta aperta? |
 | Marcos 8:22–26 | Onde você ainda enxerga de forma embaçada e precisa de um novo toque de Jesus? |
 | Marcos 8:27–30 | Se alguém perguntasse hoje quem Jesus é para você, o que você responderia? |
@@ -93,7 +93,7 @@ para nenhuma data entrar sem a sua decisão: no mesmo commit, apague a linha
 | Marcos 11:1–11 | O que você pode colocar à disposição de Jesus, mesmo que pareça simples? |
 | Marcos 11:12–14 | Que fruto você gostaria que as pessoas encontrassem na sua vida? |
 | Marcos 11:15–19 | O que tem ocupado o lugar da oração e precisa sair do caminho? |
-| Marcos 11:20–26 | Quem você precisa começar a perdoar, ainda que seja um passo de cada vez? |
+| Marcos 11:20–26 | Há alguma mágoa que você gostaria de começar a entregar a Deus, no seu tempo? |
 | Marcos 11:27–33 | Quando a verdade é incômoda, como você pode responder com honestidade em vez de se esquivar? |
 | Marcos 12:1–12 | Como você tem cuidado daquilo que Deus confiou a você? |
 | Marcos 12:13–17 | O que na sua vida leva a marca de Deus e precisa ser devolvido a ele? |
@@ -114,7 +114,7 @@ para nenhuma data entrar sem a sua decisão: no mesmo commit, apague a linha
 | Marcos 14:43–52 | Quando o medo aperta, o que ajuda você a não se afastar de quem precisa de você? |
 | Marcos 14:53–65 | Como você pode permanecer fiel e sereno quando sofrer uma acusação injusta? |
 | Marcos 14:66–72 | Que falha sua você pode levar a Deus, confiando que ainda há recomeço? |
-| Marcos 15:1–15 | Em que situação você tem cedido à opinião da maioria contra a sua consciência? |
+| Marcos 15:1–15 | O que ajuda você a ouvir a consciência quando a maioria pensa diferente? |
 | Marcos 15:16–20 | Como lembrar do que Jesus suportou muda o seu olhar sobre quem sofre humilhação? |
 | Marcos 15:21–32 | Que peso de outra pessoa você pode ajudar a carregar nesta semana? |
 | Marcos 15:33–41 | O que você faz quando Deus parece distante, e a quem pode pedir companhia? |
