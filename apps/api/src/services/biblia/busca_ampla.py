@@ -17,24 +17,36 @@ em Python, com palavras inteiras (sem stemming).
 
 from __future__ import annotations
 
+import logging
 import math
 import re
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Tuple
 
 from sqlalchemy import and_, text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.db.busca_biblica import BibleVerse
 from src.services.biblia.busca import (
+    ABERTA_DO_IDIOMA,
     DICIONARIOS,
+    MAX_POR_PAGINA,
     POR_ID,
     VERSOES_ABERTAS,
+    BuscaBibliaResultado,
     Consulta,
+    VersiculoEncontrado,
+    _referencia,
+    buscar_aberta,
+    destacar,
     interpretar,
     normalizar,
+    textos_abertos,
 )
+
+logger = logging.getLogger(__name__)
 
 _ORDEM_VERSAO = {v: i for i, v in enumerate(VERSOES_ABERTAS)}
 _PALAVRA = re.compile(r"\w+", re.UNICODE)
@@ -282,3 +294,84 @@ async def _ampla_postgres(
                int(r.palavras), int(r.total_palavras), float(r.rank))
         for r in rows
     ]
+
+
+# ---------------------------------------------------------------------------
+# Entrada (buscar_biblia com escopo="todas")
+# ---------------------------------------------------------------------------
+
+
+def _exibicao(versao: str) -> Tuple[str, Optional[str]]:
+    """(versão pedida, versão aberta cujo texto se mostra; None = a achada)."""
+    from src.services.biblia.versoes import versao_por_id
+
+    if versao in VERSOES_ABERTAS:
+        return versao, versao
+    lic = versao_por_id(versao)
+    if lic is None:
+        return "blivre", "blivre"
+    return versao, ABERTA_DO_IDIOMA.get(lic.idioma)
+
+
+def _montar(a: Achado, textos: Dict[tuple, str], exib: Optional[str], versao_texto: str,
+            consultas: Dict[str, Consulta], consulta: str) -> VersiculoEncontrado:
+    def c(versao: str) -> Consulta:
+        idioma = VERSOES_ABERTAS[versao]
+        return consultas.get(idioma) or interpretar(consulta, idioma, sem_vazias=True)
+
+    v = VersiculoEncontrado(
+        livro=a.livro, capitulo=a.capitulo, verso=a.verso, codigo=f"{a.livro}.{a.capitulo}.{a.verso}",
+        referencia=_referencia(a.livro, a.capitulo, a.verso), texto=a.texto,
+        palavras=a.palavras, total_palavras=a.total_palavras,
+    )
+    texto_exib = textos.get((a.livro, a.capitulo, a.verso)) if exib else None
+    if texto_exib:
+        v.texto = texto_exib
+        v.destaques = destacar(texto_exib, c(exib))
+        if a.versao != exib:
+            v.achado_em = a.versao
+            v.trecho_achado = a.texto
+            v.destaques_achado = destacar(a.texto, c(a.versao))
+    else:
+        v.destaques = destacar(a.texto, c(a.versao))
+        if a.versao != versao_texto:
+            v.versao_texto = a.versao
+    return v
+
+
+async def buscar_ampla(
+    db: AsyncSession,
+    consulta: str,
+    versao: str,
+    testamento: Optional[str] = None,
+    livro: Optional[str] = None,
+    page: int = 1,
+    limit: int = 20,
+    ordem: str = "relevancia",
+) -> BuscaBibliaResultado:
+    """Busca em todas as versões abertas; texto na versão do leitor quando dá.
+
+    Nunca chama API.Bible nem YouVersion. Erro do banco: aviso (sem a
+    consulta) e a busca de uma versão aberta, a de exibição.
+    """
+    versao, exib = _exibicao((versao or "blivre").lower())
+    page = max(1, page)
+    limit = max(1, min(limit, MAX_POR_PAGINA))
+    res = BuscaBibliaResultado(consulta=consulta, versao=versao, versao_texto=exib or versao, page=page, limit=limit)
+    consultas = consultas_por_idioma(consulta)
+    if not consultas:
+        return res
+    try:
+        if db.bind.dialect.name == "postgresql":  # type: ignore[union-attr]
+            total, pagina = await _ampla_postgres(db, consultas, testamento, livro, ordem, page, limit)
+        else:
+            todos = ordenar(await _ampla_like(db, consultas, testamento, livro), ordem)
+            total, pagina = len(todos), todos[(page - 1) * limit: page * limit]
+        textos = await textos_abertos(db, exib, [(a.livro, a.capitulo, a.verso) for a in pagina]) if exib else {}
+    except SQLAlchemyError:
+        await db.rollback()
+        logger.warning("busca ampla indisponível; usando a busca de uma versão")
+        return await buscar_aberta(db, consulta, exib or "blivre", testamento, livro, page, limit, ordem)
+    res.total = total
+    res.versiculos = [_montar(a, textos, exib, res.versao_texto, consultas, consulta) for a in pagina]
+    return res

@@ -242,6 +242,13 @@ class VersiculoEncontrado(BaseModel):
     referencia: str  # "João 3:16"
     texto: str
     destaques: List[Tuple[int, int]] = []
+    # busca ampla (escopo=todas)
+    versao_texto: Optional[str] = None  # texto deste versículo veio de outra versão que a do resultado
+    achado_em: Optional[str] = None  # versão onde bateu, quando não é a exibida
+    trecho_achado: Optional[str] = None
+    destaques_achado: Optional[List[Tuple[int, int]]] = None
+    palavras: Optional[int] = None
+    total_palavras: Optional[int] = None
 
 
 class BuscaBibliaResultado(BaseModel):
@@ -492,8 +499,12 @@ async def buscar_biblia(
     page: int = 1,
     limit: int = 20,
     ordem: str = "relevancia",
+    escopo: str = "versao",
 ) -> BuscaBibliaResultado:
     """Busca na versão pedida, com as regras de cada fonte.
+
+    ``escopo="todas"``: busca ampla nas versões abertas (``busca_ampla``), sem
+    provedores; a versão pedida só decide o texto exibido e o clique.
 
     - Consulta que é uma referência ("Jo 3:16", "Sl 23") -> só ``referencia``
       (o front abre o leitor direto).
@@ -523,6 +534,11 @@ async def buscar_biblia(
         return BuscaBibliaResultado(
             consulta=consulta, versao=versao, versao_texto=versao, referencia=codigo, page=page, limit=limit,
         )
+
+    if escopo == "todas":
+        from src.services.biblia.busca_ampla import buscar_ampla
+
+        return await buscar_ampla(db, consulta, versao, testamento, livro, page, limit, ordem)
 
     if versao in VERSOES_ABERTAS:
         return await buscar_aberta(db, consulta, versao, testamento, livro, page, limit, ordem)

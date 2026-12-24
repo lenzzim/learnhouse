@@ -5,14 +5,18 @@ o SQL do PostgreSQL é testado pela forma (sem banco local).
 """
 
 import json
+import logging
+from unittest.mock import AsyncMock, patch
 
 import pytest
+from sqlalchemy.exc import OperationalError
 
 from src.services.biblia import busca_ampla
-from src.services.biblia.busca import indexar_versao, interpretar
+from src.services.biblia.busca import buscar_aberta, buscar_biblia, indexar_versao, interpretar
 from src.services.biblia.busca_ampla import (
     Achado,
     _ampla_like,
+    buscar_ampla,
     consultas_por_idioma,
     escolher_por_versiculo,
     minimo_palavras,
@@ -39,6 +43,7 @@ async def biblias(db, tmp_path):
     ))
     _livro(tmp_path, "kjv", "JHN", _cap3("For God so loved the world, that he gave his only begotten Son."))
     _livro(tmp_path, "rv1909", "JHN", _cap3("Porque de tal manera amó Dios al mundo, que ha dado á su Hijo unigénito."))
+    _livro(tmp_path, "kjv", "ACT", [["The former treatise have I made, O Theophilus."]])
     for v in ("blivre", "kjv", "rv1909"):
         await indexar_versao(db, str(tmp_path), v)
 
@@ -179,3 +184,48 @@ class TestSqlAmpla:
         total, achados = await busca_ampla._ampla_postgres(banco, consultas_por_idioma("amor"), None, None, "relevancia", 3, 20)
         assert (total, achados) == (7, [])
         assert len(banco.sqls) == 2 and "count(*) FROM melhor" in banco.sqls[1]
+
+
+class TestResultado:
+    async def test_leitor_em_portugues_ve_texto_em_portugues(self, db, biblias):
+        res = await buscar_ampla(db, "amó Dios al mundo", "blivre")
+        assert (res.versao, res.versao_texto, res.provedor, res.recuo) == ("blivre", "blivre", None, False)
+        v = res.versiculos[0]
+        assert v.codigo == "JHN.3.16" and v.texto.startswith("Porque Deus amou")
+        assert v.achado_em == "rv1909" and "Dios" in v.trecho_achado
+        assert [v.trecho_achado[x:y] for x, y in v.destaques_achado] == ["amó", "Dios", "mundo"]
+        assert (v.palavras, v.total_palavras) == (3, 3)
+        assert v.versao_texto is None
+
+    async def test_licenciada_mostra_aberta_do_idioma(self, db, biblias):
+        with patch("src.services.biblia.apibible.buscar", new_callable=AsyncMock) as ab, \
+             patch("src.services.biblia.youversion.buscar_referencias", new_callable=AsyncMock) as yv:
+            res = await buscar_biblia(db, "amó Dios al mundo", "nvi", escopo="todas")
+        ab.assert_not_awaited()
+        yv.assert_not_awaited()
+        assert (res.versao, res.versao_texto, res.recuo, res.provedor) == ("nvi", "blivre", False, None)
+        assert res.versiculos[0].texto.startswith("Porque Deus amou")
+
+    async def test_versiculo_que_falta_na_exibicao(self, db, biblias):
+        res = await buscar_ampla(db, "former treatise", "blivre")
+        v = res.versiculos[0]
+        assert v.codigo == "ACT.1.1" and v.texto.startswith("The former treatise")
+        assert v.versao_texto == "kjv" and v.achado_em is None
+
+    async def test_falha_do_banco_recua_sem_logar_a_consulta(self, db, biblias, monkeypatch, caplog):
+        async def quebra(*a, **k):
+            raise OperationalError("SELECT", {}, Exception("caiu"))
+
+        monkeypatch.setattr(busca_ampla, "_ampla_like", quebra)
+        with caplog.at_level(logging.WARNING):
+            res = await buscar_ampla(db, "Deus filho", "blivre")
+        esperado = await buscar_aberta(db, "Deus filho", "blivre")
+        assert [v.codigo for v in res.versiculos] == [v.codigo for v in esperado.versiculos] == ["JHN.3.16", "JHN.3.17"]
+        assert caplog.records and all("Deus filho" not in r.getMessage() for r in caplog.records)
+
+    async def test_referencia_continua_direta(self, db, biblias):
+        assert (await buscar_biblia(db, "Jo 3:16", "blivre", escopo="todas")).referencia == "JHN.3.16"
+
+    async def test_pagina_alem_do_fim_mantem_o_total(self, db, biblias):
+        res = await buscar_ampla(db, "Deus", "blivre", page=9, limit=1)
+        assert res.total == 3 and res.versiculos == []
