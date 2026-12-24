@@ -5,6 +5,7 @@ from datetime import date
 
 import pytest
 
+from src.services.biblia.referencias import ler_codigo, livro_por_id
 from src.services.passagem.lista import (
     ItemPassagem,
     ListaInvalida,
@@ -120,3 +121,24 @@ def test_arquivo_que_nao_e_json(tmp_path):
     caminho.write_text("{", encoding="utf-8")
     with pytest.raises(ListaInvalida):
         carregar_lista(caminho)
+
+
+def test_lista_de_marcos_cobre_o_livro_em_ordem():
+    lista = carregar_lista()
+    # Termina em 16:20 (final longo). Se o dono encerrar em 16:8, ver o arquivo
+    # de revisão em docs/superpowers/plans.
+    versos = livro_por_id("MRK").versos
+    assert lista.inicio is None  # o dono define ao aprovar
+    assert len(lista.itens) >= 80
+    cobertos = []
+    for item in lista.itens:
+        ref = ler_codigo(item.ref)
+        assert ref.livro == "MRK", item.ref
+        fim = ref.verso_fim or ref.verso_ini
+        assert 3 <= fim - ref.verso_ini + 1 <= 20, item.ref
+        cobertos += [(ref.capitulo, v) for v in range(ref.verso_ini, fim + 1)]
+        assert item.pergunta and len(item.pergunta) <= 160, item.ref
+        assert item.pergunta.endswith("?"), item.ref
+    assert cobertos == [
+        (cap, v) for cap, total in enumerate(versos, 1) for v in range(1, total + 1)
+    ]
