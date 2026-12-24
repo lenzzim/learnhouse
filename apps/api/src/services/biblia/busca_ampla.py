@@ -1,0 +1,148 @@
+"""Busca ampla na Bíblia: todas as versões abertas de uma vez.
+
+Regra (docs/superpowers/specs/2026-12-24-busca-ampla-design.md):
+
+- a consulta é interpretada em cada idioma das versões abertas, sem as
+  palavras vazias; ``n`` = palavras que contam naquela versão;
+- entra o versículo que bate pelo menos ``minimo_palavras(n)`` palavras e
+  todas as frases, na mesma versão;
+- ``-exclusão`` vale por versículo: se qualquer versão aberta dele tem a
+  palavra, ele sai;
+- um resultado por versículo: mais palavras, depois relevância, depois a
+  ordem de ``VERSOES_ABERTAS``.
+
+No PostgreSQL a regra roda num SQL só (``sql_ampla``); no SQLite dos testes,
+em Python, com palavras inteiras (sem stemming).
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from dataclasses import dataclass
+from typing import Dict, Iterable, List, Optional
+
+from sqlalchemy import and_
+from sqlmodel import select
+from sqlmodel.ext.asyncio.session import AsyncSession
+
+from src.db.busca_biblica import BibleVerse
+from src.services.biblia.busca import (
+    DICIONARIOS,
+    POR_ID,
+    VERSOES_ABERTAS,
+    Consulta,
+    interpretar,
+    normalizar,
+)
+
+_ORDEM_VERSAO = {v: i for i, v in enumerate(VERSOES_ABERTAS)}
+_PALAVRA = re.compile(r"\w+", re.UNICODE)
+
+
+def minimo_palavras(total: int) -> int:
+    """Todas até 2 palavras; acima disso, 60% (para cima)."""
+    return total if total <= 2 else math.ceil(0.6 * total)
+
+
+@dataclass
+class Achado:
+    livro: str
+    capitulo: int
+    verso: int
+    versao: str
+    texto: str
+    ordem_livro: int
+    palavras: int
+    total_palavras: int
+    rank: float = 0.0
+
+
+def consultas_por_idioma(consulta: str) -> Dict[str, Consulta]:
+    """A consulta interpretada em cada idioma das versões abertas (sem as vazias)."""
+    out: Dict[str, Consulta] = {}
+    for idioma in DICIONARIOS:
+        c = interpretar(consulta, idioma, sem_vazias=True)
+        if c.termos or c.frases:
+            out[idioma] = c
+    return out
+
+
+def escolher_por_versiculo(achados: Iterable[Achado]) -> List[Achado]:
+    melhor: Dict[tuple, Achado] = {}
+    for a in achados:
+        k = (a.livro, a.capitulo, a.verso)
+        atual = melhor.get(k)
+        if atual is None or _chave_melhor(a) < _chave_melhor(atual):
+            melhor[k] = a
+    return list(melhor.values())
+
+
+def _chave_melhor(a: Achado) -> tuple:
+    return (-a.palavras, -a.rank, _ORDEM_VERSAO.get(a.versao, len(_ORDEM_VERSAO)))
+
+
+def ordenar(achados: List[Achado], ordem: str) -> List[Achado]:
+    if ordem == "canonica":
+        return sorted(achados, key=lambda a: (a.ordem_livro, a.capitulo, a.verso))
+    return sorted(achados, key=lambda a: (-a.palavras, -a.rank, a.ordem_livro, a.capitulo, a.verso))
+
+
+# ---------------------------------------------------------------------------
+# Caminho dos testes (SQLite): a regra em Python
+# ---------------------------------------------------------------------------
+
+
+def _palavras(texto: str) -> List[str]:
+    return _PALAVRA.findall(normalizar(texto))
+
+
+def _bate(termo, palavras: List[str]) -> bool:
+    if termo.prefixo:
+        return any(p.startswith(termo.palavra) for p in palavras)
+    formas = {termo.palavra, *(normalizar(v) for v in termo.variacoes)}
+    return any(p in formas for p in palavras)
+
+
+def _tem_frase(frase: str, palavras: List[str]) -> bool:
+    alvo = " " + " ".join(_palavras(frase)) + " "
+    return alvo.strip() != "" and alvo in " " + " ".join(palavras) + " "
+
+
+async def _ampla_like(
+    db: AsyncSession, consultas: Dict[str, Consulta], testamento: Optional[str], livro: Optional[str]
+) -> List[Achado]:
+    """Recuo portátil (SQLite dos testes): lê as versões abertas e aplica a regra em Python.
+
+    Carrega todos os versículos que passam nos filtros: só serve para bancos de
+    teste pequenos (produção usa ``_ampla_postgres``).
+    """
+    if not consultas:
+        return []
+    cond = [BibleVerse.version.in_(list(VERSOES_ABERTAS))]  # type: ignore[attr-defined]
+    if livro and livro.upper() in POR_ID:
+        cond.append(BibleVerse.book == livro.upper())
+    elif testamento == "AT":
+        cond.append(BibleVerse.book_order < 39)
+    elif testamento == "NT":
+        cond.append(BibleVerse.book_order >= 39)
+    linhas = (await db.execute(select(BibleVerse).where(and_(*cond)))).scalars().all()
+
+    excluir = {e for c in consultas.values() for e in c.excluir}
+    fora = set()
+    achados: List[Achado] = []
+    for r in linhas:
+        palavras = _palavras(r.text)
+        ref = (r.book, r.chapter, r.verse)
+        if excluir and excluir.intersection(palavras):
+            fora.add(ref)
+            continue
+        c = consultas.get(VERSOES_ABERTAS[r.version])
+        if c is None or not all(_tem_frase(f, palavras) for f in c.frases):
+            continue
+        total = len(c.termos)
+        n = sum(1 for t in c.termos if _bate(t, palavras))
+        if total and n < minimo_palavras(total):
+            continue
+        achados.append(Achado(r.book, r.chapter, r.verse, r.version, r.text, r.book_order, n, total))
+    return escolher_por_versiculo(a for a in achados if (a.livro, a.capitulo, a.verso) not in fora)
