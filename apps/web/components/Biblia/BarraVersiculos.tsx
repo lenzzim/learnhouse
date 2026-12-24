@@ -33,6 +33,8 @@ const ALVO =
 export interface PropsBarraVersiculos {
   /** "João 3:16-17, 19" */
   rotulo: string
+  /** "Jo 3:16-17, 19": o que se vê no celular, onde o nome inteiro não cabe */
+  rotuloCurto: string
   quantidade: number
   /** tom comum a todos os selecionados (null = nenhum ou misturado) */
   corAtual: Cor | null
@@ -145,9 +147,9 @@ export function BarraVersiculos(p: PropsBarraVersiculos) {
         style={{ bottom: 'var(--altura-barra-inferior, 0px)', boxShadow: 'var(--sombra-lg)' }}
       >
         <div className="mx-auto flex max-w-[680px] items-center gap-0.5 lg:max-w-none lg:gap-1">
-          {/* referência (celular): o rótulo trunca, a contagem fica */}
+          {/* referência (celular): livro abreviado, a contagem fica */}
           <p className="flex min-w-0 flex-1 items-baseline gap-1.5 ps-1 text-sm font-medium lg:hidden" aria-hidden="true">
-            <span className="truncate">{p.rotulo}</span>
+            <span className="truncate">{p.rotuloCurto}</span>
             <span className="shrink-0 text-xs font-normal text-[var(--text-3)]">· {p.quantidade}</span>
           </p>
           <p className="sr-only" aria-live="polite">
@@ -357,7 +359,7 @@ export function BarraVersiculos(p: PropsBarraVersiculos) {
         className={`fixed start-1/2 z-40 min-h-11 max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--line-strong)] bg-[var(--panel)] px-4 font-sans text-sm font-medium text-[var(--text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] rtl:translate-x-1/2 ${oculta ? 'flex lg:hidden' : 'hidden'}`}
         style={{ bottom: 'calc(var(--altura-barra-inferior, 0px) + 0.75rem + env(safe-area-inset-bottom))', boxShadow: 'var(--sombra-lg)' }}
       >
-        <span className="truncate">{p.rotulo}</span>
+        <span className="truncate">{p.rotuloCurto}</span>
         <span aria-hidden="true">·</span>
         <span aria-hidden="true" className="shrink-0">{p.quantidade}</span>
       </button>
