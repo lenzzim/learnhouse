@@ -13,7 +13,8 @@
  *
  * Contra falsos positivos:
  *  - exige número de capítulo logo após o nome do livro ("Jo" sozinho não casa);
- *  - valida capítulo e versículos contra a contagem real da BLIVRE;
+ *  - valida capítulo e versículos contra a contagem real da BLIVRE
+ *    (versículo que não existe deixa marcado só o capítulo: "Sl 23:11" → "Sl 23");
  *  - abreviações que também são palavras comuns ("Os", "Na", "Ap", "Ag", ...)
  *    só casam com inicial maiúscula E versículo ("Os 6:6", não "os 3 meninos");
  *  - nomes que também são substantivos comuns ("Números", "Atos", "Reis",
@@ -589,13 +590,20 @@ export function encontrarReferencias(texto: string, opcoes: OpcoesBusca = {}): R
     }
 
     // validação contra a contagem real; com mais de um livro possível ("Jn"),
-    // fica o primeiro (idioma pedido antes) em que capítulo e versículo existem
-    const cabe = (l: LivroInfo) =>
-      capitulo >= 1 &&
-      capitulo <= l.versos.length &&
-      (versoIni === undefined || (versoIni >= 1 && versoIni <= l.versos[capitulo - 1]))
-    const livro = possiveis.find(cabe) ?? possiveis[0]
-    if (!rejeitar && !cabe(livro)) rejeitar = true
+    // fica o primeiro (idioma pedido antes) em que capítulo e versículo existem,
+    // depois o primeiro em que ao menos o capítulo existe
+    const capituloExiste = (l: LivroInfo) => capitulo >= 1 && capitulo <= l.versos.length
+    const versoExiste = (l: LivroInfo) =>
+      versoIni === undefined || (versoIni >= 1 && versoIni <= l.versos[capitulo - 1])
+    const livro =
+      possiveis.find((l) => capituloExiste(l) && versoExiste(l)) ?? possiveis.find(capituloExiste) ?? possiveis[0]
+    if (!rejeitar && !capituloExiste(livro)) rejeitar = true
+    if (!rejeitar && !versoExiste(livro)) {
+      // "Sl 23:11-16" (o Salmo 23 tem 6 versículos): marca só "Sl 23"
+      versoIni = undefined
+      versoFim = undefined
+      fim = fimCap
+    }
     if (!rejeitar && versoIni !== undefined) {
       const total = livro.versos[capitulo - 1]
       if (versoFim !== undefined && (versoFim <= versoIni || versoFim > total)) {
