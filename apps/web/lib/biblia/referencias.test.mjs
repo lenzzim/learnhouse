@@ -120,10 +120,30 @@ test('não casa dentro de palavras nem colado em letras', () => {
 
 test('valida capítulo e versículo contra a contagem real', () => {
   assert.deepEqual(refs('Jo 22:1'), []) // João tem 21 capítulos
-  assert.deepEqual(refs('Jo 3:37'), []) // João 3 tem 36 versículos
   assert.deepEqual(refs('Sl 151'), [])
   assert.deepEqual(refs('Jd 2'), []) // Judas tem 1 capítulo
   assert.deepEqual(um('Jo 3:36'), { livroId: 'JHN', capitulo: 3, versoIni: 36 })
+})
+
+test('versículo que não existe marca só o capítulo', () => {
+  // João 3 tem 36 versículos; Salmo 23 tem 6
+  const [a] = encontrarReferencias('leia Jo 3:37 hoje')
+  assert.deepEqual(refs('Jo 3:37'), [{ livroId: 'JHN', capitulo: 3 }])
+  assert.equal(a.texto, 'Jo 3')
+  const [b] = encontrarReferencias('Salmos 23:11-16')
+  assert.deepEqual(refs('Salmos 23:11-16'), [{ livroId: 'PSA', capitulo: 23 }])
+  assert.equal(b.texto, 'Salmos 23')
+  assert.equal(b.fim, 'Salmos 23'.length)
+  // digitando: "23:1" marca o versículo; "23:11" continua marcado, no capítulo
+  assert.deepEqual(um('Salmos 23:1'), { livroId: 'PSA', capitulo: 23, versoIni: 1 })
+  assert.deepEqual(um('Salmos 23:11'), { livroId: 'PSA', capitulo: 23 })
+  assert.deepEqual(refs('Sl 23:0'), [{ livroId: 'PSA', capitulo: 23 }])
+  // capítulo inexistente continua sem marca
+  assert.deepEqual(refs('Jo 22:1'), [])
+  // com dois livros possíveis, fica o primeiro em que o versículo existe
+  assert.equal(um('Jn 3:16').livroId, 'JHN')
+  // o seletor do editor exige a referência inteira: não aceita só o capítulo
+  assert.equal(interpretarReferencia('Salmos 23:11-16'), null)
 })
 
 test('intervalo inválido mantém só o primeiro versículo', () => {
