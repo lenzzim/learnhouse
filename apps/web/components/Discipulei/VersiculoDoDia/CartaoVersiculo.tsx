@@ -14,6 +14,7 @@ import { obterVersiculoDoDia } from '@services/biblia/versiculoDoDia'
 import { rotuloVerso } from '@/lib/biblia/fontes'
 import { codigoReferencia, formatarReferencia, lerCodigoReferencia } from '@/lib/biblia/referencias'
 import { versaoPorId } from '@/lib/biblia/versoes'
+import { dataLocal } from '@/lib/caderno/conteudo'
 import { diaBrasilia, urlLeitor, urlTcdComCitacao } from '@/lib/discipulei/passagem'
 import { useBibliaIdioma, useNomesLivros } from '@components/Biblia/useBibliaIdioma'
 import { useTextoDoTrecho } from '@components/Biblia/useTextoDoTrecho'
@@ -87,6 +88,9 @@ export function CartaoVersiculo({ className = '' }: { className?: string }) {
       </p>
 
       {texto.tipo === 'erro' && <p className="mt-2 text-sm text-[var(--text-2)]">{t('versiculo_dia.erro_texto')}</p>}
+      {pronto?.recuou && info && (
+        <p className="mt-1 text-xs text-[var(--text-2)]">{t('passagem.versao_aberta', { versao: info.nome })}</p>
+      )}
       {credito && <p className="mt-1 text-[0.7rem] leading-snug text-[var(--text-3)]">{credito}</p>}
 
       <div className="mt-auto flex flex-wrap gap-2 pt-4">
@@ -95,7 +99,7 @@ export function CartaoVersiculo({ className = '' }: { className?: string }) {
         </Link>
         {pronto && (
           <Link
-            href={getUriWithOrg(orgslug, urlTcdComCitacao(diaBrasilia(), data.ref, pronto.versao))}
+            href={getUriWithOrg(orgslug, urlTcdComCitacao(dataLocal(), data.ref, pronto.versao))}
             className={BOTAO}
           >
             {t('versiculo_dia.anotar')}

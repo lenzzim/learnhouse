@@ -23,7 +23,20 @@ test('query troca no dia e no foco', () => {
 })
 
 test('anotar usa a versao mostrada', () => {
-  assert.match(ler(CARTAO), /urlTcdComCitacao\(diaBrasilia\(\), data\.ref, pronto\.versao\)/)
+  const fonte = ler(CARTAO)
+  assert.match(fonte, /urlTcdComCitacao\([^\n]*data\.ref, pronto\.versao\)/)
+})
+
+test('anotar abre o TCD do dia local, como o cartao da passagem', () => {
+  const chamada = ler(CARTAO).match(/urlTcdComCitacao\(.*/g)?.join('\n') ?? ''
+  assert.match(chamada, /dataLocal\(\)/)
+  assert.doesNotMatch(chamada, /diaBrasilia\(\)/)
+})
+
+test('cartao avisa quando cai na versao aberta', () => {
+  const fonte = ler(CARTAO)
+  assert.match(fonte, /pronto\?\.recuou && info|pronto\.recuou && info/)
+  assert.match(fonte, /t\('passagem\.versao_aberta', \{ versao: info\.nome \}\)/)
 })
 
 test('hoje mostra o versiculo antes da passagem', () => {
