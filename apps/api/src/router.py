@@ -10,6 +10,7 @@ from src.routers import instance
 from src.routers import plans
 from src.routers import biblia as biblia_router_module
 from src.routers import bible_marks as bible_marks_router_module
+from src.routers import passagem as passagem_router_module
 from src.routers import legal as legal_router_module
 from src.routers import usergroups
 from src.routers import dev, trail, users, auth, orgs, roles, search
@@ -489,6 +490,17 @@ v1_router.include_router(
 
 # Plan limits (public, no auth — used by frontend pricing pages)
 v1_router.include_router(plans.router, prefix="/plans", tags=["plans"])
+
+# Discipulei: passagem do dia (cartão da home). Mesmas travas das comunidades.
+v1_router.include_router(
+    passagem_router_module.router,
+    prefix="/passagem",
+    tags=["communities"],
+    dependencies=[
+        Depends(require_plan_for_community("standard", "Communities")),
+        Depends(legal_gate("community")),
+    ],
+)
 
 # Discipulei: destaques e favoritos do leitor (da própria pessoa, só sessão).
 # Antes do proxy da Bíblia para /biblia/marcas não cair nas rotas de versão.
