@@ -92,3 +92,11 @@ test('chaves nos quatro idiomas', () => {
     assert.equal(biblia.grupo_estudar, estudar, lingua)
   }
 })
+
+test('o leitor rola para o versiculo tocado', () => {
+  const leitor = ler('components/Biblia/LeitorBiblia.tsx')
+  assert.match(leitor, /rolagemParaMostrar\(/)
+  assert.match(leitor, /\[data-barra-selecao\]/)
+  assert.match(leitor, /max-width: 1023\.98px/)
+  assert.match(leitor, /prefers-reduced-motion: reduce/)
+})
