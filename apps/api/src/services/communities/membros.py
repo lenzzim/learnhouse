@@ -38,6 +38,7 @@ from src.db.communities.membros import (
     CommunityConfigRead,
     CommunityMemberPref,
     CommunityOrgSettings,
+    CommunityRef,
     MemberWhatsappAdminRead,
     MyWhatsappRead,
     MyWhatsappUpdate,
@@ -177,6 +178,19 @@ async def _group_ref(db: AsyncSession, group_id: Optional[int]) -> Optional[User
     return UserGroupRef(usergroup_uuid=g.usergroup_uuid, name=g.name) if g else None
 
 
+async def _community_ref(db: AsyncSession, community_id: Optional[int]) -> Optional[CommunityRef]:
+    if not community_id:
+        return None
+    c = (await db.execute(select(Community).where(Community.id == community_id))).scalars().first()
+    return CommunityRef(community_uuid=c.community_uuid, name=c.name) if c else None
+
+
+async def _username(db: AsyncSession, user_id: Optional[int]) -> Optional[str]:
+    if not user_id:
+        return None
+    return (await db.execute(select(User.username).where(User.id == user_id))).scalars().first()
+
+
 async def _org_settings_read(db: AsyncSession, row: Optional[CommunityOrgSettings]) -> OrgSettingsRead:
     return OrgSettingsRead(
         authors_usergroup=await _group_ref(db, row.authors_usergroup_id if row else None),
@@ -188,6 +202,8 @@ async def _org_settings_read(db: AsyncSession, row: Optional[CommunityOrgSetting
         default_whatsapp_women_url=default_whatsapp_url(WHATSAPP_MULHERES),
         whatsapp_men_missing=not whatsapp_url(row, WHATSAPP_HOMENS),
         whatsapp_women_missing=not whatsapp_url(row, WHATSAPP_MULHERES),
+        passagem_community=await _community_ref(db, row.passagem_community_id if row else None),
+        passagem_author_name=await _username(db, row.passagem_author_id if row else None),
     )
 
 
@@ -207,6 +223,17 @@ async def _resolve_group(db: AsyncSession, org_id: int, uuid: str) -> Optional[i
     return g.id
 
 
+async def _resolve_community(db: AsyncSession, org_id: int, uuid: str) -> Optional[int]:
+    if not uuid:
+        return None
+    c = (await db.execute(
+        select(Community).where(Community.community_uuid == uuid, Community.org_id == org_id)
+    )).scalars().first()
+    if not c:
+        raise HTTPException(status_code=422, detail="Espaço não encontrado nesta organização.")
+    return c.id
+
+
 def _validate_whatsapp_url(value: str) -> str:
     value = (value or "").strip()
     if not value:
@@ -221,7 +248,7 @@ def _validate_whatsapp_url(value: str) -> str:
 async def update_org_settings(
     db: AsyncSession, current_user: CurrentUser, org_id: int, data: OrgSettingsUpdate
 ) -> OrgSettingsRead:
-    await _require_admin(db, current_user, org_id)
+    viewer_id = await _require_admin(db, current_user, org_id)
     row = await get_org_settings_row(db, org_id)
     if row is None:
         row = CommunityOrgSettings(org_id=org_id, creation_date=_now(), update_date=_now())
@@ -235,6 +262,10 @@ async def update_org_settings(
         row.whatsapp_men_url = _validate_whatsapp_url(data.whatsapp_men_url)
     if data.whatsapp_women_url is not None:
         row.whatsapp_women_url = _validate_whatsapp_url(data.whatsapp_women_url)
+    if data.passagem_community_uuid is not None:
+        row.passagem_community_id = await _resolve_community(db, org_id, data.passagem_community_uuid)
+    if data.passagem_author_self is not None:
+        row.passagem_author_id = viewer_id if data.passagem_author_self else None
     row.update_date = _now()
     db.add(row)
     await db.commit()
