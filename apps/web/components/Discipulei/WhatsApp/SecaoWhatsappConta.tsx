@@ -78,7 +78,8 @@ export function SecaoWhatsappConta() {
           rel="noopener noreferrer"
           className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-[var(--text)] underline underline-offset-2"
         >
-          {dados.group === 'homens' ? t('whatsapp.entrar_homens') : t('whatsapp.entrar_mulheres')}
+          {t('whatsapp.abrir_grupo')}
+          <span className="sr-only"> ({t('whatsapp.nova_aba')})</span>
         </a>
       )}
     </section>

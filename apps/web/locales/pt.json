@@ -7693,7 +7693,12 @@
     "conta_mulheres": "Mulheres",
     "conta_nenhum": "Não informar",
     "conta_salvo": "Escolha salva.",
-    "em_breve": "Em breve o link do grupo aparece aqui."
+    "em_breve": "Em breve o link do grupo aparece aqui.",
+    "entrar": "Entrar",
+    "confirmar_pergunta": "Entrou no grupo?",
+    "sim_entrei": "Sim, entrei",
+    "ainda_nao": "Ainda não",
+    "abrir_grupo": "Abrir o grupo"
   },
   "salvos": {
     "titulo": "Salvos",

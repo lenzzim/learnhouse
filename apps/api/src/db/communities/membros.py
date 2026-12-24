@@ -122,6 +122,10 @@ class CommunityMemberPref(SQLModel, table=True):
     whatsapp_prompted: bool = Field(
         default=False, sa_column=Column(Boolean, nullable=False, default=False, server_default="false")
     )
+    # True depois que a pessoa disse "Sim, entrei" no convite do Hoje: o convite some.
+    whatsapp_joined: bool = Field(
+        default=False, sa_column=Column(Boolean, nullable=False, default=False, server_default="false")
+    )
     creation_date: str = ""
     update_date: str = ""
 
@@ -162,12 +166,16 @@ class MyWhatsappRead(SQLModel):
     url: Optional[str] = None
     # O grupo escolhido tem link? False = "Em breve o link aparece aqui".
     configured: bool = False
+    # A pessoa disse que entrou no grupo ("Sim, entrei").
+    joined: bool = False
 
 
 class MyWhatsappUpdate(SQLModel):
     # 'homens' | 'mulheres' | None (None + dismissed = "Agora não").
     group: Optional[str] = None
     dismissed: bool = False
+    # "Sim, entrei": grava sem mexer no grupo. None = não mexe.
+    joined: Optional[bool] = None
 
 
 class CommunityConfigRead(SQLModel):
