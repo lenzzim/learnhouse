@@ -175,7 +175,7 @@ def hash_token(token: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-CORES_CADERNO = ("verde", "azul", "rosa", "grafite")
+CORES_CADERNO = ("amarelo", "laranja", "verde", "azul", "rosa", "grafite")
 COR_MARCA_PADRAO = "verde"
 
 

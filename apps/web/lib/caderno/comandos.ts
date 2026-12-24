@@ -57,7 +57,7 @@ export const COMANDOS: Comando[] = [
   { id: 'recuo_mais', grupo: 'basico', atalho: 'Tab', palavras: ['recuo', 'recuar', 'aumentar', 'indent', 'sangria', 'aninhar', 'subitem', 'tab'] },
   { id: 'recuo_menos', grupo: 'basico', atalho: '⇧Tab', palavras: ['recuo', 'diminuir', 'outdent', 'desrecuar', 'sangria', 'reducir'] },
   { id: 'marca_texto', grupo: 'basico', atalho: '==', palavras: ['marca', 'marca-texto', 'marcatexto', 'destacar', 'grifar', 'highlight', 'resaltar', 'realce', 'fundo'] },
-  { id: 'cor_texto', grupo: 'basico', palavras: ['cor', 'colorir', 'color', 'colour', 'texto', 'pintar', 'verde', 'azul', 'rosa', 'grafite'] },
+  { id: 'cor_texto', grupo: 'basico', palavras: ['cor', 'colorir', 'color', 'colour', 'texto', 'pintar', 'amarelo', 'laranja', 'verde', 'azul', 'rosa', 'grafite'] },
   { id: 'citacao', grupo: 'blocos', atalho: '>', palavras: ['citacao', 'quote', 'blockquote', 'cita', 'citar'] },
   { id: 'destaque', grupo: 'blocos', atalho: '!>', palavras: ['destaque', 'callout', 'aviso', 'nota', 'caixa', 'importante', 'destacado'] },
   { id: 'divisor', grupo: 'blocos', atalho: '---', palavras: ['divisor', 'linha', 'separador', 'divider', 'hr', 'rule'] },

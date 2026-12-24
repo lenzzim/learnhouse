@@ -33,6 +33,7 @@ import type { AcoesEdicao } from '@components/Biblia/PopoverVersiculo'
 import { citacaoNoLugar, inserirCitacao, mencaoDoLink, trocarVersaoDaMencao } from '@components/Biblia/citarNoEditor'
 import { blocoCitacao, textoDoBloco } from '@/lib/biblia/citacao'
 import { codigoReferencia, encontrarReferencias } from '@/lib/biblia/referencias'
+import { podeAcionarMenu } from '@/lib/discipulei/guardaMenu'
 import {
   criarNota,
   enviarImagem,
@@ -168,6 +169,7 @@ export function EditorNota({
   const [status, setStatus] = useState<Status>('salvo')
   const [compartilhar, setCompartilhar] = useState(false)
   const [menu, setMenu] = useState(false)
+  const menuAbertoEm = useRef<number | null>(null)
   const [movendo, setMovendo] = useState(false)
   const lixeira = !!nota.deleted_at
   // Item 1.6: nota publicada na comunidade abre em LEITURA (mesmo visual, sem
@@ -1127,7 +1129,10 @@ export function EditorNota({
             aria-haspopup="menu"
             aria-expanded={menu}
             aria-label={t('caderno.mais_acoes')}
-            onClick={() => setMenu((m) => !m)}
+            onClick={() => {
+              menuAbertoEm.current = Date.now()
+              setMenu((m) => !m)
+            }}
           >
             <DotsThree size={20} weight="bold" aria-hidden="true" />
           </button>
@@ -1144,7 +1149,15 @@ export function EditorNota({
                     ]
                   : []),
               ].map(({ Icone, rotulo, f }) => (
-                <button key={rotulo} type="button" role="menuitem" onClick={f} className={`flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-start text-sm text-[var(--text-2)] hover:bg-[var(--surface)] hover:text-[var(--text)] ${FOCO}`}>
+                <button
+                  key={rotulo}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    // toque duplo no "⋯" caía no primeiro item
+                    if (podeAcionarMenu(menuAbertoEm.current, Date.now())) f()
+                  }}
+                  className={`flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-start text-sm text-[var(--text-2)] hover:bg-[var(--surface)] hover:text-[var(--text)] ${FOCO}`}>
                   <Icone size={16} aria-hidden="true" />
                   {rotulo}
                 </button>

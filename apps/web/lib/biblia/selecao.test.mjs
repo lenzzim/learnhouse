@@ -58,3 +58,11 @@ test('limite de cópia: abertas livres, licenciadas limitadas e configurável', 
   assert.equal(lerLimiteCopia('40'), 40)
   for (const ruim of [undefined, '', 'abc', '0', '501', '2.5']) assert.equal(lerLimiteCopia(ruim), LIMITE_COPIA_PADRAO)
 })
+
+test('rótulo abreviado de livro de nome longo, na abreviação da versão', () => {
+  const sel = [13, 14, 15, 16, 17, 18]
+  assert.equal(s.rotuloSelecao('1TH', 4, sel), '1 Tessalonicenses 4:13-18')
+  assert.equal(s.rotuloSelecao('1TH', 4, sel, null, true), '1Ts 4:13-18')
+  const en = { '1TH': { nome: '1 Thessalonians', abrev: '1Thess' } }
+  assert.equal(s.rotuloSelecao('1TH', 4, sel, en, true), '1Thess 4:13-18')
+})

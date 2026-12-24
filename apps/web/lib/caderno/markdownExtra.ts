@@ -151,8 +151,9 @@ function videoDoParagrafo(no: NoTiptap): NoTiptap | null {
   return { type: 'vimeo', attrs: { id: v.id, hash: v.hash ?? null } }
 }
 
-const RE_TOKENS_COR = new RegExp(`${COR_INI}([0-3])|${COR_FIM}|${MARCA_INI}([0-3])|${MARCA_FIM}|==`, 'g')
-const RE_SOBRA = new RegExp(`${COR_INI}[0-3]|${COR_FIM}|${MARCA_INI}[0-3]|${MARCA_FIM}`, 'g')
+const INDICE_COR = `[0-${CORES.length - 1}]` // um dígito: até 10 tons
+const RE_TOKENS_COR = new RegExp(`${COR_INI}(${INDICE_COR})|${COR_FIM}|${MARCA_INI}(${INDICE_COR})|${MARCA_FIM}|==`, 'g')
+const RE_SOBRA = new RegExp(`${COR_INI}${INDICE_COR}|${COR_FIM}|${MARCA_INI}${INDICE_COR}|${MARCA_FIM}`, 'g')
 const SEPARADOR = '￼'
 
 type TokenCor =

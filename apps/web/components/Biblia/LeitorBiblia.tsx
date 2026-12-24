@@ -542,6 +542,7 @@ export default function LeitorBiblia() {
   // ---- ações da seleção
   const infoExibida = versaoPorId(prontoA?.recuo?.para) ?? versaoA
   const rotuloSel = rotuloSelecao(livroInfo.id, atual.capitulo, selecao, nomes)
+  const rotuloCurtoSel = rotuloSelecao(livroInfo.id, atual.capitulo, selecao, nomes, true)
   const hrefEntrar = `/login?next=${encodeURIComponent(`/biblia${montarHref(atual)}`)}`
   const linkSelecao = (versao: string) => {
     const q = new URLSearchParams({ ref: codigoSelecao(livroInfo.id, atual.capitulo, selecao), v: versao })
@@ -806,6 +807,7 @@ export default function LeitorBiblia() {
       {selecao.length > 0 && estadoTexto?.tipo === 'pronto' && (
         <BarraVersiculos
           rotulo={rotuloSel}
+          rotuloCurto={rotuloCurtoSel}
           quantidade={selecao.length}
           corAtual={corComum}
           algumDestaque={cores.some(Boolean)}

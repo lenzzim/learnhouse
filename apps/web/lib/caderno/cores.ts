@@ -1,7 +1,8 @@
 /**
  * Paleta do marca-texto e da cor do texto no Caderno (item 2.4).
  *
- * Quatro tons, sem dourado, âmbar ou roxo (identidade P&B). Os valores de
+ * Seis tons. Amarelo e laranja entraram por decisão do dono (24/12/2026),
+ * que substitui a regra antiga "sem dourado, âmbar ou roxo". Os valores de
  * cor ficam em tokens CSS (styles/discipulei-dark.css, --marca-* e --cor-*),
  * com contraste ≥ 4,5:1 nos temas claro e escuro, inclusive cor sobre
  * marca-texto. No documento só entra o NOME do tom (whitelist): nunca um
@@ -16,7 +17,7 @@
  * Módulo PURO e SEM IMPORTS.
  */
 
-export const CORES = ['verde', 'azul', 'rosa', 'grafite'] as const
+export const CORES = ['amarelo', 'laranja', 'verde', 'azul', 'rosa', 'grafite'] as const
 export type Cor = (typeof CORES)[number]
 
 /** Tom padrão do marca-texto (`==texto==`). */

@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Check } from '@phosphor-icons/react'
 import { CORES, type Cor } from '@/lib/caderno/cores'
+import { ALTURA_MENU_CORES, posicaoMenu } from '@/lib/caderno/posicaoMenu'
 import { FOCO } from '../estilos'
 
 /**
@@ -36,7 +37,8 @@ export function MenuCores({
 }) {
   const { t } = useTranslation()
   const [aberto, setAberto] = useState(false)
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
+  const [pos, setPos] = useState<(ReturnType<typeof posicaoMenu> & { left: number }) | null>(null)
+  const posicionado = pos !== null
   const botaoRef = useRef<HTMLButtonElement | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
   const id = useId()
@@ -54,12 +56,18 @@ export function MenuCores({
       const r = botaoRef.current?.getBoundingClientRect()
       if (!r) return
       const largura = 216
-      setPos({ top: r.bottom + 6, left: Math.max(12, Math.min(r.left, window.innerWidth - 12 - largura)) })
+      // com o teclado aberto, só a visualViewport diz até onde se vê
+      const vv = window.visualViewport
+      const topo = vv?.offsetTop ?? 0
+      const area = { topo, base: topo + (vv?.height ?? window.innerHeight), alturaJanela: window.innerHeight }
+      setPos({ ...posicaoMenu(r, area, ALTURA_MENU_CORES), left: Math.max(12, Math.min(r.left, window.innerWidth - 12 - largura)) })
     }
     calcular()
+    window.visualViewport?.addEventListener('resize', calcular)
     window.addEventListener('resize', calcular)
     window.addEventListener('scroll', calcular, true)
     return () => {
+      window.visualViewport?.removeEventListener('resize', calcular)
       window.removeEventListener('resize', calcular)
       window.removeEventListener('scroll', calcular, true)
     }
@@ -77,10 +85,10 @@ export function MenuCores({
 
   // foco no tom ativo (ou no primeiro) ao abrir
   useEffect(() => {
-    if (!aberto || !pos) return
+    if (!aberto || !posicionado) return
     const alvo = menuRef.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]') ?? menuRef.current?.querySelector<HTMLButtonElement>('button')
     alvo?.focus()
-  }, [aberto, pos])
+  }, [aberto, posicionado])
 
   const fechar = (devolverFoco = true) => {
     setAberto(false)
@@ -137,8 +145,8 @@ export function MenuCores({
                 itens[(i + (e.key === 'ArrowDown' ? 1 : -1) + itens.length) % itens.length]?.focus()
               }
             }}
-            style={{ position: 'fixed', top: pos.top, left: pos.left, width: 216, boxShadow: 'var(--sombra-md)' }}
-            className="z-[70] rounded-xl border border-[var(--line-strong)] bg-[var(--panel)] p-1 text-[var(--text)]"
+            style={{ position: 'fixed', top: pos.top, bottom: pos.bottom, left: pos.left, maxHeight: pos.maxHeight, width: 216, boxShadow: 'var(--sombra-md)' }}
+            className="z-[70] overflow-y-auto overscroll-contain rounded-xl border border-[var(--line-strong)] bg-[var(--panel)] p-1 text-[var(--text)]"
           >
             {opcoes.map((cor) => {
               const marcada = cor === ativa || (cor === null && ativa === null)

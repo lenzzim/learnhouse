@@ -6980,7 +6980,7 @@
       "guia": "O que dá para fazer no Caderno",
       "titulo4": "Subdivisão discreta",
       "marca_texto": "Fundo verde no texto (== de cada lado)",
-      "cor_texto": "Verde, azul, rosa ou grafite",
+      "cor_texto": "Amarelo, laranja, verde, azul, rosa ou grafite",
       "recuo_mais": "Põe o item dentro do anterior (Tab)",
       "recuo_menos": "Volta o item um nível (Shift + Tab)"
     },
@@ -7122,6 +7122,8 @@
     "sem_marca": "Sem marca-texto",
     "sem_cor": "Cor normal",
     "cores": {
+      "amarelo": "Amarelo",
+      "laranja": "Laranja",
       "verde": "Verde",
       "azul": "Azul",
       "rosa": "Rosa",

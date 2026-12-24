@@ -759,3 +759,13 @@ test('créditos: lê do DOM só o texto bíblico exibido (citação viva e abert
   vazio.innerHTML = '<p>Jo 3:16 (NVI)</p><blockquote><p>— Sl 23 (NVI)</p></blockquote>'
   assert.equal(montarCreditos(lerTextosExibidos(vazio)).length, 0)
 })
+
+test('amarelo e laranja: exportar e importar .md voltam iguais', async () => {
+  const md = '<mark data-cor="amarelo">a</mark> e <mark data-cor="laranja">b</mark> e <span data-cor="amarelo">c</span> e <span data-cor="laranja">d</span>'
+  const doc = await markdownParaDocPublico(md)
+  const marcasDe = (t) => doc.content[0].content.find((n) => n.text === t).marks
+  assert.deepEqual(marcasDe('a'), [{ type: 'highlight', attrs: { cor: 'amarelo' } }])
+  assert.deepEqual(marcasDe('b'), [{ type: 'highlight', attrs: { cor: 'laranja' } }])
+  assert.deepEqual(marcasDe('c'), [{ type: 'corTexto', attrs: { cor: 'amarelo' } }])
+  assert.deepEqual(marcasDe('d'), [{ type: 'corTexto', attrs: { cor: 'laranja' } }])
+})

@@ -20,7 +20,7 @@ from sqlalchemy import Boolean, Column, ForeignKey, Index, Integer, String, Uniq
 from sqlmodel import Field, SQLModel
 
 
-MARK_COLORS = ("verde", "azul", "rosa", "grafite")
+MARK_COLORS = ("amarelo", "laranja", "verde", "azul", "rosa", "grafite")
 MARK_BOOK_MAX = 3
 MARK_VERSE_MAX = 200  # o maior capítulo (Sl 119) tem 176
 MARKS_PER_REQUEST = 200

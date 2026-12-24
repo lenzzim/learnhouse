@@ -29,7 +29,12 @@ test('switching to Arabic flips direction without a reload', async ({ page }) =>
   await trigger.click()
 
   // Menu items are labelled with the native name.
-  await page.getByRole('menuitem', { name: /العربية/ }).click()
+  const arabic = page.getByRole('menuitem', { name: /العربية/ })
+  await expect(arabic).toBeVisible()
+  // Dropdown items ignore clicks for the first 400 ms after the menu opens
+  // (apps/web/lib/discipulei/guardaMenu.ts).
+  await page.waitForTimeout(450)
+  await arabic.click()
 
   await expect.poll(() => page.evaluate(() => document.documentElement.dir)).toBe('rtl')
   await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe('ar')
