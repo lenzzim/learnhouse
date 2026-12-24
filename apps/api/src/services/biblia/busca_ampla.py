@@ -20,9 +20,9 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
-from typing import Dict, Iterable, List, Optional
+from typing import Dict, Iterable, List, Optional, Tuple
 
-from sqlalchemy import and_
+from sqlalchemy import and_, text
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -146,3 +146,139 @@ async def _ampla_like(
             continue
         achados.append(Achado(r.book, r.chapter, r.verse, r.version, r.text, r.book_order, n, total))
     return escolher_por_versiculo(a for a in achados if (a.livro, a.capitulo, a.verso) not in fora)
+
+
+# ---------------------------------------------------------------------------
+# PostgreSQL: a regra num SQL só
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class SqlAmpla:
+    pagina: str
+    contagem: str
+    params: Dict[str, object]
+
+
+def sql_ampla(
+    consultas: Dict[str, Consulta],
+    testamento: Optional[str],
+    livro: Optional[str],
+    ordem: str,
+    page: int,
+    limit: int,
+) -> Optional[SqlAmpla]:
+    """SQL da busca ampla (texto + parâmetros). ``None`` se não há o que buscar.
+
+    A consulta do usuário só entra nos parâmetros; no texto, só dicionários de
+    ``DICIONARIOS`` e ids de ``VERSOES_ABERTAS``.
+    """
+    params: Dict[str, object] = {"limit": limit, "offset": (page - 1) * limit}
+
+    def par(valor: object) -> str:
+        k = f"p{len(params)}"
+        params[k] = valor
+        return f":{k}"
+
+    def versoes_do(idioma: str) -> str:
+        return ", ".join(par(v) for v, l in VERSOES_ABERTAS.items() if l == idioma)
+
+    if livro and livro.upper() in POR_ID:
+        filtro = f" AND v.book = {par(livro.upper())}"
+    elif testamento == "AT":
+        filtro = " AND v.book_order < 39"
+    elif testamento == "NT":
+        filtro = " AND v.book_order >= 39"
+    else:
+        filtro = ""
+
+    blocos: List[str] = []
+    for idioma, c in consultas.items():
+        dic = DICIONARIOS[idioma]  # lista fechada
+        qs: List[str] = []
+        for t in c.termos:
+            if t.prefixo:
+                raiz = re.sub(r"[^a-z0-9]", "", t.palavra)
+                if raiz:
+                    qs.append(f"to_tsquery('{dic}', {par(raiz)} || ':*')")
+            else:
+                ors = [f"plainto_tsquery('{dic}', discipulei_unaccent({par(x)}))" for x in [t.palavra, *t.variacoes]]
+                qs.append("(" + " || ".join(ors) + ")")
+        frases = [f"phraseto_tsquery('{dic}', discipulei_unaccent({par(f)}))" for f in c.frases]
+        if not qs and not frases:
+            continue
+        where = [f"v.version IN ({versoes_do(idioma)})"] + [f"v.tsv @@ {f}" for f in frases]
+        if qs:
+            alguma = "(" + " || ".join(qs) + ")"
+            # termos que o dicionário reduz a nada (palavras vazias) não contam
+            where.append(f"(v.tsv @@ {alguma}" + (f" OR numnode({alguma}) = 0" if frases else "") + ")")
+            palavras = " + ".join(f"(CASE WHEN numnode({q}) > 0 AND v.tsv @@ {q} THEN 1 ELSE 0 END)" for q in qs)
+            total = " + ".join(f"(CASE WHEN numnode({q}) > 0 THEN 1 ELSE 0 END)" for q in qs)
+            rank = f"ts_rank_cd(v.tsv, {alguma})"
+        else:
+            palavras = total = "0"
+            rank = f"ts_rank_cd(v.tsv, {' && '.join(frases)})"
+        blocos.append(
+            "SELECT v.book, v.chapter, v.verse, v.version, v.text, v.book_order, "
+            f"{palavras} AS palavras, {total} AS total_palavras, {rank} AS rank "
+            f"FROM bible_verse v WHERE {' AND '.join(where)}{filtro}"
+        )
+    if not blocos:
+        return None
+
+    # -exclusão por versículo: qualquer versão aberta, no dicionário do idioma dela
+    excluir = list(dict.fromkeys(e for c in consultas.values() for e in c.excluir))
+    corte = ""
+    if excluir:
+        por_idioma = []
+        for idioma, dic in DICIONARIOS.items():
+            palavras_fora = " || ".join(f"plainto_tsquery('{dic}', discipulei_unaccent({par(e)}))" for e in excluir)
+            por_idioma.append(f"(x.version IN ({versoes_do(idioma)}) AND x.tsv @@ ({palavras_fora}))")
+        corte = (
+            " AND NOT EXISTS (SELECT 1 FROM bible_verse x WHERE x.book = t.book AND x.chapter = t.chapter "
+            f"AND x.verse = t.verse AND ({' OR '.join(por_idioma)}))"
+        )
+
+    ordem_versao = " ".join(f"WHEN '{v}' THEN {i}" for v, i in _ORDEM_VERSAO.items())
+    base = (
+        f"WITH todos AS ({' UNION ALL '.join(blocos)}), "
+        "validos AS (SELECT * FROM todos t WHERE (t.total_palavras = 0 OR t.palavras >= "
+        "CASE WHEN t.total_palavras <= 2 THEN t.total_palavras ELSE ceil(0.6 * t.total_palavras) END)"
+        f"{corte}), "
+        "melhor AS (SELECT DISTINCT ON (w.book, w.chapter, w.verse) w.* FROM validos w "
+        f"ORDER BY w.book, w.chapter, w.verse, w.palavras DESC, w.rank DESC, CASE w.version {ordem_versao} END) "
+    )
+    ordem_sql = (
+        "m.book_order, m.chapter, m.verse" if ordem == "canonica"
+        else "m.palavras DESC, m.rank DESC, m.book_order, m.chapter, m.verse"
+    )
+    pagina = (
+        base + "SELECT m.book, m.chapter, m.verse, m.version, m.text, m.book_order, m.palavras, "
+        f"m.total_palavras, m.rank, count(*) OVER () AS total FROM melhor m ORDER BY {ordem_sql} "
+        "LIMIT :limit OFFSET :offset"
+    )
+    return SqlAmpla(pagina=pagina, contagem=base + "SELECT count(*) FROM melhor", params=params)
+
+
+async def _ampla_postgres(
+    db: AsyncSession,
+    consultas: Dict[str, Consulta],
+    testamento: Optional[str],
+    livro: Optional[str],
+    ordem: str,
+    page: int,
+    limit: int,
+) -> Tuple[int, List[Achado]]:
+    q = sql_ampla(consultas, testamento, livro, ordem, page, limit)
+    if q is None:
+        return 0, []
+    rows = (await db.execute(text(q.pagina), q.params)).all()
+    total = int(rows[0].total) if rows else 0
+    if not rows and page > 1:
+        # página além do fim: ainda dá o total para a paginação
+        total = int((await db.execute(text(q.contagem), q.params)).scalar_one())
+    return total, [
+        Achado(r.book, r.chapter, r.verse, r.version, r.text, r.book_order,
+               int(r.palavras), int(r.total_palavras), float(r.rank))
+        for r in rows
+    ]

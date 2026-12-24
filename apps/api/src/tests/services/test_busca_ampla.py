@@ -112,3 +112,70 @@ class TestCaminhoDosTestes:
 
     async def test_so_palavras_vazias_nao_acha_nada(self, db, biblias):
         assert await _ampla_like(db, consultas_por_idioma("o de the of el"), None, None) == []
+
+
+class _Resultado:
+    def __init__(self, linhas=None, escalar=None):
+        self._linhas, self._escalar = linhas or [], escalar
+
+    def all(self):
+        return self._linhas
+
+    def scalar_one(self):
+        return self._escalar
+
+
+class _BancoFalso:
+    """Registra o SQL executado; devolve página vazia e uma contagem."""
+
+    def __init__(self):
+        self.sqls = []
+
+    async def execute(self, sql, params=None):
+        self.sqls.append(str(sql))
+        return _Resultado(escalar=7) if "count(*) FROM melhor" in str(sql) else _Resultado()
+
+
+class TestSqlAmpla:
+    def _sql(self, consulta="amor Deus", **kw):
+        args = dict(testamento=None, livro=None, ordem="relevancia", page=1, limit=20)
+        args.update(kw)
+        return busca_ampla.sql_ampla(consultas_por_idioma(consulta), **args)
+
+    def test_consulta_so_em_parametros(self):
+        q = self._sql("zzqx'; drop table x")
+        assert "zzqx" not in q.pagina and "drop" not in q.pagina
+        assert "zzqx" not in q.contagem and "drop" not in q.contagem
+        assert any("zzqx" in str(v) for v in q.params.values())
+
+    def test_dicionarios_da_lista_fechada(self):
+        import re as _re
+        q = busca_ampla.sql_ampla({"pt": interpretar("amor", "pt", sem_vazias=True)}, None, None, "relevancia", 1, 20)
+        assert set(_re.findall(r"'(portuguese|english|spanish|\w+)'", q.pagina)) <= {"portuguese", *busca_ampla.VERSOES_ABERTAS}
+        assert "'english'" not in q.pagina and "'spanish'" not in q.pagina
+
+    def test_forma(self):
+        q = self._sql("amor Deus -mundo", page=2)
+        for pedaco in ("numnode(", "DISTINCT ON (", "count(*) OVER ()", "ts_rank_cd(", "LIMIT :limit OFFSET :offset", "NOT EXISTS"):
+            assert pedaco in q.pagina, pedaco
+        assert q.params["limit"] == 20 and q.params["offset"] == 20
+        assert "NOT EXISTS" not in self._sql("amor Deus").pagina
+
+    def test_ordem_canonica(self):
+        final = self._sql(ordem="canonica").pagina.rsplit("ORDER BY", 1)[1]
+        assert final.strip().startswith("m.book_order")
+        rel = self._sql().pagina.rsplit("ORDER BY", 1)[1]
+        assert rel.strip().startswith("m.palavras DESC")
+
+    def test_versoes_por_parametro(self):
+        q = self._sql()
+        assert set(busca_ampla.VERSOES_ABERTAS) <= set(q.params.values())
+
+    def test_sem_termos_nem_frases(self):
+        assert busca_ampla.sql_ampla({}, None, None, "relevancia", 1, 20) is None
+
+    async def test_pagina_alem_do_fim_usa_contagem(self):
+        banco = _BancoFalso()
+        total, achados = await busca_ampla._ampla_postgres(banco, consultas_por_idioma("amor"), None, None, "relevancia", 3, 20)
+        assert (total, achados) == (7, [])
+        assert len(banco.sqls) == 2 and "count(*) FROM melhor" in banco.sqls[1]
