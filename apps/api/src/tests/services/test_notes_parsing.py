@@ -168,6 +168,18 @@ def test_markdown_export_marca_texto_e_cor():
     )
 
 
+def test_marca_amarela_e_laranja_vao_para_o_markdown():
+    for cor in ("amarelo", "laranja"):
+        doc = _doc({"type": "paragraph", "content": [
+            {"type": "text", "text": "luz", "marks": [{"type": "highlight", "attrs": {"cor": cor}}]},
+            {"type": "text", "text": " e "},
+            {"type": "text", "text": "sal", "marks": [{"type": "corTexto", "attrs": {"cor": cor}}]},
+        ]})
+        assert tiptap_to_markdown(doc) == (
+            f'<mark data-cor="{cor}">luz</mark> e <span data-cor="{cor}">sal</span>\n'
+        )
+
+
 # --- Markdown limpo (relatório do conector MCP, 23/12/2026) -------------------
 
 _VAZIO = {"type": "paragraph"}

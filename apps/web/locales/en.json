@@ -6980,7 +6980,7 @@
       "guia": "What you can do in the Notebook",
       "titulo4": "Subtle subsection",
       "marca_texto": "Green background (== on each side)",
-      "cor_texto": "Green, blue, pink or graphite",
+      "cor_texto": "Yellow, orange, green, blue, pink or graphite",
       "recuo_mais": "Nest the item under the previous one (Tab)",
       "recuo_menos": "Move the item up one level (Shift + Tab)"
     },
@@ -7122,6 +7122,8 @@
     "sem_marca": "No highlight",
     "sem_cor": "Default color",
     "cores": {
+      "amarelo": "Yellow",
+      "laranja": "Orange",
       "verde": "Green",
       "azul": "Blue",
       "rosa": "Pink",

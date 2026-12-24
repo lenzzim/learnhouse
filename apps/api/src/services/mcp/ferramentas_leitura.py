@@ -71,8 +71,8 @@ def _limite(valor: Optional[int], padrao: int, maximo: int) -> int:
 # Vai nas descrições das ferramentas que leem ou recebem texto.
 FORMATO_MARKDOWN = (
     "Markdown: # a ### títulos, **negrito**, *itálico*, listas - e 1., citações >, links [texto](https://...), "
-    'marca-texto <mark data-cor="verde|azul|rosa|grafite">texto</mark> (==texto== também vale, em verde) e '
-    'cor do texto <span data-cor="verde|azul|rosa|grafite">texto</span>. '
+    'marca-texto <mark data-cor="amarelo|laranja|verde|azul|rosa|grafite">texto</mark> (==texto== também vale, em verde) e '
+    'cor do texto <span data-cor="amarelo|laranja|verde|azul|rosa|grafite">texto</span>. '
     "Citação bíblica é uma citação cuja última linha é '> — Livro 1:2 (SIGLA)'. Nas versões licenciadas "
     "(NVI, ARA, ARC, NTLH, NIV...) o Discipulei guarda só essa linha e o app mostra o texto ao vivo, por "
     "direitos autorais: o texto do versículo não vem aqui (veja citacoes_ao_vivo) e, ao reenviar, "

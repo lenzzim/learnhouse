@@ -4,7 +4,7 @@ import { COR_MARCA_PADRAO, corValida, type Cor } from '@/lib/caderno/cores'
 /**
  * Marca-texto e cor do texto do Caderno (item 2.4), sem dependência nova.
  *
- * O documento guarda só o nome do tom (verde, azul, rosa, grafite): o HTML
+ * O documento guarda só o nome do tom (os de cores.ts): o HTML
  * sai como <mark data-cor> / <span data-cor> e a cor vem do CSS por tema.
  * Qualquer valor fora da paleta é descartado (marca-texto cai no verde; cor
  * do texto some), no editor, na leitura por link e na discussion publicada.

@@ -56,11 +56,16 @@
 
   /* Caderno: marca-texto (fundo) e cor do texto. Contraste >= 4,5:1 com o
      texto e os fundos do tema, inclusive cor sobre marca-texto
-     (lib/caderno/cores.ts). Sem dourado, âmbar ou roxo. */
+     (lib/caderno/cores.ts). Amarelo e laranja: decisão do dono (24/12/2026),
+     só para marcar texto; a interface segue P&B. */
+  --marca-amarelo: #f8edac;
+  --marca-laranja: #fadcc0;
   --marca-verde: #d3ecd8;
   --marca-azul: #d5e5f5;
   --marca-rosa: #f5d8e2;
   --marca-grafite: #e3e1dc;
+  --cor-amarelo: #6e5300;
+  --cor-laranja: #8f3d0c;
   --cor-verde: #1d6636;
   --cor-azul: #1c4e8f;
   --cor-rosa: #9e2656;
@@ -86,10 +91,14 @@
   --link-underline: rgb(244 243 240 / 0.35);
   --sombra-lg: 0 28px 60px -22px rgb(0 0 0 / 0.7);
   --sombra-md: 0 12px 32px -16px rgb(0 0 0 / 0.6);
+  --marca-amarelo: #4f450f;
+  --marca-laranja: #5e3012;
   --marca-verde: #1e4a2b;
   --marca-azul: #1c3a5e;
   --marca-rosa: #5a2238;
   --marca-grafite: #3b3a37;
+  --cor-amarelo: #e9d477;
+  --cor-laranja: #f6b07c;
   --cor-verde: #86d6a0;
   --cor-azul: #97bdf0;
   --cor-rosa: #f2a3c2;
@@ -843,9 +852,13 @@ html:not([dir='rtl']) .caderno-area :is(h1, h2, h3).caderno-secao {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
+:is(.caderno-prosa, .discussion-content-readonly .ProseMirror, .guia-previa) mark.caderno-marca[data-cor='amarelo'] { background-color: var(--marca-amarelo); }
+:is(.caderno-prosa, .discussion-content-readonly .ProseMirror, .guia-previa) mark.caderno-marca[data-cor='laranja'] { background-color: var(--marca-laranja); }
 :is(.caderno-prosa, .discussion-content-readonly .ProseMirror, .guia-previa) mark.caderno-marca[data-cor='azul'] { background-color: var(--marca-azul); }
 :is(.caderno-prosa, .discussion-content-readonly .ProseMirror, .guia-previa) mark.caderno-marca[data-cor='rosa'] { background-color: var(--marca-rosa); }
 :is(.caderno-prosa, .discussion-content-readonly .ProseMirror, .guia-previa) mark.caderno-marca[data-cor='grafite'] { background-color: var(--marca-grafite); }
+:is(.caderno-prosa, .discussion-content-readonly .ProseMirror, .guia-previa) span.caderno-cor[data-cor='amarelo'] { color: var(--cor-amarelo); }
+:is(.caderno-prosa, .discussion-content-readonly .ProseMirror, .guia-previa) span.caderno-cor[data-cor='laranja'] { color: var(--cor-laranja); }
 :is(.caderno-prosa, .discussion-content-readonly .ProseMirror, .guia-previa) span.caderno-cor[data-cor='verde'] { color: var(--cor-verde); }
 :is(.caderno-prosa, .discussion-content-readonly .ProseMirror, .guia-previa) span.caderno-cor[data-cor='azul'] { color: var(--cor-azul); }
 :is(.caderno-prosa, .discussion-content-readonly .ProseMirror, .guia-previa) span.caderno-cor[data-cor='rosa'] { color: var(--cor-rosa); }
@@ -856,6 +869,12 @@ html:not([dir='rtl']) .caderno-area :is(h1, h2, h3).caderno-secao {
 
 /* Amostras da paleta na barra do Caderno (menu de cores e o traço sob o ícone). */
 .caderno-amostra-marca { box-shadow: inset 0 0 0 1px var(--line-strong); }
+:is(.caderno-marca-amostra, .caderno-amostra-marca)[data-cor='amarelo'] { background-color: var(--marca-amarelo); }
+:is(.caderno-cor-amostra)[data-cor='amarelo'] { color: var(--cor-amarelo); }
+.caderno-amostra-cor[data-cor='amarelo'] { background-color: var(--cor-amarelo); }
+:is(.caderno-marca-amostra, .caderno-amostra-marca)[data-cor='laranja'] { background-color: var(--marca-laranja); }
+:is(.caderno-cor-amostra)[data-cor='laranja'] { color: var(--cor-laranja); }
+.caderno-amostra-cor[data-cor='laranja'] { background-color: var(--cor-laranja); }
 :is(.caderno-marca-amostra, .caderno-amostra-marca)[data-cor='verde'] { background-color: var(--marca-verde); }
 :is(.caderno-cor-amostra)[data-cor='verde'] { color: var(--cor-verde); }
 .caderno-amostra-cor[data-cor='verde'] { background-color: var(--cor-verde); }

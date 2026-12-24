@@ -6985,7 +6985,7 @@
       "guia": "Lo que puedes hacer en el Cuaderno",
       "titulo4": "Subdivisión discreta",
       "marca_texto": "Fondo verde en el texto (== a cada lado)",
-      "cor_texto": "Verde, azul, rosa o grafito",
+      "cor_texto": "Amarillo, naranja, verde, azul, rosa o grafito",
       "recuo_mais": "Pone el elemento dentro del anterior (Tab)",
       "recuo_menos": "Sube el elemento un nivel (Mayús + Tab)"
     },
@@ -7127,6 +7127,8 @@
     "sem_marca": "Sin resaltado",
     "sem_cor": "Color normal",
     "cores": {
+      "amarelo": "Amarillo",
+      "laranja": "Naranja",
       "verde": "Verde",
       "azul": "Azul",
       "rosa": "Rosa",

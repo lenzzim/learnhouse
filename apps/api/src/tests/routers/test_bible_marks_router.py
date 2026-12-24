@@ -79,6 +79,15 @@ class TestMarks:
         assert (await e["db"].execute(select(BibleVerseMark))).scalars().all() == []
 
     @pytest.mark.asyncio
+    async def test_yellow_and_orange_accepted_unknown_rejected(self, env):
+        e = env
+        assert (await _put(e, verses=[16], color="amarelo")).status_code == 200
+        assert (await _put(e, verses=[17], color="laranja")).status_code == 200
+        assert (await _put(e, verses=[18], color="dourado")).status_code == 422
+        marcas = (await e["c"].get(f"{BASE}?livro=JHN&capitulo=3")).json()
+        assert [(m["verse"], m["color"]) for m in marcas] == [(16, "amarelo"), (17, "laranja")]
+
+    @pytest.mark.asyncio
     async def test_chapter_and_list(self, env):
         e = env
         await _put(e, verses=[16], color="rosa")

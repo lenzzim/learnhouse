@@ -159,7 +159,7 @@ export function BarraVersiculos(p: PropsBarraVersiculos) {
             role="group"
             data-barra-popover
             aria-label={t('biblia.destacar')}
-            className={`${aberto === 'cores' ? 'flex' : 'hidden'} ${CAIXA_POPOVER} items-center gap-1 lg:static lg:mb-0 lg:flex lg:overflow-x-auto lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:[scrollbar-width:none] shadow-[var(--sombra-md)] lg:shadow-none`}
+            className={`${aberto === 'cores' ? 'flex' : 'hidden'} ${CAIXA_POPOVER} items-center gap-1 max-lg:w-max max-lg:max-w-[calc(100vw-1.5rem)] max-lg:flex-wrap max-lg:justify-end lg:static lg:mb-0 lg:flex lg:overflow-x-auto lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:[scrollbar-width:none] shadow-[var(--sombra-md)] lg:shadow-none`}
           >
             {pedeEntrar ? (
               <Link href={p.hrefEntrar} className={`${ALVO} underline decoration-[var(--link-underline)] underline-offset-2`}>
