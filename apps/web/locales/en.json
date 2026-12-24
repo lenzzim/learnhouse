@@ -6702,6 +6702,8 @@
     "creditos_rotulo": "Bible translation credits",
     "dominio_publico_curto": "public domain",
     "acoes_selecao": "Actions for {{ref}}",
+    "grupo_marcar": "Mark",
+    "grupo_estudar": "Study",
     "n_selecionados": "{{count}} selected",
     "n_selecionados_one": "{{count}} selected",
     "n_selecionados_other": "{{count}} selected",

@@ -6702,6 +6702,8 @@
     "creditos_rotulo": "Créditos das traduções da Bíblia",
     "dominio_publico_curto": "domínio público",
     "acoes_selecao": "Ações para {{ref}}",
+    "grupo_marcar": "Marcar",
+    "grupo_estudar": "Estudar",
     "n_selecionados": "{{count}} selecionados",
     "n_selecionados_one": "{{count}} selecionado",
     "n_selecionados_other": "{{count}} selecionados",

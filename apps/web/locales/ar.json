@@ -6654,6 +6654,8 @@
     "creditos_rotulo": "حقوق ترجمات الكتاب المقدس",
     "dominio_publico_curto": "ملكية عامة",
     "acoes_selecao": "إجراءات لـ {{ref}}",
+    "grupo_marcar": "تمييز",
+    "grupo_estudar": "دراسة",
     "n_selecionados": "{{count}} آيات محددة",
     "n_selecionados_one": "آية واحدة محددة",
     "n_selecionados_other": "{{count}} آيات محددة",
