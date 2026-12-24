@@ -86,3 +86,10 @@ test('chaves das buscas recentes nos quatro idiomas', () => {
     for (const k of ['recentes', 'limpar_recentes', 'limpar_recentes_rotulo']) assert.ok(b[k], `${idioma}: busca.${k}`)
   }
 })
+
+test('folha de busca rola quando a lista não cabe (celular deitado)', () => {
+  const fonte = ler('components/Biblia/BarraLeitor.tsx').replace(/\r\n/g, '\n')
+  const inicio = fonte.indexOf('function Busca(')
+  const trecho = fonte.slice(inicio, fonte.indexOf('\n}\n', inicio))
+  assert.match(trecho, /className="[^"]*min-h-0[^"]*overflow-y-auto[^"]*"/)
+})
