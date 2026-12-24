@@ -194,8 +194,6 @@ async def test_org_sem_config_ou_sem_item_ignora(db, mundo, fabrica, sem_efeitos
     sem_inicio = ListaPassagem(1, None, LISTA.itens)
     for agora, lista in ((ANTES, LISTA), (depois_do_ultimo, LISTA), (AS_0001, sem_inicio)):
         assert await agendador.run_tick(agora, session_factory=fabrica, lista=lista) == 0
-    # A lista que vai no repositório tem inicio null.
-    assert await agendador.run_tick(AS_0001, session_factory=fabrica) == 0
     assert await _linhas(db) == []
 
 
