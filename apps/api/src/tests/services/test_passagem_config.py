@@ -160,6 +160,8 @@ def test_migracao_sobe_igual_ao_modelo_e_e_idempotente():
             "org_id": ("organization", "CASCADE"),
             "discussion_id": ("discussion", "SET NULL"),
         }
+        colunas = {x["name"]: x["type"] for x in sa.inspect(conn).get_columns("daily_passage_post")}
+        assert colunas["motivo"].length == DailyPassagePost.__table__.c.motivo.type.length == 120
         uniques = sa.inspect(conn).get_unique_constraints("daily_passage_post")
         assert [(u["name"], u["column_names"]) for u in uniques] == [
             ("uq_daily_passage_post_org_dia", ["org_id", "dia"])

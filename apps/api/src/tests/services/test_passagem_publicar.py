@@ -1,16 +1,11 @@
 """Passagem do dia: o post diário às 00:01 de Brasília e o agendador."""
 
 import asyncio
-import importlib.util
 import json
 from datetime import date, datetime, timezone
-from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
-import sqlalchemy as sa
-from alembic.migration import MigrationContext
-from alembic.operations import Operations
 from sqlalchemy import JSON
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -275,22 +270,3 @@ async def test_agendador_so_liga_com_env(monkeypatch):
 def test_motivo_cabe_na_coluna():
     largura = DailyPassagePost.__table__.c.motivo.type.length
     assert largura >= max(len(FALHA_TERMOS), len(FALHA_SEM_PERMISSAO))
-
-
-def test_migracao_alarga_motivo():
-    caminho = Path(__file__).resolve().parents[3] / "migrations" / "versions" / "b7d9f1a3c5e8_passagem_motivo.py"
-    spec = importlib.util.spec_from_file_location("mig_b7d9f1a3c5e8", caminho)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    assert mod.down_revision == "a8d0f2b4c6e9"
-
-    def largura(conn):
-        return {c["name"]: c["type"] for c in sa.inspect(conn).get_columns("daily_passage_post")}["motivo"].length
-
-    with sa.create_engine("sqlite://").begin() as conn:
-        conn.execute(sa.text("CREATE TABLE daily_passage_post (id INTEGER PRIMARY KEY, motivo VARCHAR(40))"))
-        with Operations.context(MigrationContext.configure(conn)):
-            mod.upgrade()
-            assert largura(conn) == 120
-            mod.downgrade()
-            assert largura(conn) == 40

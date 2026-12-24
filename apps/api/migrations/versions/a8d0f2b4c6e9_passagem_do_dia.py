@@ -61,7 +61,7 @@ def upgrade() -> None:
             sa.Column('discussion_id', sa.Integer(), sa.ForeignKey('discussion.id', ondelete='SET NULL'),
                       nullable=True),
             sa.Column('status', sa.String(12), nullable=False),
-            sa.Column('motivo', sa.String(40), nullable=True),
+            sa.Column('motivo', sa.String(120), nullable=True),
             sa.Column('created_at', sa.String(), nullable=False, server_default=''),
             sa.UniqueConstraint('org_id', 'dia', name='uq_daily_passage_post_org_dia'),
         )
