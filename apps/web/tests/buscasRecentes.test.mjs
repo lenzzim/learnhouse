@@ -47,3 +47,42 @@ test('sem navegador não quebra', () => {
   assert.deepEqual(buscasDoAparelho(), [])
   assert.doesNotThrow(() => gravarBuscaNoAparelho('amor'))
 })
+
+const campo = () => ler('components/Busca/CampoBuscaBiblia.tsx')
+
+test('campo grava ao buscar, antes de navegar', () => {
+  const c = campo()
+  const buscar = c.slice(c.indexOf('const buscar = (q: string)'), c.indexOf('\n  }\n', c.indexOf('const buscar = (q: string)')))
+  assert.ok(buscar.includes('gravarBuscaNoAparelho(q)'), 'grava')
+  assert.ok(buscar.indexOf('gravarBuscaNoAparelho(q)') < buscar.indexOf('router.push'), 'antes do push')
+})
+
+test('lista só com o campo vazio', () => {
+  const c = campo()
+  assert.match(c, /valor\.trim\(\) === ''/)
+  assert.match(c, /t\('busca\.recentes'\)/)
+  assert.match(c, /onClick=\{\(\) => buscar\(/)
+  assert.match(c, /<bdi/)
+})
+
+test('limpar devolve o foco ao campo', () => {
+  const c = campo()
+  const i = c.indexOf('limparBuscasDoAparelho()')
+  assert.ok(i > 0)
+  assert.ok(c.indexOf('.focus()', i) > i)
+  assert.match(c, /aria-label=\{t\('busca\.limpar_recentes_rotulo'\)\}/)
+})
+
+test('página grava só no envio', () => {
+  const b = ler('components/Busca/BuscaBiblia.tsx')
+  assert.equal(b.split('gravarBuscaNoAparelho(').length - 1, 1)
+  const enviar = b.slice(b.indexOf('const enviar'), b.indexOf('\n  }\n', b.indexOf('const enviar')))
+  assert.ok(enviar.includes('gravarBuscaNoAparelho(texto)'))
+})
+
+test('chaves das buscas recentes nos quatro idiomas', () => {
+  for (const idioma of ['pt', 'en', 'es', 'ar']) {
+    const b = JSON.parse(ler(`locales/${idioma}.json`)).busca
+    for (const k of ['recentes', 'limpar_recentes', 'limpar_recentes_rotulo']) assert.ok(b[k], `${idioma}: busca.${k}`)
+  }
+})
