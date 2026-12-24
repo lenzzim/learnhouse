@@ -57,8 +57,9 @@ function Esqueleto({ className, licenciada }: { className: string; licenciada: b
       <span className="mt-2 h-5 w-24 animate-pulse rounded bg-[var(--surface)]" />
       {licenciada && <LinhaDoCredito />}
       <div className="mt-auto flex flex-wrap gap-2 pt-4">
-        {['ler', 'anotar'].map((botao) => (
-          <span key={botao} className="h-11 w-36 rounded-full animate-pulse bg-[var(--surface)]" />
+        {/* larguras dos botões reais: maiores que isso quebram em duas linhas a 360 px */}
+        {[{ botao: 'ler', largura: 'w-32' }, { botao: 'anotar', largura: 'w-24' }].map(({ botao, largura }) => (
+          <span key={botao} className={`h-11 ${largura} rounded-full animate-pulse bg-[var(--surface)]`} />
         ))}
       </div>
     </div>

@@ -80,7 +80,9 @@ test('esqueleto tem a estrutura e a altura do cartao pronto', () => {
   // título, referência e botões na altura real
   assert.match(fonte, /h-\[1\.5625rem\]/)
   assert.match(fonte, /mt-2 h-5 /)
-  assert.match(fonte, /h-11 w-36 rounded-full/)
+  // 128 + 96 + 8 de vão cabem nos 286 px de um celular de 360
+  assert.match(fonte, /\{ botao: 'ler', largura: 'w-32' \}, \{ botao: 'anotar', largura: 'w-24' \}/)
+  assert.match(fonte, /className=\{`h-11 \$\{largura\} rounded-full/)
 })
 
 test('cada busca redesenha o cartao', () => {
