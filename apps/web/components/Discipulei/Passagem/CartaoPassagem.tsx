@@ -19,10 +19,12 @@ import { CHAVE_VERSAO_LEITOR, versaoPorId } from '@/lib/biblia/versoes'
 import { dataLocal } from '@/lib/caderno/conteudo'
 import {
   chaveRespostas,
+  comPrazo,
   diaBrasilia,
   esperaCartao,
   estadoDoCartao,
   lembrarCartao,
+  PRAZO_FONTE_MS,
   urlLeitor,
   urlTcdComCitacao,
   versaoDoCartao,
@@ -76,7 +78,7 @@ function useTextoDaPassagem(codigo: string | undefined): { versao: string; texto
       const ref = lerCodigoReferencia(codigo)
       if (!ref) throw new Error('referencia_invalida')
       const ler = async (id: string) => {
-        const r = await getVersesComRecuo(id, ref, acesso)
+        const r = await comPrazo(getVersesComRecuo(id, ref, acesso), PRAZO_FONTE_MS)
         if (!r.versos.length) throw new Error('sem_texto')
         return r
       }

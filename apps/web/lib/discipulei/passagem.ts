@@ -89,3 +89,13 @@ export function estadoDoCartao(
   if (passagem === null || isError) return 'nada'
   return esperado ? 'esqueleto' : 'nada'
 }
+
+/** Prazo de cada leitura do texto ou dos nomes: rede parada não prende a tela. */
+export const PRAZO_FONTE_MS = 5000
+
+export function comPrazo<T>(promessa: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const relogio = setTimeout(() => reject(new Error('prazo_esgotado')), ms)
+    promessa.then(resolve, reject).finally(() => clearTimeout(relogio))
+  })
+}

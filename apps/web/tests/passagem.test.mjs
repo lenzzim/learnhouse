@@ -145,3 +145,7 @@ test('cartão: usa o estado e a lembrança do dia', () => {
   assert.match(fonte, /lembrarCartao\(guarda, orgId, diaBrasilia\(\), passagem !== null\)/)
   assert.match(fonte, /esperaCartao\(guarda, orgId, diaBrasilia\(\)\)/)
 })
+
+test('cartão: a leitura do texto tem prazo (cai na versão aberta ou no erro)', () => {
+  assert.match(ler(CARTAO), /comPrazo\(getVersesComRecuo\(id, ref, acesso\), PRAZO_FONTE_MS\)/)
+})

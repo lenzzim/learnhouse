@@ -8,6 +8,7 @@ import { avaliarCitacao, blocoCitacao, textoDoBloco } from '../biblia/citacao'
 import type { Versiculo } from '../biblia/dados'
 import { formatarReferencia, lerCodigoReferencia, type NomesLivros, type Referencia } from '../biblia/referencias'
 import { versaoPorId, type VersaoInfo } from '../biblia/versoes'
+import { comPrazo, PRAZO_FONTE_MS } from './passagem'
 
 export interface PedidoCitacao {
   ref: Referencia
@@ -21,19 +22,20 @@ export function lerCitacaoDaUrl(citar: string | null | undefined, versao: string
   return ref && info ? { ref, versao: info } : null
 }
 
-/** Licenciada: só a referência (o texto nem é buscado). Se a leitura falhar, também. */
+/** Licenciada: só a referência (o texto nem é buscado). Se a leitura falhar ou passar do prazo, também. */
 export async function montarCitacao(
   { ref, versao }: PedidoCitacao,
   fontes: {
     lerVersos: (versao: string, ref: Referencia) => Promise<{ versos: Versiculo[] }>
     lerNomes: (versao: string) => Promise<NomesLivros | null>
-  }
+  },
+  prazoMs = PRAZO_FONTE_MS
 ) {
   const licenciada = versao.fonte === 'licenciada'
   const semTexto = licenciada || avaliarCitacao(ref, { modo: 'completa', licenciada }).excedeLimite
   const [nomes, versos] = await Promise.all([
-    fontes.lerNomes(versao.id).catch(() => null),
-    semTexto ? [] : fontes.lerVersos(versao.id, ref).then((r) => r.versos).catch(() => []),
+    comPrazo(fontes.lerNomes(versao.id), prazoMs).catch(() => null),
+    semTexto ? [] : comPrazo(fontes.lerVersos(versao.id, ref), prazoMs).then((r) => r.versos).catch(() => []),
   ])
   const titulo = formatarReferencia(ref, false, nomes)
   const texto = versos.length ? textoDoBloco(versos) : undefined

@@ -90,3 +90,10 @@ test('PaginaTcd entrega pelo mecanismo do leitor, só com o TCD vazio, e limpa a
   assert.match(fonte, /history\.replaceState\(null, '', urlSemCitacao\(/)
   assert.doesNotMatch(fonte, /NEXT_PUBLIC/)
 })
+
+const parada = () => new Promise(() => {})
+
+test('fonte que nunca responde não prende o TCD: cita só a referência', { timeout: 2000 }, async () => {
+  const c = await montarCitacao(lerCitacaoDaUrl('MRK.1.1-2', 'blivre'), { lerVersos: parada, lerNomes: parada }, 20)
+  assert.deepEqual(textos(c.bloco), ['— Marcos 1:1-2 (BLIVRE)'])
+})
