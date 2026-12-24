@@ -28,6 +28,7 @@ import { reportarFums } from '@/lib/biblia/fums'
 import { useBibliaIdioma } from '@components/Biblia/useBibliaIdioma'
 import Seletor, { type OpcaoSeletor } from '@components/Discipulei/Seletor/Seletor'
 import { ListaVersiculos, type BibliaResultadoApi } from './ResultadosBiblicos'
+import { gravarBuscaNoAparelho } from '@/lib/biblia/buscasRecentes'
 
 const POR_PAGINA = 20
 // Licenciadas oferecidas na busca (as opcionais da YouVersion ficam de fora)
@@ -148,6 +149,7 @@ export default function BuscaBiblia() {
     e.preventDefault()
     const texto = entrada.trim()
     if (!texto) return
+    gravarBuscaNoAparelho(texto)
     atualizar({ q: texto, page: null, v })
   }
 

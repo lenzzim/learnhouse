@@ -205,8 +205,9 @@ export function BarraLeitor({
 function Busca({ versao }: { versao: string }) {
   // Fecha antes de navegar, para o router não disputar o histórico da folha.
   const fechar = useFecharFolha()
+  // A folha corta o que passa da altura: com as buscas recentes, rola aqui dentro.
   return (
-    <div className="px-4 pb-4 pt-3">
+    <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-4 pt-3">
       <CampoBuscaBiblia versao={versao} focoInicial aoNavegar={fechar} />
     </div>
   )
