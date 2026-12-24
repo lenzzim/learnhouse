@@ -50,6 +50,7 @@ export default function BuscaBiblia() {
   const testamento = (params.get('t') ?? '') as '' | 'AT' | 'NT'
   const livro = params.get('l') ?? ''
   const ordem = params.get('o') === 'canonica' ? 'canonica' : 'relevancia'
+  const soNaVersao = params.get('e') === 'versao'
   const pagina = Math.max(1, parseInt(params.get('page') ?? '1', 10) || 1)
 
   const [entrada, setEntrada] = useState(q)
@@ -79,7 +80,10 @@ export default function BuscaBiblia() {
     let cancelado = false
     setCarregando(true)
     setErro(false)
-    searchBible({ query: q, versao: v, testamento, livro, ordem, page: pagina, limit: POR_PAGINA }, token)
+    searchBible(
+      { query: q, versao: v, testamento, livro, ordem, escopo: soNaVersao ? 'versao' : 'todas', page: pagina, limit: POR_PAGINA },
+      token,
+    )
       .then((r) => {
         if (cancelado) return
         if (!r?.success) {
@@ -104,7 +108,7 @@ export default function BuscaBiblia() {
     return () => {
       cancelado = true
     }
-  }, [q, v, testamento, livro, ordem, pagina, token, slug, router])
+  }, [q, v, testamento, livro, ordem, soNaVersao, pagina, token, slug, router])
 
   // FUMS: a API.Bible pede o relatório de cada exibição de texto licenciado
   useEffect(() => {
@@ -223,6 +227,17 @@ export default function BuscaBiblia() {
             />
           </div>
         </div>
+
+        {/* padrão: todas as versões abertas (pt, en, es); marcada, só a escolhida */}
+        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 self-start text-sm text-[var(--text-2)]">
+          <input
+            type="checkbox"
+            checked={soNaVersao}
+            onChange={(e) => atualizar({ e: e.target.checked ? 'versao' : null, page: null })}
+            className="size-4 accent-black"
+          />
+          {t('busca.so_na_versao', { versao: versaoPorId(v)?.sigla ?? v.toUpperCase() })}
+        </label>
       </form>
 
       <div className="mt-6" aria-live="polite" aria-busy={carregando}>
