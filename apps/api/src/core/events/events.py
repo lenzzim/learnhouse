@@ -90,6 +90,11 @@ def startup_app(app: FastAPI) -> Callable:
         from src.services.communities.programados_scheduler import start_scheduler as start_programados_scheduler
         start_programados_scheduler()
 
+        # Discipulei: post diário da passagem. No-op sem
+        # DISCIPULEI_PASSAGEM_DIA=1.
+        from src.services.passagem.agendador import start_scheduler as start_passagem_scheduler
+        start_passagem_scheduler()
+
         # Start the in-app HLS transcoding consumer (drains the Redis queue as a
         # background task; no separate worker). No-op unless LEARNHOUSE_HLS_ENABLED.
         from src.services.utils.hls_jobs import start_consumer
@@ -135,6 +140,8 @@ def shutdown_app(app: FastAPI) -> Callable:
         await stop_batepapo_scheduler()
         from src.services.communities.programados_scheduler import stop_scheduler as stop_programados_scheduler
         await stop_programados_scheduler()
+        from src.services.passagem.agendador import stop_scheduler as stop_passagem_scheduler
+        await stop_passagem_scheduler()
         await close_database(app)
 
     return close_app

@@ -33,5 +33,5 @@ class DailyPassagePost(SQLModel, table=True):
     # STATUS_PUBLICADO | STATUS_FALHOU
     status: str = Field(sa_column=Column(String(12), nullable=False))
     # Só quando falhou.
-    motivo: Optional[str] = Field(default=None, sa_column=Column(String(40), nullable=True))
+    motivo: Optional[str] = Field(default=None, sa_column=Column(String(120), nullable=True))
     created_at: str = ""

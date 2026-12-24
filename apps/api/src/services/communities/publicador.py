@@ -126,10 +126,15 @@ def _motivo(exc: HTTPException) -> str:
     return FALHA_SEM_PERMISSAO
 
 
-async def _publicar(
-    request: Request, db: AsyncSession, sp: ScheduledPost, producao: _Producao
-) -> Discussion:
-    user = (await db.execute(select(User).where(User.id == sp.author_id))).scalars().first()
+async def autor_para_publicar(
+    db: AsyncSession, author_id: int, community: Optional[Community]
+) -> PublicUser:
+    """Quem assina uma publicação automática, revalidado "agora".
+
+    Lança ``_Falha`` se a pessoa não existe, não tem o aceite vigente, o espaço
+    sumiu ou ela não é mais membro da org dele.
+    """
+    user = (await db.execute(select(User).where(User.id == author_id))).scalars().first()
     if not user:
         raise _Falha(FALHA_SEM_PERMISSAO)
     # N60: publicar é escrita na comunidade; vale o aceite vigente no horário
@@ -140,12 +145,19 @@ async def _publicar(
         raise _Falha(FALHA_TERMOS) from exc
     # O mesmo tipo de usuário que ``get_current_user`` entrega às rotas.
     autor = PublicUser(**user.model_dump())
-    community = (await db.execute(select(Community).where(Community.id == sp.community_id))).scalars().first()
     if not community:
         raise _Falha(FALHA_SEM_PERMISSAO)
     # Membro da org (a leitura de espaço público sozinha não exige).
     if not await is_org_member(autor.id, community.org_id, db):
         raise _Falha(FALHA_SEM_PERMISSAO)
+    return autor
+
+
+async def _publicar(
+    request: Request, db: AsyncSession, sp: ScheduledPost, producao: _Producao
+) -> Discussion:
+    community = (await db.execute(select(Community).where(Community.id == sp.community_id))).scalars().first()
+    autor = await autor_para_publicar(db, sp.author_id, community)
     # Antes de criar: aviso de quem deixou de ser líder não sai nem sem fixar.
     if sp.is_aviso and not await eh_lider_do_espaco(db, autor.id, community):
         raise _Falha(FALHA_NAO_LIDER)
