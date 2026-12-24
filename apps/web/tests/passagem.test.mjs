@@ -4,7 +4,11 @@ import { readFileSync } from 'node:fs'
 import {
   chaveRespostas,
   conteudoVazio,
+  diaBrasilia,
+  esperaCartao,
+  estadoDoCartao,
   focarComentarioPeloHash,
+  lembrarCartao,
   urlLeitor,
   urlTcdComCitacao,
   versaoDoCartao,
@@ -92,4 +96,52 @@ test('TCD vazio: sem texto, ou só o parágrafo vazio; o resto não se toca', ()
   assert.equal(conteudoVazio('{"type":"doc","content":[{"type":"horizontalRule"}]}'), false)
   assert.equal(conteudoVazio('texto solto, não é JSON'), false)
   assert.equal(conteudoVazio('null'), false)
+})
+
+function armazenamento() {
+  const m = new Map()
+  const guarda = {
+    getItem: (k) => m.get(k) ?? null,
+    setItem: (k, v) => m.set(k, String(v)),
+    removeItem: (k) => m.delete(k),
+  }
+  return () => guarda
+}
+
+test('o dia do cartão é o de Brasília', () => {
+  assert.equal(diaBrasilia(new Date('2027-03-10T02:59:00Z')), '2027-03-09')
+  assert.equal(diaBrasilia(new Date('2027-03-10T03:01:00Z')), '2027-03-10')
+})
+
+test('lugar reservado só se o último resultado do dia (por org) teve cartão', () => {
+  const g = armazenamento()
+  assert.equal(esperaCartao(g, 1, '2027-03-10'), false)
+  lembrarCartao(g, 1, '2027-03-10', true)
+  assert.equal(esperaCartao(g, 1, '2027-03-10'), true)
+  assert.equal(esperaCartao(g, 2, '2027-03-10'), false)
+  assert.equal(esperaCartao(g, 1, '2027-03-11'), false)
+  lembrarCartao(g, 1, '2027-03-10', false)
+  assert.equal(esperaCartao(g, 1, '2027-03-10'), false)
+  const bloqueado = () => {
+    throw new Error('SecurityError')
+  }
+  assert.doesNotThrow(() => lembrarCartao(bloqueado, 1, '2027-03-10', true))
+  assert.equal(esperaCartao(bloqueado, 1, '2027-03-10'), false)
+})
+
+test('estado do cartão: 204 e falha não deixam buraco; refetch falho não esconde o que já está na tela', () => {
+  const cartao = { ref: 'MRK.1.1-8' }
+  assert.equal(estadoDoCartao(undefined, false, false), 'nada')
+  assert.equal(estadoDoCartao(undefined, false, true), 'esqueleto')
+  assert.equal(estadoDoCartao(undefined, true, true), 'nada')
+  assert.equal(estadoDoCartao(null, false, true), 'nada')
+  assert.equal(estadoDoCartao(cartao, false, false), 'cartao')
+  assert.equal(estadoDoCartao(cartao, true, false), 'cartao')
+})
+
+test('cartão: usa o estado e a lembrança do dia', () => {
+  const fonte = ler(CARTAO)
+  assert.match(fonte, /estadoDoCartao\(passagem, isError, esperado\)/)
+  assert.match(fonte, /lembrarCartao\(guarda, orgId, diaBrasilia\(\), passagem !== null\)/)
+  assert.match(fonte, /esperaCartao\(guarda, orgId, diaBrasilia\(\)\)/)
 })

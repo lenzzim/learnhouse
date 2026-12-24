@@ -17,7 +17,16 @@ import { getVersesComRecuo, rotuloVerso, type Trecho } from '@/lib/biblia/fontes
 import { formatarReferencia, lerCodigoReferencia } from '@/lib/biblia/referencias'
 import { CHAVE_VERSAO_LEITOR, versaoPorId } from '@/lib/biblia/versoes'
 import { dataLocal } from '@/lib/caderno/conteudo'
-import { chaveRespostas, urlLeitor, urlTcdComCitacao, versaoDoCartao } from '@/lib/discipulei/passagem'
+import {
+  chaveRespostas,
+  diaBrasilia,
+  esperaCartao,
+  estadoDoCartao,
+  lembrarCartao,
+  urlLeitor,
+  urlTcdComCitacao,
+  versaoDoCartao,
+} from '@/lib/discipulei/passagem'
 import { useBibliaIdioma, useNomesLivros } from '@components/Biblia/useBibliaIdioma'
 import { useAcessoBiblia, useFums } from '@components/Biblia/useFonteBiblia'
 import { useOrg } from '@components/Contexts/OrgContext'
@@ -29,6 +38,8 @@ import {
   SERIF,
   caminhoDiscussao,
 } from '@components/Discipulei/Navegacao/estilos'
+
+const guarda = () => window.localStorage
 
 /** Mesma altura mínima no placeholder e no cartão, para a página não pular. */
 const CARTAO = 'min-h-[23rem] sm:min-h-72 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5'
@@ -103,6 +114,13 @@ export function CartaoPassagem({ className = '' }: { className?: string }) {
     enabled: autenticado && !!orgId && !!token,
     staleTime: 60_000,
   })
+  const [esperado, setEsperado] = useState(false)
+  useLayoutEffect(() => {
+    if (orgId) setEsperado(esperaCartao(guarda, orgId, diaBrasilia()))
+  }, [orgId])
+  useEffect(() => {
+    if (orgId && passagem !== undefined) lembrarCartao(guarda, orgId, diaBrasilia(), passagem !== null)
+  }, [orgId, passagem])
   const { versao, texto } = useTextoDaPassagem(passagem?.ref)
   // nome do livro no idioma da interface, como no "Continue lendo"
   const { versaoPadrao, montado } = useBibliaIdioma()
@@ -125,8 +143,9 @@ export function CartaoPassagem({ className = '' }: { className?: string }) {
     return () => observador.disconnect()
   }, [texto])
 
-  if (passagem === null || isError) return null
-  if (!passagem) {
+  const estado = estadoDoCartao(passagem, isError, esperado)
+  if (estado === 'nada') return null
+  if (estado === 'esqueleto' || !passagem) {
     return <div aria-hidden="true" className={`${CARTAO} animate-pulse ${className}`} />
   }
 

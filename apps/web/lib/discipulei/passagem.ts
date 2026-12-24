@@ -45,3 +45,47 @@ export function conteudoVazio(contentJson: string | null | undefined): boolean {
     return false
   }
 }
+
+/** O dia do cartão é o de Brasília, como o do post. */
+export function diaBrasilia(agora: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(agora)
+}
+
+/** `() => window.localStorage`: o próprio acesso pode lançar. */
+type Guarda = () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+
+// Uma chave por org, com o dia como valor: não acumula chave a cada dia.
+const chaveDoCartao = (orgId: number) => `discipulei:passagem:${orgId}`
+
+/** Lembra se o último resultado do dia teve cartão. */
+export function lembrarCartao(guarda: Guarda, orgId: number, dia: string, tinha: boolean): void {
+  try {
+    if (tinha) guarda().setItem(chaveDoCartao(orgId), dia)
+    else guarda().removeItem(chaveDoCartao(orgId))
+  } catch {
+    // sem armazenamento: sem lugar reservado na próxima abertura
+  }
+}
+
+export function esperaCartao(guarda: Guarda, orgId: number, dia: string): boolean {
+  try {
+    return guarda().getItem(chaveDoCartao(orgId)) === dia
+  } catch {
+    return false
+  }
+}
+
+/**
+ * O que o Hoje mostra. O lugar só é reservado quando há razão para esperar o
+ * cartão (o comum é não haver: 204). Um cartão já carregado continua na tela se
+ * a atualização falhar.
+ */
+export function estadoDoCartao(
+  passagem: object | null | undefined,
+  isError: boolean,
+  esperado: boolean
+): 'nada' | 'esqueleto' | 'cartao' {
+  if (passagem) return 'cartao'
+  if (passagem === null || isError) return 'nada'
+  return esperado ? 'esqueleto' : 'nada'
+}
