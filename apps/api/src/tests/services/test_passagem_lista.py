@@ -128,7 +128,7 @@ def test_lista_de_marcos_cobre_o_livro_em_ordem():
     # Termina em 16:20 (final longo). Se o dono encerrar em 16:8, ver o arquivo
     # de revisão em docs/superpowers/plans.
     versos = livro_por_id("MRK").versos
-    assert lista.inicio is None  # o dono define ao aprovar
+    assert lista.inicio == date(2026, 12, 24)  # aprovada pelo dono: Mc 1:1-8 nesse dia
     assert len(lista.itens) >= 80
     cobertos = []
     for item in lista.itens:

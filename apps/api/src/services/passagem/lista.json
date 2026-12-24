@@ -1,7 +1,7 @@
 {
   "versao": 1,
-  "status": "PROPOSTA — o dono revisa e decide",
-  "inicio": null,
+  "status": "APROVADA pelo dono em 2026-12-24",
+  "inicio": "2026-12-24",
   "itens": [
     {"ref": "MRK.1.1-8", "pergunta": "O que você precisa arrumar hoje para abrir espaço para Deus na sua rotina?"},
     {"ref": "MRK.1.9-13", "pergunta": "Como a certeza de ser uma pessoa amada por Deus pode ajudar você a atravessar um tempo difícil?"},
