@@ -91,13 +91,17 @@ def escolher_por_versiculo(achados: Iterable[Achado]) -> List[Achado]:
 
 
 def _chave_melhor(a: Achado) -> tuple:
-    return (-a.palavras, -a.rank, _ORDEM_VERSAO.get(a.versao, len(_ORDEM_VERSAO)))
+    # todas as palavras primeiro (o total varia por versão), depois a maioria
+    return (a.palavras != a.total_palavras, -a.palavras, -a.rank, _ORDEM_VERSAO.get(a.versao, len(_ORDEM_VERSAO)))
 
 
 def ordenar(achados: List[Achado], ordem: str) -> List[Achado]:
     if ordem == "canonica":
         return sorted(achados, key=lambda a: (a.ordem_livro, a.capitulo, a.verso))
-    return sorted(achados, key=lambda a: (-a.palavras, -a.rank, a.ordem_livro, a.capitulo, a.verso))
+    return sorted(
+        achados,
+        key=lambda a: (a.palavras != a.total_palavras, -a.palavras, -a.rank, a.ordem_livro, a.capitulo, a.verso),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -204,36 +208,56 @@ def sql_ampla(
     else:
         filtro = ""
 
+    # Cada tsquery é calculada uma vez, numa CTE de uma linha por idioma (como
+    # o `WITH q` de `_buscar_postgres`): nada de recalcular por linha num plano
+    # genérico de statement preparado.
+    ctes: List[str] = []
     blocos: List[str] = []
     for idioma, c in consultas.items():
         dic = DICIONARIOS[idioma]  # lista fechada
-        qs: List[str] = []
+        cols: List[str] = []
+        termos: List[str] = []
         for t in c.termos:
             if t.prefixo:
                 raiz = re.sub(r"[^a-z0-9]", "", t.palavra)
-                if raiz:
-                    qs.append(f"to_tsquery('{dic}', {par(raiz)} || ':*')")
+                if not raiz:
+                    continue
+                expr = f"to_tsquery('{dic}', {par(raiz)} || ':*')"
             else:
-                ors = [f"plainto_tsquery('{dic}', discipulei_unaccent({par(x)}))" for x in [t.palavra, *t.variacoes]]
-                qs.append("(" + " || ".join(ors) + ")")
-        frases = [f"phraseto_tsquery('{dic}', discipulei_unaccent({par(f)}))" for f in c.frases]
-        if not qs and not frases:
+                expr = " || ".join(
+                    f"plainto_tsquery('{dic}', discipulei_unaccent({par(x)}))" for x in [t.palavra, *t.variacoes]
+                )
+            nome = f"t{len(termos)}"
+            cols.append(f"{expr} AS {nome}")
+            termos.append(f"q.{nome}")
+        frases: List[str] = []
+        for f in c.frases:
+            nome = f"f{len(frases)}"
+            cols.append(f"phraseto_tsquery('{dic}', discipulei_unaccent({par(f)})) AS {nome}")
+            frases.append(f"q.{nome}")
+        if not cols:
             continue
+        cte = f"q_{idioma}"
+        if termos:
+            # `alguma` = OR dos termos; alias da mesma SELECT não vale, daí o `s`
+            alguma = " || ".join(f"s.{n[2:]}" for n in termos)
+            ctes.append(f"{cte} AS (SELECT s.*, {alguma} AS alguma FROM (SELECT {', '.join(cols)}) s)")
+        else:
+            ctes.append(f"{cte} AS (SELECT {', '.join(cols)})")
         where = [f"v.version IN ({versoes_do(idioma)})"] + [f"v.tsv @@ {f}" for f in frases]
-        if qs:
-            alguma = "(" + " || ".join(qs) + ")"
+        if termos:
             # termos que o dicionário reduz a nada (palavras vazias) não contam
-            where.append(f"(v.tsv @@ {alguma}" + (f" OR numnode({alguma}) = 0" if frases else "") + ")")
-            palavras = " + ".join(f"(CASE WHEN numnode({q}) > 0 AND v.tsv @@ {q} THEN 1 ELSE 0 END)" for q in qs)
-            total = " + ".join(f"(CASE WHEN numnode({q}) > 0 THEN 1 ELSE 0 END)" for q in qs)
-            rank = f"ts_rank_cd(v.tsv, {alguma})"
+            where.append("(v.tsv @@ q.alguma" + (" OR numnode(q.alguma) = 0" if frases else "") + ")")
+            palavras = " + ".join(f"(CASE WHEN numnode({q}) > 0 AND v.tsv @@ {q} THEN 1 ELSE 0 END)" for q in termos)
+            total = " + ".join(f"(CASE WHEN numnode({q}) > 0 THEN 1 ELSE 0 END)" for q in termos)
+            rank = "ts_rank_cd(v.tsv, q.alguma)"
         else:
             palavras = total = "0"
             rank = f"ts_rank_cd(v.tsv, {' && '.join(frases)})"
         blocos.append(
             "SELECT v.book, v.chapter, v.verse, v.version, v.text, v.book_order, "
             f"{palavras} AS palavras, {total} AS total_palavras, {rank} AS rank "
-            f"FROM bible_verse v WHERE {' AND '.join(where)}{filtro}"
+            f"FROM bible_verse v, {cte} q WHERE {' AND '.join(where)}{filtro}"
         )
     if not blocos:
         return None
@@ -242,27 +266,31 @@ def sql_ampla(
     excluir = list(dict.fromkeys(e for c in consultas.values() for e in c.excluir))
     corte = ""
     if excluir:
+        cols_fora = []
         por_idioma = []
         for idioma, dic in DICIONARIOS.items():
             palavras_fora = " || ".join(f"plainto_tsquery('{dic}', discipulei_unaccent({par(e)}))" for e in excluir)
-            por_idioma.append(f"(x.version IN ({versoes_do(idioma)}) AND x.tsv @@ ({palavras_fora}))")
+            cols_fora.append(f"{palavras_fora} AS {idioma}")
+            por_idioma.append(f"(x.version IN ({versoes_do(idioma)}) AND x.tsv @@ fora.{idioma})")
+        ctes.append(f"fora AS (SELECT {', '.join(cols_fora)})")
         corte = (
-            " AND NOT EXISTS (SELECT 1 FROM bible_verse x WHERE x.book = t.book AND x.chapter = t.chapter "
+            " AND NOT EXISTS (SELECT 1 FROM bible_verse x, fora WHERE x.book = t.book AND x.chapter = t.chapter "
             f"AND x.verse = t.verse AND ({' OR '.join(por_idioma)}))"
         )
 
     ordem_versao = " ".join(f"WHEN '{v}' THEN {i}" for v, i in _ORDEM_VERSAO.items())
     base = (
-        f"WITH todos AS ({' UNION ALL '.join(blocos)}), "
+        f"WITH {', '.join(ctes)}, todos AS ({' UNION ALL '.join(blocos)}), "
         "validos AS (SELECT * FROM todos t WHERE (t.total_palavras = 0 OR t.palavras >= "
         "CASE WHEN t.total_palavras <= 2 THEN t.total_palavras ELSE ceil(0.6 * t.total_palavras) END)"
         f"{corte}), "
         "melhor AS (SELECT DISTINCT ON (w.book, w.chapter, w.verse) w.* FROM validos w "
-        f"ORDER BY w.book, w.chapter, w.verse, w.palavras DESC, w.rank DESC, CASE w.version {ordem_versao} END) "
+        f"ORDER BY w.book, w.chapter, w.verse, (w.palavras = w.total_palavras) DESC, w.palavras DESC, w.rank DESC, "
+        f"CASE w.version {ordem_versao} END) "
     )
     ordem_sql = (
         "m.book_order, m.chapter, m.verse" if ordem == "canonica"
-        else "m.palavras DESC, m.rank DESC, m.book_order, m.chapter, m.verse"
+        else "(m.palavras = m.total_palavras) DESC, m.palavras DESC, m.rank DESC, m.book_order, m.chapter, m.verse"
     )
     pagina = (
         base + "SELECT m.book, m.chapter, m.verse, m.version, m.text, m.book_order, m.palavras, "
@@ -368,10 +396,19 @@ async def buscar_ampla(
             todos = ordenar(await _ampla_like(db, consultas, testamento, livro), ordem)
             total, pagina = len(todos), todos[(page - 1) * limit: page * limit]
         textos = await textos_abertos(db, exib, [(a.livro, a.capitulo, a.verso) for a in pagina]) if exib else {}
-    except SQLAlchemyError:
+    except SQLAlchemyError as e:
         await db.rollback()
-        logger.warning("busca ampla indisponível; usando a busca de uma versão")
-        return await buscar_aberta(db, consulta, exib or "blivre", testamento, livro, page, limit, ordem)
+        # só a classe e o SQLSTATE: str(e) traz o SQL e os parâmetros (a consulta)
+        orig = getattr(e, "orig", None) or e
+        logger.warning(
+            "busca ampla indisponível (%s, sqlstate=%s); usando a busca de uma versão",
+            type(orig).__name__, getattr(orig, "sqlstate", None),
+        )
+        recuo = await buscar_aberta(db, consulta, exib or "blivre", testamento, livro, page, limit, ordem)
+        if recuo.versao != versao:
+            recuo.versao = versao  # o clique abre na versão pedida
+            recuo.recuo = True
+        return recuo
     res.total = total
     res.versiculos = [_montar(a, textos, exib, res.versao_texto, consultas, consulta) for a in pagina]
     return res

@@ -170,7 +170,7 @@ class TestSqlAmpla:
         final = self._sql(ordem="canonica").pagina.rsplit("ORDER BY", 1)[1]
         assert final.strip().startswith("m.book_order")
         rel = self._sql().pagina.rsplit("ORDER BY", 1)[1]
-        assert rel.strip().startswith("m.palavras DESC")
+        assert rel.strip().startswith("(m.palavras = m.total_palavras) DESC, m.palavras DESC")
 
     def test_versoes_por_parametro(self):
         q = self._sql()
@@ -214,7 +214,7 @@ class TestResultado:
 
     async def test_falha_do_banco_recua_sem_logar_a_consulta(self, db, biblias, monkeypatch, caplog):
         async def quebra(*a, **k):
-            raise OperationalError("SELECT", {}, Exception("caiu"))
+            raise OperationalError("SELECT", {}, ValueError("caiu"))
 
         monkeypatch.setattr(busca_ampla, "_ampla_like", quebra)
         with caplog.at_level(logging.WARNING):
@@ -222,6 +222,7 @@ class TestResultado:
         esperado = await buscar_aberta(db, "Deus filho", "blivre")
         assert [v.codigo for v in res.versiculos] == [v.codigo for v in esperado.versiculos] == ["JHN.3.16", "JHN.3.17"]
         assert caplog.records and all("Deus filho" not in r.getMessage() for r in caplog.records)
+        assert any("ValueError" in r.getMessage() for r in caplog.records)  # a causa vai para o log
 
     async def test_referencia_continua_direta(self, db, biblias):
         assert (await buscar_biblia(db, "Jo 3:16", "blivre", escopo="todas")).referencia == "JHN.3.16"
@@ -229,3 +230,33 @@ class TestResultado:
     async def test_pagina_alem_do_fim_mantem_o_total(self, db, biblias):
         res = await buscar_ampla(db, "Deus", "blivre", page=9, limit=1)
         assert res.total == 3 and res.versiculos == []
+
+
+class TestCorrecoesDaRevisao:
+    def test_exato_antes_do_aproximado(self):
+        exato = _a("JHN", 6, 63, "blivre", 2, total=2, ordem=42)
+        parcial = _a("JHN", 6, 64, "rv1909", 3, total=5, rank=0.9, ordem=42)
+        assert ordenar([parcial, exato], "relevancia") == [exato, parcial]
+
+    def test_por_versiculo_prefere_a_versao_que_bateu_tudo(self):
+        escolhido = escolher_por_versiculo([_a("JHN", 3, 16, "rv1909", 3, total=5), _a("JHN", 3, 16, "blivre", 2, total=2)])
+        assert _refs(escolhido) == [("JHN", 3, 16, "blivre")]
+
+    def test_sql_poe_o_exato_primeiro(self):
+        q = busca_ampla.sql_ampla(consultas_por_idioma("Deus da vida"), None, None, "relevancia", 1, 20)
+        assert "DISTINCT ON (w.book, w.chapter, w.verse) w.* FROM validos w ORDER BY w.book, w.chapter, w.verse, (w.palavras = w.total_palavras) DESC" in q.pagina
+
+    def test_cada_tsquery_calculada_uma_vez(self):
+        import re as _re
+        q = busca_ampla.sql_ampla(consultas_por_idioma('amor Deus perd* "tal maneira" -mundo'), None, None, "relevancia", 1, 20)
+        usos = _re.findall(r":(p\d+)\b", q.pagina)
+        repetidos = {k for k in usos if usos.count(k) > 1}
+        assert repetidos == set(), repetidos
+
+    async def test_falha_mantem_a_versao_pedida(self, db, biblias, monkeypatch):
+        async def quebra(*a, **k):
+            raise OperationalError("SELECT", {}, ValueError("caiu"))
+
+        monkeypatch.setattr(busca_ampla, "_ampla_like", quebra)
+        res = await buscar_ampla(db, "Deus filho", "nvi")
+        assert (res.versao, res.versao_texto, res.recuo) == ("nvi", "blivre", True)
