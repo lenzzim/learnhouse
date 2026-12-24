@@ -63,7 +63,7 @@ const CommunitiesDashClient = ({
       </div>
 
       {/* Discipulei v5: grupo de autores, grupos Homens/Mulheres e WhatsApp. */}
-      <ComunidadeConfigOrg orgId={org_id} />
+      <ComunidadeConfigOrg orgId={org_id} espacos={communities} />
       {/* Agenda: grupo de organizadores e regiões. */}
       <AgendaConfigOrg orgId={org_id} />
       {/* Moderação: e-mail de denúncias, ocultação automática e termos. */}

@@ -7744,7 +7744,15 @@
     "proxima": "Siguiente",
     "abrir_grupos": "Abrir grupos de usuarios",
     "link_sem_padrao": "Vacío = sin enlace (el miembro ve \"Pronto\").",
-    "aviso_sem_link": "Este grupo no tiene enlace: quien lo elija verá \"Pronto el enlace del grupo aparecerá aquí\". Pega aquí la invitación de WhatsApp."
+    "aviso_sem_link": "Este grupo no tiene enlace: quien lo elija verá \"Pronto el enlace del grupo aparecerá aquí\". Pega aquí la invitación de WhatsApp.",
+    "passagem_titulo": "Pasaje del día",
+    "passagem_espaco": "Espacio del pasaje",
+    "passagem_nenhum": "Ninguno (desactivado)",
+    "passagem_autor": "Quién firma las publicaciones",
+    "passagem_assinar": "Firmar con mi cuenta",
+    "passagem_remover": "Quitar",
+    "passagem_sem_autor": "Nadie todavía",
+    "passagem_ajuda": "La cuenta que firma debe haber aceptado los términos actuales. Sin un espacio y sin quien firme, no se publica nada."
   },
   "compartilhar": {
     "acoes": "Acciones del post",
@@ -8310,5 +8318,16 @@
     "fechar": "Cerrar",
     "data_invalida": "Fecha de nacimiento no válida.",
     "erro": "No se pudo guardar. Inténtalo de nuevo."
+  },
+  "passagem": {
+    "titulo": "Pasaje de hoy",
+    "continuar": "Seguir en el lector",
+    "ler": "Leer el pasaje",
+    "anotar": "Anotar",
+    "conversar": "Conversar",
+    "respostas_one": "{{count}} persona de la iglesia respondió",
+    "respostas_other": "{{count}} personas de la iglesia respondieron",
+    "primeira": "Sé la primera persona en responder",
+    "versao_aberta": "Mostrando en la {{versao}}"
   }
 }

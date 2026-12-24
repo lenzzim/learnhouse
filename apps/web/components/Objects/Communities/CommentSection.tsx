@@ -18,6 +18,7 @@ import { CommentCard } from './CommentCard'
 import { avisarSeEmRevisao } from '@components/Discipulei/Moderacao/AvisoModeracao'
 import { ListaMencoes, useMencoesTextarea } from './Mencoes'
 import { useLHAnalytics, AnalyticsEvent } from '@services/analytics'
+import { focarComentarioPeloHash } from '@/lib/discipulei/passagem'
 
 interface CommentSectionProps {
   discussionUuid: string
@@ -112,6 +113,14 @@ export function CommentSection({
       stale = true
     }
   }, [discussionUuid, accessToken])
+
+  // "Conversar" (Passagem de hoje): abre o post já no campo de comentário.
+  // Espera a lista carregar para a rolagem parar no lugar certo; uma vez só.
+  const focouPeloHash = useRef(false)
+  useEffect(() => {
+    if (isLoading || focouPeloHash.current) return
+    focouPeloHash.current = focarComentarioPeloHash(window.location.hash, textareaRef.current)
+  }, [isLoading, canComment, espacoAceitaComentarios])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

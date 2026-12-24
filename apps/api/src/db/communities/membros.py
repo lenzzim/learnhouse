@@ -103,6 +103,16 @@ class CommunityOrgSettings(SQLModel, table=True):
     moderation_filter_terms: List[str] = Field(
         default_factory=list, sa_column=Column(JSON, nullable=False, default=list, server_default="[]")
     )
+    # Passagem do dia: espaço que recebe o post e quem o assina. Sem os dois,
+    # nada é publicado.
+    passagem_community_id: Optional[int] = Field(
+        default=None,
+        sa_column=Column(Integer, ForeignKey("community.id", ondelete="SET NULL"), nullable=True),
+    )
+    passagem_author_id: Optional[int] = Field(
+        default=None,
+        sa_column=Column(Integer, ForeignKey("user.id", ondelete="SET NULL"), nullable=True),
+    )
     creation_date: str = ""
     update_date: str = ""
 
@@ -192,6 +202,11 @@ class UserGroupRef(SQLModel):
     name: str
 
 
+class CommunityRef(SQLModel):
+    community_uuid: str
+    name: str
+
+
 class OrgSettingsRead(SQLModel):
     authors_usergroup: Optional[UserGroupRef] = None
     men_usergroup: Optional[UserGroupRef] = None
@@ -205,6 +220,9 @@ class OrgSettingsRead(SQLModel):
     # Grupo sem link nenhum (nem painel nem env): o painel mostra um aviso.
     whatsapp_men_missing: bool = True
     whatsapp_women_missing: bool = True
+    # Passagem do dia: espaço escolhido e username de quem assina.
+    passagem_community: Optional[CommunityRef] = None
+    passagem_author_name: Optional[str] = None
 
 
 class OrgSettingsUpdate(SQLModel):
@@ -214,6 +232,10 @@ class OrgSettingsUpdate(SQLModel):
     women_usergroup_uuid: Optional[str] = None
     whatsapp_men_url: Optional[str] = None
     whatsapp_women_url: Optional[str] = None
+    # "" limpa; None mantém.
+    passagem_community_uuid: Optional[str] = None
+    # True = a conta que salva passa a assinar; False limpa; None mantém.
+    passagem_author_self: Optional[bool] = None
 
 
 class MemberWhatsappAdminRead(SQLModel):
