@@ -14,6 +14,7 @@ import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { BookOpen, MessageCircle } from 'lucide-react'
 import { partesDestacadas } from '@/lib/biblia/consulta'
+import { versaoPorId } from '@/lib/biblia/versoes'
 
 export interface PassagemConsultaApi {
   codigo: string
@@ -53,7 +54,17 @@ export interface VersiculoApi {
   referencia: string
   texto: string
   destaques: [number, number][]
+  /** busca ampla: texto deste versículo veio de outra versão que a do resultado */
+  versao_texto?: string | null
+  /** busca ampla: versão onde bateu, quando não é a exibida */
+  achado_em?: string | null
+  trecho_achado?: string | null
+  destaques_achado?: [number, number][] | null
+  palavras?: number | null
+  total_palavras?: number | null
 }
+
+const sigla = (id: string) => versaoPorId(id)?.sigla ?? id.toUpperCase()
 
 export interface BibliaResultadoApi {
   consulta: string
@@ -164,8 +175,10 @@ export function ListaVersiculos({
             <span className="flex items-center gap-2 text-xs font-semibold text-[var(--text)]">
               <BookOpen size={13} aria-hidden="true" className="text-[var(--text-3)]" />
               {v.referencia}
-              {mostrarFonte && (
-                <span className="font-normal text-[var(--text-3)]">· {t('busca.texto_de', { versao: resultado.versao_texto.toUpperCase() })}</span>
+              {(v.versao_texto ?? (mostrarFonte ? resultado.versao_texto : null)) && (
+                <span className="font-normal text-[var(--text-3)]">
+                  · {t('busca.texto_de', { versao: sigla(v.versao_texto ?? resultado.versao_texto) })}
+                </span>
               )}
             </span>
             {v.texto ? (
@@ -174,6 +187,20 @@ export function ListaVersiculos({
               </span>
             ) : (
               <span className="mt-1 block text-xs text-[var(--text-3)]">{t('busca.so_referencia')}</span>
+            )}
+            {v.achado_em && v.trecho_achado && (
+              <span className="mt-1 block break-words text-xs leading-relaxed text-[var(--text-3)]">
+                {t('busca.achado_em', { versao: sigla(v.achado_em) })} «
+                <bdi>
+                  <TextoDestacado texto={v.trecho_achado} destaques={v.destaques_achado ?? []} />
+                </bdi>
+                »
+              </span>
+            )}
+            {v.palavras != null && v.total_palavras != null && v.palavras < v.total_palavras && (
+              <span className="mt-1 block text-xs text-[var(--text-3)]">
+                {t('busca.n_de_total_palavras', { n: v.palavras, total: v.total_palavras })}
+              </span>
             )}
           </Link>
         </li>

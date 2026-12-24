@@ -121,7 +121,9 @@ async def api_search_passage(
         "busca do provedor (cache de 7 dias, cota diária); NVI pela busca da "
         "YouVersion (só referências; texto da BLIVRE). Sem acesso ou com erro, "
         "recua para a versão aberta do idioma. Consulta que é referência devolve "
-        "só `referencia` (abrir no leitor)."
+        "só `referencia` (abrir no leitor). `escopo=todas` (padrão): busca em todas "
+        "as versões abertas (pt, en, es), aceita parte das palavras e mostra o texto "
+        "na versão pedida ou na aberta do idioma dela; `escopo=versao`: só a versão pedida."
     ),
 )
 async def api_search_bible(
@@ -131,6 +133,7 @@ async def api_search_bible(
     testamento: str | None = Query(default=None, pattern="^(AT|NT)$"),
     livro: str | None = Query(default=None, max_length=3),
     ordem: str = Query(default="relevancia", pattern="^(relevancia|canonica)$"),
+    escopo: str = Query(default="todas", pattern="^(todas|versao)$"),
     page: int = Query(default=1, ge=1, le=200),
     limit: int = Query(default=20, ge=1, le=50),
     db_session: AsyncSession = Depends(get_db_session),
@@ -140,8 +143,9 @@ async def api_search_bible(
     versao = versao.lower()
     pedida = versao
     # Texto licenciado só para pessoas com sessão (como o leitor): visitante e
-    # token de API buscam na versão aberta do idioma.
-    if versao not in VERSOES_ABERTAS and not (
+    # token de API buscam na versão aberta do idioma. A busca ampla não chama
+    # provedores: a licenciada só decide o texto exibido (de uma aberta).
+    if escopo == "versao" and versao not in VERSOES_ABERTAS and not (
         isinstance(current_user, PublicUser) and getattr(current_user, "id", 0)
     ):
         from src.services.biblia.busca import ABERTA_DO_IDIOMA
@@ -151,7 +155,7 @@ async def api_search_bible(
         versao = ABERTA_DO_IDIOMA.get(lic.idioma if lic else "pt", "blivre")
     res = await buscar_biblia(
         db_session, query, versao, testamento=testamento, livro=livro,
-        page=page, limit=limit, ordem=ordem,
+        page=page, limit=limit, ordem=ordem, escopo=escopo,
     )
     if versao != pedida:
         res.versao = pedida

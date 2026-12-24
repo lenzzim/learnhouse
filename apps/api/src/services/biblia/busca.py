@@ -52,6 +52,18 @@ DICIONARIOS: Dict[str, str] = {"pt": "portuguese", "en": "english", "es": "spani
 ABERTA_DO_IDIOMA: Dict[str, str] = {"pt": "blivre", "en": "web", "es": "rv1909"}
 
 MAX_TERMOS = 8
+# Palavras vazias por idioma (normalizadas): a busca ampla as ignora antes do
+# limite de MAX_TERMOS, para uma frase colada não perder as palavras do fim.
+VAZIAS: Dict[str, frozenset] = {
+    "pt": frozenset(
+        "a o as os um uma uns umas de do da dos das em no na nos nas num numa por pelo pela "
+        "pelos pelas para pra com e ou que se ao aos".split()
+    ),
+    "en": frozenset("a an the of to in on at by for with and or that as from it is be".split()),
+    "es": frozenset(
+        "el la los las un una unos unas de del al a en por para con y o que se lo le es son".split()
+    ),
+}
 MAX_POR_PAGINA = 50
 
 # Variações simples que o stemmer não junta (substantivo x verbo, termos
@@ -143,8 +155,12 @@ _FRASE = re.compile(r'"([^"]{1,120})"')
 _PALAVRA = re.compile(r"[\w*-]+", re.UNICODE)
 
 
-def interpretar(consulta: str, idioma: str = "pt") -> Consulta:
-    """'"filho pródigo" -irmão perd*' -> frases, termos com variações, exclusões."""
+def interpretar(consulta: str, idioma: str = "pt", sem_vazias: bool = False) -> Consulta:
+    """'"filho pródigo" -irmão perd*' -> frases, termos com variações, exclusões.
+
+    ``sem_vazias``: descarta as palavras vazias do idioma (``VAZIAS``) antes do
+    corte em ``MAX_TERMOS`` (busca ampla).
+    """
     c = Consulta()
     bruto = (consulta or "")[:200]
     for m in _FRASE.finditer(bruto):
@@ -153,6 +169,7 @@ def interpretar(consulta: str, idioma: str = "pt") -> Consulta:
             c.frases.append(frase)
     resto = _FRASE.sub(" ", bruto).replace('"', " ")
     sin = SINONIMOS.get(idioma, {})
+    vazias = VAZIAS.get(idioma, frozenset()) if sem_vazias else frozenset()
     vistos = set()
     for m in _PALAVRA.finditer(resto):
         p = m.group(0)
@@ -171,6 +188,8 @@ def interpretar(consulta: str, idioma: str = "pt") -> Consulta:
             continue
         vistos.add((p, prefixo))
         if prefixo and len(p) < 2:
+            continue
+        if not prefixo and p in vazias:
             continue
         c.termos.append(Termo(p, prefixo, [] if prefixo else list(sin.get(p, [])), cru))
     c.termos = c.termos[:MAX_TERMOS]
@@ -223,6 +242,13 @@ class VersiculoEncontrado(BaseModel):
     referencia: str  # "João 3:16"
     texto: str
     destaques: List[Tuple[int, int]] = []
+    # busca ampla (escopo=todas)
+    versao_texto: Optional[str] = None  # texto deste versículo veio de outra versão que a do resultado
+    achado_em: Optional[str] = None  # versão onde bateu, quando não é a exibida
+    trecho_achado: Optional[str] = None
+    destaques_achado: Optional[List[Tuple[int, int]]] = None
+    palavras: Optional[int] = None
+    total_palavras: Optional[int] = None
 
 
 class BuscaBibliaResultado(BaseModel):
@@ -473,8 +499,12 @@ async def buscar_biblia(
     page: int = 1,
     limit: int = 20,
     ordem: str = "relevancia",
+    escopo: str = "versao",
 ) -> BuscaBibliaResultado:
     """Busca na versão pedida, com as regras de cada fonte.
+
+    ``escopo="todas"``: busca ampla nas versões abertas (``busca_ampla``), sem
+    provedores; a versão pedida só decide o texto exibido e o clique.
 
     - Consulta que é uma referência ("Jo 3:16", "Sl 23") -> só ``referencia``
       (o front abre o leitor direto).
@@ -504,6 +534,11 @@ async def buscar_biblia(
         return BuscaBibliaResultado(
             consulta=consulta, versao=versao, versao_texto=versao, referencia=codigo, page=page, limit=limit,
         )
+
+    if escopo == "todas":
+        from src.services.biblia.busca_ampla import buscar_ampla
+
+        return await buscar_ampla(db, consulta, versao, testamento, livro, page, limit, ordem)
 
     if versao in VERSOES_ABERTAS:
         return await buscar_aberta(db, consulta, versao, testamento, livro, page, limit, ordem)
