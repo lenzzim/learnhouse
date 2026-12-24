@@ -68,3 +68,48 @@ test('passagem segue com o hook movido', () => {
   assert.match(fonte, /import \{ useTextoDoTrecho \} from '@components\/Biblia\/useTextoDoTrecho'/)
   assert.doesNotMatch(fonte, /useTextoDaPassagem/)
 })
+
+test('esqueleto tem a estrutura e a altura do cartao pronto', () => {
+  const fonte = ler(CARTAO)
+  assert.doesNotMatch(fonte, /min-h-\[9rem\]/)
+  // a mesma reserva do versículo no texto carregando e no texto pronto
+  assert.match(fonte, /const VERSO = 'mt-3 min-h-\[7\.3125rem\] sm:min-h-\[3\.65625rem\]'/)
+  assert.match(fonte, /<p dir="auto" lang=\{info\?\.idioma\} className=\{`\$\{VERSO\} /)
+  assert.match(fonte, /function LinhasDoVerso\([\s\S]{0,200}className=\{`\$\{VERSO\} /)
+  assert.equal(fonte.match(/<LinhasDoVerso \/>/g)?.length, 2, 'esqueleto e texto carregando')
+  // título, referência e botões na altura real
+  assert.match(fonte, /h-\[1\.5625rem\]/)
+  assert.match(fonte, /mt-2 h-5 /)
+  assert.match(fonte, /h-11 w-36 rounded-full/)
+})
+
+test('cada busca redesenha o cartao', () => {
+  const fonte = ler(CARTAO)
+  assert.match(fonte, /const \{ data, isError, dataUpdatedAt, errorUpdatedAt \} = useQuery\(/)
+})
+
+test('voltar ao app num dia novo redesenha o cartao', () => {
+  const fonte = ler(CARTAO)
+  assert.match(fonte, /const diasAgora = \(\) => `\$\{diaBrasilia\(\)\} \$\{dataLocal\(\)\}`/)
+  assert.match(fonte, /setDias\(diasAgora\(\)\)/)
+  assert.match(fonte, /document\.addEventListener\('visibilitychange', aoVoltar\)/)
+  assert.match(fonte, /window\.addEventListener\('focus', aoVoltar\)/)
+  assert.match(fonte, /document\.removeEventListener\('visibilitychange', aoVoltar\)/)
+  assert.match(fonte, /window\.removeEventListener\('focus', aoVoltar\)/)
+})
+
+test('erro na busca nao mostra cartao', () => {
+  assert.match(ler(CARTAO), /if \(!data\) \{\s*(\/\/.*\s*)*if \(isError\) return null/)
+})
+
+test('ler o capitulo abre o capitulo, nao o trecho', () => {
+  const fonte = ler(CARTAO)
+  assert.match(fonte, /const codigoCapitulo = codigoReferencia\(\{ livroId: referencia\.livroId, capitulo: referencia\.capitulo \}\)/)
+  assert.match(fonte, /urlLeitor\(codigoCapitulo\)/)
+})
+
+test('versao licenciada reserva a linha do credito desde o esqueleto', () => {
+  const fonte = ler(CARTAO)
+  assert.match(fonte, /<Esqueleto className=\{className\} licenciada=\{licenciada\} \/>/)
+  assert.equal(fonte.match(/<LinhaDoCredito \/>/g)?.length, 2, 'esqueleto e texto carregando')
+})

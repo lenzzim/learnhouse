@@ -5,7 +5,7 @@
  * versão da própria pessoa, pelo mesmo caminho do cartão da passagem.
  */
 
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
@@ -21,8 +21,49 @@ import { useTextoDoTrecho } from '@components/Biblia/useTextoDoTrecho'
 import { useOrg } from '@components/Contexts/OrgContext'
 import { BOTAO_SECUNDARIO, SERIF } from '@components/Discipulei/Navegacao/estilos'
 
-/** Mesma altura mínima no placeholder e no cartão, para a página não pular. */
-const CARTAO = 'min-h-[9rem] rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5'
+const CARTAO = 'rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5'
+
+/**
+ * Reserva do versículo, igual carregando e pronto, para a página não pular:
+ * linhas de text-lg leading-relaxed (1,828125rem), 4 no celular e 2 do `sm`
+ * para cima, o que cabe um ou dois versículos.
+ */
+const VERSO = 'mt-3 min-h-[7.3125rem] sm:min-h-[3.65625rem]'
+
+/** Os dois dias de que o cartão depende: o do versículo e o local, do TCD. */
+const diasAgora = () => `${diaBrasilia()} ${dataLocal()}`
+
+function LinhasDoVerso() {
+  return (
+    <div aria-hidden="true" className={`${VERSO} flex animate-pulse flex-col gap-3`}>
+      {['w-full', 'w-11/12', 'w-2/3 sm:hidden'].map((largura) => (
+        <span key={largura} className={`h-4 rounded bg-[var(--surface)] ${largura}`} />
+      ))}
+    </div>
+  )
+}
+
+/** Versão licenciada traz uma linha de crédito: reservada desde o esqueleto. */
+function LinhaDoCredito() {
+  return <span aria-hidden="true" className="mt-1 block h-[0.9625rem]" />
+}
+
+/** O cartão sem conteúdo: título, versículo, referência e botões, nas alturas reais. */
+function Esqueleto({ className, licenciada }: { className: string; licenciada: boolean }) {
+  return (
+    <div aria-hidden="true" className={`${CARTAO} flex flex-col ${className}`}>
+      <span className="h-[1.5625rem] w-40 animate-pulse rounded bg-[var(--surface)]" />
+      <LinhasDoVerso />
+      <span className="mt-2 h-5 w-24 animate-pulse rounded bg-[var(--surface)]" />
+      {licenciada && <LinhaDoCredito />}
+      <div className="mt-auto flex flex-wrap gap-2 pt-4">
+        {['ler', 'anotar'].map((botao) => (
+          <span key={botao} className="h-11 w-36 rounded-full animate-pulse bg-[var(--surface)]" />
+        ))}
+      </div>
+    </div>
+  )
+}
 
 const BOTAO = `${BOTAO_SECUNDARIO} min-h-11 rounded-full! px-5 text-sm`
 
@@ -30,22 +71,39 @@ export function CartaoVersiculo({ className = '' }: { className?: string }) {
   const { t } = useTranslation()
   const org = useOrg() as any
   const orgslug: string = org?.slug ?? ''
-  const { data, isError } = useQuery({
+  // `dataUpdatedAt`/`errorUpdatedAt` são lidos para cada busca redesenhar o
+  // cartão, mesmo sem mudança: o link do TCD recalcula o dia (dataLocal).
+  const { data, isError, dataUpdatedAt, errorUpdatedAt } = useQuery({
     queryKey: ['discipulei', 'versiculo-do-dia', diaBrasilia()],
     queryFn: obterVersiculoDoDia,
     staleTime: 60 * 60 * 1000,
     refetchOnWindowFocus: true,
     retry: 1,
   })
+  // PWA retomada depois da meia-noite: com o dado ainda fresco não há busca
+  // nova, então é a virada do dia que redesenha o cartão e troca a chave.
+  const [, setDias] = useState(diasAgora)
+  useEffect(() => {
+    const aoVoltar = () => setDias(diasAgora())
+    document.addEventListener('visibilitychange', aoVoltar)
+    window.addEventListener('focus', aoVoltar)
+    return () => {
+      document.removeEventListener('visibilitychange', aoVoltar)
+      window.removeEventListener('focus', aoVoltar)
+    }
+  }, [])
   const referencia = lerCodigoReferencia(data?.ref)
-  const { texto } = useTextoDoTrecho(data?.ref)
+  const { versao, texto } = useTextoDoTrecho(data?.ref)
   // nome do livro no idioma da interface, como no cartão da passagem
   const { versaoPadrao, montado } = useBibliaIdioma()
   const nomes = useNomesLivros(montado ? versaoPadrao : null)
 
+  const licenciada = versaoPorId(versao)?.fonte === 'licenciada'
+
   // O cartão é esperado todo dia: reserva o lugar até a referência chegar.
   if (!data) {
-    return isError ? null : <div aria-hidden="true" className={`${CARTAO} animate-pulse ${className}`} />
+    if (isError) return null
+    return <Esqueleto className={className} licenciada={licenciada} />
   }
   if (!referencia) return null
 
@@ -62,16 +120,10 @@ export function CartaoVersiculo({ className = '' }: { className?: string }) {
         {t('versiculo_dia.titulo')}
       </h2>
 
-      {texto.tipo === 'carregando' && (
-        <div aria-hidden="true" className="mt-3 flex flex-col gap-2">
-          {['w-full', 'w-2/3'].map((largura, i) => (
-            <span key={i} className={`h-4 animate-pulse rounded bg-[var(--surface)] ${largura}`} />
-          ))}
-        </div>
-      )}
+      {texto.tipo === 'carregando' && <LinhasDoVerso />}
 
       {pronto && (
-        <p dir="auto" lang={info?.idioma} className="mt-3 text-lg leading-relaxed text-[var(--text)]" style={SERIF}>
+        <p dir="auto" lang={info?.idioma} className={`${VERSO} text-lg leading-relaxed text-[var(--text)]`} style={SERIF}>
           {versos.map((v) => (
             <span key={v.numero}>
               {versos.length > 1 && (
@@ -92,6 +144,7 @@ export function CartaoVersiculo({ className = '' }: { className?: string }) {
         <p className="mt-1 text-xs text-[var(--text-2)]">{t('passagem.versao_aberta', { versao: info.nome })}</p>
       )}
       {credito && <p className="mt-1 text-[0.7rem] leading-snug text-[var(--text-3)]">{credito}</p>}
+      {texto.tipo === 'carregando' && licenciada && <LinhaDoCredito />}
 
       <div className="mt-auto flex flex-wrap gap-2 pt-4">
         <Link href={getUriWithOrg(orgslug, urlLeitor(codigoCapitulo))} className={BOTAO}>
