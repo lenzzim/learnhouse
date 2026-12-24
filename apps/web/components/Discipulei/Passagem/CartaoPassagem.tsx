@@ -14,11 +14,11 @@ import { useQuery } from '@tanstack/react-query'
 import { getUriWithOrg } from '@services/config/config'
 import { obterPassagemHoje } from '@services/passagem/passagem'
 import { getVersesComRecuo, rotuloVerso, type Trecho } from '@/lib/biblia/fontes'
-import { lerCodigoReferencia } from '@/lib/biblia/referencias'
+import { formatarReferencia, lerCodigoReferencia } from '@/lib/biblia/referencias'
 import { CHAVE_VERSAO_LEITOR, versaoPorId } from '@/lib/biblia/versoes'
 import { dataLocal } from '@/lib/caderno/conteudo'
 import { chaveRespostas, urlLeitor, urlTcdComCitacao, versaoDoCartao } from '@/lib/discipulei/passagem'
-import { useBibliaIdioma } from '@components/Biblia/useBibliaIdioma'
+import { useBibliaIdioma, useNomesLivros } from '@components/Biblia/useBibliaIdioma'
 import { useAcessoBiblia, useFums } from '@components/Biblia/useFonteBiblia'
 import { useOrg } from '@components/Contexts/OrgContext'
 import { useDadosNav } from '@components/Discipulei/Navegacao/useDadosNav'
@@ -104,6 +104,9 @@ export function CartaoPassagem({ className = '' }: { className?: string }) {
     staleTime: 60_000,
   })
   const { versao, texto } = useTextoDaPassagem(passagem?.ref)
+  // nome do livro no idioma da interface, como no "Continue lendo"
+  const { versaoPadrao, montado } = useBibliaIdioma()
+  const nomes = useNomesLivros(montado ? versaoPadrao : null)
 
   // "Continuar no leitor" só quando o texto passou das 6 linhas.
   const paragrafo = useRef<HTMLParagraphElement>(null)
@@ -127,6 +130,8 @@ export function CartaoPassagem({ className = '' }: { className?: string }) {
     return <div aria-hidden="true" className={`${CARTAO} animate-pulse ${className}`} />
   }
 
+  const referencia = lerCodigoReferencia(passagem.ref)
+  const titulo = referencia ? formatarReferencia(referencia, false, nomes) : passagem.referencia
   const pronto = texto.tipo === 'pronto' ? texto : null
   const info = versaoPorId(pronto?.versao)
   const capitulo = pronto?.trecho.capitulo
@@ -138,7 +143,7 @@ export function CartaoPassagem({ className = '' }: { className?: string }) {
   return (
     <section aria-labelledby="hoje-passagem" className={`${CARTAO} flex flex-col ${className}`}>
       <h2 id="hoje-passagem" className="text-xl leading-tight text-[var(--text)]" style={SERIF}>
-        {t('passagem.titulo')} · <bdi>{passagem.referencia}</bdi>
+        {t('passagem.titulo')} · <bdi>{titulo}</bdi>
       </h2>
 
       {texto.tipo === 'carregando' && (
@@ -183,8 +188,8 @@ export function CartaoPassagem({ className = '' }: { className?: string }) {
         </div>
       )}
 
-      <p dir="auto" className="mt-4 border-s-2 border-[var(--line-strong)] ps-3 text-base leading-snug text-[var(--text)]">
-        {passagem.pergunta}
+      <p className="mt-4 border-s-2 border-[var(--line-strong)] ps-3 text-base leading-snug text-[var(--text)]">
+        <bdi>{passagem.pergunta}</bdi>
       </p>
 
       {texto.tipo === 'erro' ? (
@@ -197,7 +202,7 @@ export function CartaoPassagem({ className = '' }: { className?: string }) {
         <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-4">
           <div className="flex gap-2">
             <Link
-              href={getUriWithOrg(orgslug, urlTcdComCitacao(dataLocal(), passagem.ref, versao))}
+              href={getUriWithOrg(orgslug, urlTcdComCitacao(dataLocal(), passagem.ref, pronto?.versao ?? versao))}
               className={`${BOTAO_SECUNDARIO} min-h-11 rounded-full! px-5 text-sm`}
             >
               {t('passagem.anotar')}

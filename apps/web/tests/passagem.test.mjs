@@ -58,3 +58,24 @@ test('chaves passagem.* nos quatro idiomas, com plurais (o árabe tem seis)', ()
   const ar = JSON.parse(ler('locales/ar.json')).passagem
   for (const valor of Object.values(ar)) assert.match(valor, /[\u0600-\u06FF]/)
 })
+
+const CARTAO = 'components/Discipulei/Passagem/CartaoPassagem.tsx'
+
+test('cartão: a barra da pergunta segue a direção da página (sem dir="auto" no parágrafo)', () => {
+  const fonte = ler(CARTAO)
+  const paragrafo = fonte.match(/<p[^>]*border-s-2[^>]*>/)?.[0] ?? ''
+  assert.ok(paragrafo)
+  assert.doesNotMatch(paragrafo, /dir=/)
+  assert.match(fonte, /<bdi>\{passagem\.pergunta\}<\/bdi>/)
+})
+
+test('cartão: o título usa os nomes dos livros do idioma, com a referência da API de reserva', () => {
+  const fonte = ler(CARTAO)
+  assert.match(fonte, /useNomesLivros\(montado \? versaoPadrao : null\)/)
+  assert.match(fonte, /referencia \? formatarReferencia\(referencia, false, nomes\) : passagem\.referencia/)
+  assert.match(fonte, /<bdi>\{titulo\}<\/bdi>/)
+})
+
+test('cartão: "Anotar" cita a versão mostrada, não a pedida', () => {
+  assert.match(ler(CARTAO), /urlTcdComCitacao\(dataLocal\(\), passagem\.ref, pronto\?\.versao \?\? versao\)/)
+})
