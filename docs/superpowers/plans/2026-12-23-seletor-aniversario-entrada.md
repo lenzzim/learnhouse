@@ -224,6 +224,31 @@
 - [ ] **Step 4:** Commit `docs(legal): termos e privacidade v2 (data de nascimento completa)`.
 - [ ] **Step 5:** **Parar e pedir ao dono** ok no texto e ok para push e PR 2 (base: PR 1 mergeado em `discipulei`). Lembrar no PR: backup do banco antes do deploy (migration).
 
+### Task 10b: caixas de aceite no visual P&B
+
+Pedido do dono (23/12): as caixas de seleção do cadastro e dos aceites saem do visual nativo do navegador.
+
+**Files:**
+- Create: `apps/web/components/Discipulei/Legal/CaixaMarcar.tsx`
+- Modify: `components/Discipulei/Legal/CamposLegais.tsx` (as 2 caixas: termos e fé), `components/Auth/CompleteSignupFields.tsx` e `components/Auth/CustomSignupFields.tsx` (só o campo `type === 'checkbox'`)
+- Test: `apps/web/tests/caixaMarcar.test.mjs`
+
+**Interfaces:**
+- Produces: `CaixaMarcar` = `React.forwardRef<HTMLInputElement, Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'>>`, default export; repassa todas as props e o `ref` ao `<input type="checkbox">` (precisa funcionar dentro de `<Form.Control asChild>` em `CustomSignupFields`).
+
+**Decisões:**
+- Continua um `<input type="checkbox">` nativo (Formik, `name`, `checked`, `onChange`, `onBlur`, teclado e leitor de tela iguais); só o desenho muda: `appearance-none`, quadrado 20×20, raio 6px, borda 2px `currentColor`; marcada = fundo `currentColor` com ícone de visto (phosphor `Check`, `weight="bold"`) branco por cima, `pointer-events-none`; foco com `FOCO` de `estilos.ts`; `disabled` com opacidade 40%.
+- As telas que usam a caixa são claras fixas (`bg-white`, `text-black`), então `currentColor` vem do texto ao redor; nenhum `amber`, `accent-*` ou cor fora dos tokens.
+- O `<label>` em volta ganha `min-h-11` (alvo de toque ≥ 44px) e `cursor-pointer`; o texto e os links continuam como estão.
+- Caixas de admin/painel e do Caderno não mudam.
+
+- [ ] **Step 1:** Escrever `tests/caixaMarcar.test.mjs` que lê o fonte de `CaixaMarcar.tsx` e dos 4 pontos de uso e afirma: `type="checkbox"` e `appearance-none` em `CaixaMarcar`; `forwardRef`; nenhum `type="checkbox"` sobrando em `CamposLegais.tsx`, `CompleteSignupFields.tsx`, `CustomSignupFields.tsx` (todos importam `CaixaMarcar`); nenhum `accent-` nesses arquivos.
+- [ ] **Step 2:** `node --test tests/caixaMarcar.test.mjs` → FAIL (arquivo não existe).
+- [ ] **Step 3:** Criar `CaixaMarcar` e trocar os 4 pontos.
+- [ ] **Step 4:** `node --test tests/caixaMarcar.test.mjs tests/legal.test.mjs` → PASS; `bun test tests` sem falhas novas; typecheck.
+- [ ] **Step 5:** Captura do cadastro em 390×844 e 1280×800: caixa vazia, marcada e com foco de teclado.
+- [ ] **Step 6:** Commit `feat(web): caixas de aceite no visual P&B`.
+
 ## PR 3 — entrada do visitante (branch `entrada-visitante-pb`, a partir de `discipulei`)
 
 ### Task 11: porta curta P&B

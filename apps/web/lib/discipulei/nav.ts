@@ -140,6 +140,11 @@ export function rotaAprender(pathname: string | null | undefined): boolean {
   return segmentosDe(pathname).some((s) => SEGMENTOS_APRENDER.has(s))
 }
 
+/** A rota é o leitor da Bíblia? A busca (`/biblia/buscar`) não conta. */
+export function rotaLeitorBiblia(pathname: string | null | undefined): boolean {
+  return segmentosDe(pathname).at(-1) === 'biblia'
+}
+
 /** Qual item principal está ativo nesta rota (ou null). */
 export function abaAtiva(pathname: string | null | undefined): AbaId | null {
   const segs = segmentosDe(pathname)

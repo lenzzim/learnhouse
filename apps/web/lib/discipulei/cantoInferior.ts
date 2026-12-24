@@ -71,3 +71,12 @@ export function _zerarCanto() {
   querem.clear()
   ouvintes.clear()
 }
+
+/**
+ * A pílula de capítulo do leitor cede o canto só aos painéis que a própria
+ * pessoa abriu. Com um convite ela continua (é o caminho para trocar de livro
+ * no celular) e o convite é desenhado acima dela (--altura-pilula).
+ */
+export function pilulaCedeAoDono(dono: DonoCanto | null): boolean {
+  return dono !== null && PREEMPTA.includes(dono)
+}

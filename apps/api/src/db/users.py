@@ -1,9 +1,9 @@
 from typing import Optional, TYPE_CHECKING
 from datetime import datetime
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, StrictInt
 from sqlmodel import Field, SQLModel
 import sqlalchemy as sa
-from sqlalchemy import JSON, Boolean, Column, Index, String
+from sqlalchemy import JSON, Boolean, Column, Index, SmallInteger, String
 from sqlalchemy.dialects.postgresql import JSONB
 from src.db.roles import RoleRead
 
@@ -39,6 +39,7 @@ class UserCreate(UserBase):
     # copied to the user row; the others are only validated and recorded in the
     # append-only acceptance table (they are not columns of ``User``).
     birth_month: Optional[str] = None
+    birth_day: Optional[StrictInt] = None
     terms_version: Optional[int] = None
     privacy_version: Optional[int] = None
     faith_consent: bool = False
@@ -193,6 +194,8 @@ class User(UserBase, table=True):
     signup_method: Optional[str] = None
     is_superadmin: bool = Field(default=False)
     birth_month: Optional[str] = Field(default=None, sa_column=Column(String(7), nullable=True))
+    # Dia do nascimento (1-31); só no User, nunca em UserBase/Read. Sem dia vale a regra do mês.
+    birth_day: Optional[int] = Field(default=None, sa_column=Column(SmallInteger, nullable=True))
     # N60: conta existente no deploy da exclusão/termos (aceite de termos dispensado até nova versão).
     terms_legacy: bool = Field(default=False, sa_column=Column(Boolean, nullable=False, server_default=sa.false()))
     password_changed_at: Optional[datetime] = Field(default=None)

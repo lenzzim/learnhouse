@@ -2,7 +2,12 @@ from datetime import date
 from pathlib import Path
 import re
 import pytest
-from src.services.communities.consentimento import MIN_SIGNUP_AGE, meets_min_age
+from src.services.communities.consentimento import (
+    MIN_SIGNUP_AGE,
+    is_adult,
+    meets_min_age,
+    parse_birth_date,
+)
 from src.services.legal import versoes
 
 WEB = Path(__file__).resolve().parents[5] / "apps" / "web" / "content" / "legal"
@@ -45,3 +50,38 @@ def test_texts_cover_required_topics():
         assert t in _cabecalho("privacidade")[1]
     for t in TOPICOS_TERMOS:
         assert t in _cabecalho("termos")[1]
+
+
+def test_parse_birth_date_valida_data_real():
+    hoje = date(2026, 12, 23)
+    assert parse_birth_date("2004-02", 29, hoje) == date(2004, 2, 29)
+    with pytest.raises(ValueError):
+        parse_birth_date("2007-02", 29, hoje)
+    with pytest.raises(ValueError):
+        parse_birth_date("2010-04", 31, hoje)
+    with pytest.raises(ValueError):
+        parse_birth_date("2026-12", 24, hoje)
+
+
+def test_meets_min_age_exata_com_dia():
+    hoje = date(2026, 12, 23)
+    assert meets_min_age("2010-12", hoje, 23) is True
+    assert meets_min_age("2010-12", hoje, 24) is False
+    assert meets_min_age("2010-12", hoje) is False
+
+
+def test_is_adult_exata_com_dia():
+    hoje = date(2026, 12, 23)
+    assert is_adult("2008-12", hoje, 23) is True
+    assert is_adult("2008-12", hoje, None) is False
+
+
+def test_is_adult_nascido_em_29_de_fevereiro():
+    assert is_adult("2008-02", date(2026, 2, 28), 29) is False
+    assert is_adult("2008-02", date(2026, 3, 1), 29) is True
+
+
+def test_dia_invalido_cai_na_regra_do_mes():
+    hoje = date(2026, 12, 23)
+    assert meets_min_age("2010-12", hoje, 40) is False
+    assert meets_min_age("2010-11", hoje, 40) is True

@@ -266,10 +266,12 @@ async def author_is_adult(db: AsyncSession, discussion: Discussion) -> bool:
     """O autor do post é adulto hoje (N55: mês desconhecido ou inválido = menor)."""
     from src.services.communities.consentimento import is_adult
 
-    birth_month = (await db.execute(
-        select(User.birth_month).where(User.id == discussion.author_id)
-    )).scalar()
-    return is_adult(birth_month, date.today())
+    row = (await db.execute(
+        select(User.birth_month, User.birth_day).where(User.id == discussion.author_id)
+    )).first()
+    if row is None:
+        return False
+    return is_adult(row[0], date.today(), row[1])
 
 
 async def leitura_completa_vale(db: AsyncSession, discussion: Discussion, community: Optional[Community]) -> bool:

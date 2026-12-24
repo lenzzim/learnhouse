@@ -70,7 +70,7 @@ async def _pedido(db, provedor, cliente, redirect=REDIRECT, state="estado"):
 
 
 async def _adulto(db, user, org):
-    await consentimento.accept_consent(db, user, org.id, ConsentAccept(birth_month="1990-01"))
+    await consentimento.accept_consent(db, user, org.id, ConsentAccept(birth_month="1990-01", birth_day=15))
 
 
 def _qs(url):
@@ -96,7 +96,7 @@ async def test_menor_sem_idade_sem_aceite_revogado_nao_aprovam(
     db, org, regular_user, comunidade, provedor, cliente, caso
 ):
     if caso == "menor":
-        await consentimento.accept_consent(db, regular_user, org.id, ConsentAccept(birth_month="2020-01"))
+        await consentimento.accept_consent(db, regular_user, org.id, ConsentAccept(birth_month="2020-01", birth_day=15))
     elif caso == "aceite_revogado":
         await _adulto(db, regular_user, org)
         await consentimento.revoke_consent(db, regular_user, org.id)

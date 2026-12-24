@@ -29,6 +29,8 @@ interface SignupBody {
   bio?: string
   /** AAAA-MM; a API exige 16+. */
   birth_month?: string
+  /** Dia do mês; a API exige a data completa de quem ainda não tem. */
+  birth_day?: number | null
   terms_version?: number
   privacy_version?: number
   faith_consent?: boolean
@@ -59,6 +61,7 @@ export async function POST(request: NextRequest) {
     bio,
     custom_fields,
     birth_month,
+    birth_day,
     terms_version,
     privacy_version,
     faith_consent,
@@ -116,6 +119,7 @@ export async function POST(request: NextRequest) {
     last_name,
     bio,
     birth_month,
+    birth_day,
     terms_version,
     privacy_version,
     faith_consent,

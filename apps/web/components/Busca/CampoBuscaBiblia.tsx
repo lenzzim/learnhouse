@@ -13,7 +13,19 @@ import { useOrg } from '@components/Contexts/OrgContext'
 import { getUriWithOrg } from '@services/config/config'
 import { codigoLeitor, interpretarConsulta } from '@/lib/biblia/consulta'
 
-export function CampoBuscaBiblia({ versao, className = '' }: { versao: string; className?: string }) {
+export function CampoBuscaBiblia({
+  versao,
+  className = '',
+  focoInicial = false,
+  aoNavegar,
+}: {
+  versao: string
+  className?: string
+  /** Dentro da FolhaResponsiva: o campo já abre focado, também no celular. */
+  focoInicial?: boolean
+  /** Envolve a navegação (a folha fecha antes de o router mudar de página). */
+  aoNavegar?: (ir: () => void) => void
+}) {
   const { t } = useTranslation()
   const router = useRouter()
   const org = useOrg() as any
@@ -25,11 +37,12 @@ export function CampoBuscaBiblia({ versao, className = '' }: { versao: string; c
     if (!q) return
     const ref = interpretarConsulta(q)
     const slug = org?.slug ?? ''
-    if (ref) {
-      router.push(getUriWithOrg(slug, `/biblia?ref=${encodeURIComponent(codigoLeitor(ref))}&v=${encodeURIComponent(versao)}`))
-      return
-    }
-    router.push(getUriWithOrg(slug, `/biblia/buscar?q=${encodeURIComponent(q)}&v=${encodeURIComponent(versao)}`))
+    const destino = ref
+      ? `/biblia?ref=${encodeURIComponent(codigoLeitor(ref))}&v=${encodeURIComponent(versao)}`
+      : `/biblia/buscar?q=${encodeURIComponent(q)}&v=${encodeURIComponent(versao)}`
+    const ir = () => router.push(getUriWithOrg(slug, destino))
+    if (aoNavegar) aoNavegar(ir)
+    else ir()
   }
 
   return (
@@ -40,6 +53,7 @@ export function CampoBuscaBiblia({ versao, className = '' }: { versao: string; c
       <input
         id="campo-busca-biblia"
         type="search"
+        data-foco-inicial={focoInicial ? 'sempre' : undefined}
         value={valor}
         onChange={(e) => setValor(e.target.value)}
         placeholder={t('busca.biblia_placeholder_curto')}

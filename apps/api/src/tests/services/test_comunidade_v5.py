@@ -436,6 +436,48 @@ async def test_whatsapp_passo_unico_e_escolha(db, mundo):
     assert exc.value.status_code == 422
 
 
+async def test_whatsapp_joined_padrao_falso(db, mundo):
+    m, org = mundo, mundo["org"]
+    w = await membros.get_my_whatsapp(db, m["membro"], org.id)
+    assert w.joined is False
+
+
+async def test_whatsapp_entrei_grava_e_nao_mexe_no_grupo(db, mundo):
+    m, org = mundo, mundo["org"]
+    await _links_no_painel(db, m, org)
+    await membros.update_my_whatsapp(db, m["membro"], org.id, MyWhatsappUpdate(group="homens"))
+    w = await membros.update_my_whatsapp(db, m["membro"], org.id, MyWhatsappUpdate(joined=True))
+    assert w.joined is True and w.group == "homens" and w.url == LINK_H
+    w = await membros.get_my_whatsapp(db, m["membro"], org.id)
+    assert w.joined is True and w.group == "homens"
+
+
+async def test_whatsapp_joined_none_nao_apaga(db, mundo):
+    m, org = mundo, mundo["org"]
+    await membros.update_my_whatsapp(db, m["membro"], org.id, MyWhatsappUpdate(group="homens"))
+    await membros.update_my_whatsapp(db, m["membro"], org.id, MyWhatsappUpdate(joined=True))
+    # Trocar de grupo em Conta (sem joined) mantém o "Sim, entrei".
+    w = await membros.update_my_whatsapp(db, m["membro"], org.id, MyWhatsappUpdate(group="mulheres"))
+    assert w.joined is True and w.group == "mulheres"
+
+
+async def test_whatsapp_entrei_na_corrida_de_duas_abas_mantem_o_grupo(db, mundo, monkeypatch):
+    m, org = mundo, mundo["org"]
+    await membros.update_my_whatsapp(db, m["membro"], org.id, MyWhatsappUpdate(group="homens"))
+    real = membros._pref
+    chamadas = {"n": 0}
+
+    async def pref_atrasada(*args, **kwargs):
+        # A primeira leitura não vê a linha (a outra aba ainda não gravou).
+        chamadas["n"] += 1
+        return None if chamadas["n"] == 1 else await real(*args, **kwargs)
+
+    monkeypatch.setattr(membros, "_pref", pref_atrasada)
+    w = await membros.update_my_whatsapp(db, m["membro"], org.id, MyWhatsappUpdate(joined=True))
+    assert chamadas["n"] >= 2
+    assert w.joined is True and w.group == "homens"
+
+
 async def test_whatsapp_sem_link_configurado_nao_tem_padrao(db, mundo, monkeypatch):
     m, org = mundo, mundo["org"]
     monkeypatch.delenv("DISCIPULEI_WHATSAPP_HOMENS", raising=False)
@@ -494,7 +536,7 @@ async def test_whatsapp_genero_so_para_admin_e_sem_adicionar_a_grupo(db, mundo):
     from src.db.communities.social import ConsentAccept
     from src.services.communities import consentimento
 
-    await consentimento.accept_consent(db, m["membro"], org.id, ConsentAccept(birth_month="1990-01"))
+    await consentimento.accept_consent(db, m["membro"], org.id, ConsentAccept(birth_month="1990-01", birth_day=15))
     pessoa = await social.get_person(db, m["autora"], org.id, "user_regular")
     assert "homens" not in str(pessoa.model_dump()).lower()
 

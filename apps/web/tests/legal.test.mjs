@@ -5,12 +5,19 @@ import {
   VERSOES_LEGAIS,
   IDADE_MINIMA,
   temIdadeMinima,
+  diasNoMes,
+  ajustarDia,
+  aniversarioHoje,
+  mostrarPedidoDia,
+  diasDoPedido,
+  mostrarParabens,
   lerCabecalho,
   validarCamposLegais,
   CODIGOS_PORTAO,
   EVENTO_PORTAO_LEGAL,
   chaveErroLegal,
   codigoPortaoLegal,
+  montarNascimento,
 } from '../lib/discipulei/legal.ts'
 
 test('idade mínima é 16 e conta só a partir do mês seguinte ao aniversário', () => {
@@ -53,17 +60,17 @@ test('validarCamposLegais', () => {
   assert.deepEqual(
     validarCamposLegais({ birth_month: '', aceitou_termos: false, consentiu_fe: false }, hoje),
     {
-      birth_month: 'legal.erros.mes_obrigatorio',
+      birth_month: 'legal.erros.data_obrigatoria',
       aceitou_termos: 'legal.erros.aceite_obrigatorio',
       consentiu_fe: 'legal.erros.fe_obrigatoria',
     },
   )
   assert.deepEqual(
-    validarCamposLegais({ birth_month: '2011-06', aceitou_termos: true, consentiu_fe: true }, hoje),
+    validarCamposLegais({ birth_month: '2011-06', birth_day: 10, aceitou_termos: true, consentiu_fe: true }, hoje),
     { birth_month: 'legal.erros.menor_16' },
   )
   assert.deepEqual(
-    validarCamposLegais({ birth_month: '1990-01', aceitou_termos: true, consentiu_fe: true }, hoje),
+    validarCamposLegais({ birth_month: '1990-01', birth_day: 10, aceitou_termos: true, consentiu_fe: true }, hoje),
     {},
   )
 })
@@ -154,7 +161,7 @@ test('OpenSignup e InviteOnlySignUp usam CamposLegais e validarCamposLegais', ()
 
 test('locales têm legal.campos e as 15 chaves legal.erros', () => {
   const erros = [
-    'mes_obrigatorio', 'menor_16', 'aceite_obrigatorio', 'fe_obrigatoria',
+    'data_obrigatoria', 'menor_16', 'aceite_obrigatorio', 'fe_obrigatoria',
     'terms_acceptance_required', 'account_blocked_age', 'terms_version_outdated',
     'faith_consent_required', 'birth_month_required', 'under_min_age',
     'deletion_forbidden', 'deletion_not_pending', 'deletion_confirmation_mismatch',
@@ -162,7 +169,7 @@ test('locales têm legal.campos e as 15 chaves legal.erros', () => {
   ]
   for (const l of ['pt', 'en', 'es']) {
     const j = JSON.parse(readFileSync(`locales/${l}.json`, 'utf8'))
-    for (const k of ['nascimento', 'nascimento_ajuda', 'aceite', 'fe']) assert.ok(j.legal.campos?.[k], `${l} campos.${k}`)
+    for (const k of ['nascimento', 'nascimento_ajuda', 'dia', 'mes', 'ano', 'aceite', 'fe']) assert.ok(j.legal.campos?.[k], `${l} campos.${k}`)
     for (const k of erros) assert.ok(j.legal.erros?.[k], `${l} erros.${k}`)
     if (l === 'pt') assert.ok(j.legal.campos.fe.includes('art. 11'))
   }
@@ -180,6 +187,22 @@ test('página /account do hub usa o pedido de exclusão, sem apagar na hora', ()
   assert.ok(!src.includes('deleteUser'), 'sem deleteUser')
   assert.ok(!existsSync('app/(hub)/account/_lib/deleteUser.ts'))
   assert.ok(!existsSync('services/settings/deleteAccount.ts'))
+})
+
+test('montarNascimento: par completo, mês vazio até ano e mês, dia impossível vira null', () => {
+  assert.deepEqual(montarNascimento('', '', 31), { birth_month: '', birth_day: 31 })
+  assert.deepEqual(montarNascimento('1995', '', 31), { birth_month: '', birth_day: 31 })
+  assert.deepEqual(montarNascimento('1995', '01', 31), { birth_month: '1995-01', birth_day: 31 })
+  assert.deepEqual(montarNascimento('1995', '02', 31), { birth_month: '1995-02', birth_day: null })
+  assert.deepEqual(montarNascimento('1995', '02', null), { birth_month: '1995-02', birth_day: null })
+})
+
+test('cadastros aplicam a mudança dos campos legais numa atualização só', () => {
+  for (const f of ['OpenSignup', 'InviteOnlySignUp']) {
+    const src = readFileSync(`app/auth/signup/${f}.tsx`, 'utf8')
+    assert.ok(src.includes('formik.setValues((v) => ({ ...v, ...mudanca }))'), `${f} setValues`)
+    assert.ok(!src.includes('formik.setFieldValue(campo'), `${f} setFieldValue por campo`)
+  }
 })
 
 test('nenhum código do app chama a rota antiga DELETE users/user_id/', () => {
@@ -237,10 +260,10 @@ test('locales têm legal.exclusao e legal.admin nos três idiomas', () => {
 })
 
 test('validarCamposLegais sem exigir nascimento não cobra birth_month', () => {
-  const v = { birth_month: '', aceitou_termos: true, consentiu_fe: true }
+  const v = { birth_month: '', birth_day: null, aceitou_termos: true, consentiu_fe: true }
   const hoje = new Date(2026, 11, 22)
   assert.equal(validarCamposLegais(v, hoje, false).birth_month, undefined)
-  assert.equal(validarCamposLegais(v, hoje).birth_month, 'legal.erros.mes_obrigatorio')
+  assert.equal(validarCamposLegais(v, hoje).birth_month, 'legal.erros.data_obrigatoria')
 })
 
 test('layout (withmenu) monta PortaoLegal fora do modo chromeless', () => {
@@ -291,8 +314,119 @@ test('getResponseMetadata também avisa o portão', () => {
 
 test('validarCamposLegais: TelaAceite deixa o menor de 16 seguir para o servidor', () => {
   const hoje = new Date(2026, 11, 22)
-  const v = { birth_month: '2011-06', aceitou_termos: true, consentiu_fe: true }
+  const v = { birth_month: '2011-06', birth_day: 10, aceitou_termos: true, consentiu_fe: true }
   assert.equal(validarCamposLegais(v, hoje, true, false).birth_month, undefined)
   assert.equal(validarCamposLegais(v, hoje).birth_month, 'legal.erros.menor_16')
-  assert.equal(validarCamposLegais({ ...v, birth_month: '' }, hoje, true, false).birth_month, 'legal.erros.mes_obrigatorio')
+  assert.equal(validarCamposLegais({ ...v, birth_month: '' }, hoje, true, false).birth_month, 'legal.erros.data_obrigatoria')
+})
+
+test('temIdadeMinima com dia: 16 anos na própria data de aniversário', () => {
+  assert.equal(temIdadeMinima('2010-12', new Date(2026, 11, 23), 23), true)
+  assert.equal(temIdadeMinima('2010-12', new Date(2026, 11, 23), 24), false)
+  assert.equal(temIdadeMinima('2010-12', new Date(2026, 11, 22), 23), false)
+  assert.equal(temIdadeMinima('2010-11', new Date(2026, 11, 1), 30), true)
+  assert.equal(temIdadeMinima('2010-12', new Date(2027, 0, 1), 31), true)
+})
+
+test('temIdadeMinima com dia: 29/02 conta a partir de 01/03 em ano não bissexto', () => {
+  // 2084 é bissexto, 2100 não: o 16º aniversário cai em 01/03/2100
+  assert.equal(temIdadeMinima('2084-02', new Date(2100, 1, 28), 29), false)
+  assert.equal(temIdadeMinima('2084-02', new Date(2100, 2, 1), 29), true)
+  // 2012 -> 2028, ambos bissextos: vale em 29/02
+  assert.equal(temIdadeMinima('2012-02', new Date(2028, 1, 29), 29), true)
+  assert.equal(temIdadeMinima('2012-02', new Date(2028, 1, 28), 29), false)
+  // 29/02 não existe em 2010
+  assert.equal(temIdadeMinima('2010-02', new Date(2030, 0, 1), 29), false)
+})
+
+test('temIdadeMinima com dia inválido ou mês inválido é false', () => {
+  assert.equal(temIdadeMinima('2010-12', new Date(2030, 0, 1), 0), false)
+  assert.equal(temIdadeMinima('2010-12', new Date(2030, 0, 1), 32), false)
+  assert.equal(temIdadeMinima('2010-13', new Date(2030, 0, 1), 5), false)
+  assert.equal(temIdadeMinima('2010-12', new Date(2030, 0, 1), null), true)
+})
+
+test('diasNoMes', () => {
+  assert.equal(diasNoMes(2026, 2), 28)
+  assert.equal(diasNoMes(2024, 2), 29)
+  assert.equal(diasNoMes(2100, 2), 28)
+  assert.equal(diasNoMes(2000, 2), 29)
+  assert.equal(diasNoMes(2026, 4), 30)
+  assert.equal(diasNoMes(2026, 12), 31)
+})
+
+test('ajustarDia limpa o dia que não existe no mês', () => {
+  assert.equal(ajustarDia(31, 2026, 2), null)
+  assert.equal(ajustarDia(31, 2026, 4), null)
+  assert.equal(ajustarDia(29, 2026, 2), null)
+  assert.equal(ajustarDia(29, 2024, 2), 29)
+  assert.equal(ajustarDia(29, null, 2), 29)
+  assert.equal(ajustarDia(30, 2026, 4), 30)
+  assert.equal(ajustarDia(null, 2026, 4), null)
+  assert.equal(ajustarDia(10, 2026, null), 10)
+  assert.equal(ajustarDia(31, 2026, null), 31)
+  assert.equal(ajustarDia(0, 2026, 4), null)
+})
+
+test('aniversarioHoje usa a data local e trata 29/02', () => {
+  assert.equal(aniversarioHoje('02-29', new Date(2026, 1, 28)), true)
+  assert.equal(aniversarioHoje('02-29', new Date(2026, 2, 1)), false)
+  assert.equal(aniversarioHoje('02-29', new Date(2028, 1, 28)), false)
+  assert.equal(aniversarioHoje('02-29', new Date(2028, 1, 29)), true)
+  assert.equal(aniversarioHoje('12-23', new Date(2026, 11, 23, 23, 59)), true)
+  assert.equal(aniversarioHoje('12-23', new Date(2026, 11, 24, 0, 0)), false)
+  assert.equal(aniversarioHoje(null, new Date(2026, 11, 23)), false)
+  assert.equal(aniversarioHoje(undefined, new Date(2026, 11, 23)), false)
+  assert.equal(aniversarioHoje('abc', new Date(2026, 11, 23)), false)
+  assert.equal(aniversarioHoje('13-01', new Date(2026, 11, 23)), false)
+})
+
+test('validarCamposLegais: sem dia ou sem mês pede a data completa', () => {
+  const hoje = new Date(2026, 11, 22)
+  const ok = { aceitou_termos: true, consentiu_fe: true }
+  assert.equal(validarCamposLegais({ ...ok, birth_month: '1990-01', birth_day: null }, hoje).birth_month, 'legal.erros.data_obrigatoria')
+  assert.equal(validarCamposLegais({ ...ok, birth_month: '', birth_day: 5 }, hoje).birth_month, 'legal.erros.data_obrigatoria')
+  assert.equal(validarCamposLegais({ ...ok, birth_month: '1990-01', birth_day: 5 }, hoje).birth_month, undefined)
+  assert.equal(validarCamposLegais({ ...ok, birth_month: '1990-01', birth_day: null }, hoje, false).birth_month, undefined)
+  // 16 anos na própria data de aniversário
+  assert.equal(validarCamposLegais({ ...ok, birth_month: '2010-12', birth_day: 22 }, hoje).birth_month, undefined)
+  assert.equal(validarCamposLegais({ ...ok, birth_month: '2010-12', birth_day: 23 }, hoje).birth_month, 'legal.erros.menor_16')
+})
+
+test('pedido do dia: só para quem tem mês, não tem dia e não fechou', () => {
+  const semDia = { birth_day_known: false, needs_age: false }
+  assert.equal(mostrarPedidoDia(semDia, false), true)
+  assert.equal(mostrarPedidoDia(semDia, true), false)
+  assert.equal(mostrarPedidoDia({ birth_day_known: true, needs_age: false }, false), false)
+  // sem mês a API recusa o dia sozinho: quem pede a data completa é o portão
+  assert.equal(mostrarPedidoDia({ birth_day_known: false, needs_age: true }, false), false)
+  assert.equal(mostrarPedidoDia(undefined, false), false)
+})
+
+test('parabéns: no dia, até ser fechado naquele ano', () => {
+  const hoje = new Date(2026, 11, 23)
+  assert.equal(mostrarParabens('12-23', null, hoje), true)
+  assert.equal(mostrarParabens('12-23', '2025', hoje), true)
+  assert.equal(mostrarParabens('12-23', '2026', hoje), false)
+  assert.equal(mostrarParabens('12-24', null, hoje), false)
+  assert.equal(mostrarParabens(null, null, hoje), false)
+  assert.equal(mostrarParabens(undefined, null, hoje), false)
+})
+
+test('título dos parabéns: saudação, palavra em destaque e só então o primeiro nome', () => {
+  for (const idioma of ['pt', 'en', 'es', 'ar']) {
+    const { aniversario } = JSON.parse(readFileSync(new URL(`../locales/${idioma}.json`, import.meta.url), 'utf8'))
+    const { parabens_titulo: titulo, parabens_destaque: destaque } = aniversario
+    assert.ok(titulo.includes(destaque), idioma)
+    assert.ok(titulo.indexOf(destaque) + destaque.length < titulo.indexOf('{{nome}}'), idioma)
+  }
+  const pt = JSON.parse(readFileSync(new URL('../locales/pt.json', import.meta.url), 'utf8'))
+  assert.equal(pt.aniversario.parabens_titulo, 'Feliz aniversário, {{nome}}')
+})
+
+test('grade do pedido do dia: só os dias do mês de nascimento; sem o dado, 31', () => {
+  assert.deepEqual(diasDoPedido(28), Array.from({ length: 28 }, (_, i) => i + 1))
+  assert.equal(diasDoPedido(30).at(-1), 30)
+  assert.equal(diasDoPedido(null).length, 31)
+  assert.equal(diasDoPedido(undefined).length, 31)
 })

@@ -29,6 +29,8 @@ export interface MeuWhatsapp {
   url: string | null
   /** O grupo escolhido tem link? false = "Em breve o link aparece aqui". */
   configured: boolean
+  /** A pessoa disse "Sim, entrei": o convite do Hoje some. */
+  joined: boolean
 }
 
 export interface ConfigComunidade {
@@ -137,10 +139,13 @@ export function obterMeuWhatsapp(orgId: number, token?: string) {
   return chamar<MeuWhatsapp>(`${base()}/whatsapp?org_id=${orgId}`, 'GET', null, token)
 }
 
-/** group = escolha; dismissed = "Agora não"; group null sem dismissed = apagar a escolha. */
+/**
+ * group = escolha; dismissed = "Agora não"; group null sem dismissed = apagar a escolha.
+ * joined = "Sim, entrei" (mande junto o grupo atual: a API não mexe no grupo quando só vem joined).
+ */
 export function salvarMeuWhatsapp(
   orgId: number,
-  dados: { group: GrupoWhatsapp | null; dismissed?: boolean },
+  dados: { group: GrupoWhatsapp | null; dismissed?: boolean; joined?: boolean },
   token?: string
 ) {
   return chamar<MeuWhatsapp>(`${base()}/whatsapp?org_id=${orgId}`, 'PUT', dados, token)

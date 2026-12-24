@@ -6609,6 +6609,9 @@
   },
   "biblia": {
     "titulo": "Biblia",
+    "recentes": "Recientes",
+    "livro_capitulo": "Libro y capítulo",
+    "mais_opcoes": "Más opciones",
     "livro": "Libro",
     "capitulo": "Capítulo",
     "capitulo_n": "Capítulo {{n}}",
@@ -7460,13 +7463,13 @@
     "aceite": {
       "titulo": "Tu perfil aparecerá en la comunidad",
       "corpo": "Para que la comunidad esté más viva, todas las personas pasan a tener un perfil visible para los demás miembros con sesión iniciada: foto, nombre, biografía y cuántas personas te siguen. Participar en una comunidad cristiana puede revelar tu religión, que es un dato personal sensible. Por eso pedimos tu consentimiento. Puedes retirarlo cuando quieras, en Personas.",
-      "rotulo": "Mes y año de nacimiento",
+      "rotulo": "Fecha de nacimiento",
       "ajuda": "Las personas menores de 18 años no aparecen en la lista de personas.",
       "menor": "Sigues usando la comunidad con normalidad, pero no apareces en la lista de personas.",
       "aceitar": "Aceptar y aparecer",
       "agora": "Ahora no",
       "provisorio": "texto provisorio",
-      "escolha": "Elige el mes y el año",
+      "escolha": "Elige el día, el mes y el año",
       "erro": "No se pudo guardar. Inténtalo de nuevo.",
       "fechar": "Entendido",
       "status_aceito": "Tu perfil aparece en la comunidad",
@@ -7695,7 +7698,12 @@
     "conta_mulheres": "Mujeres",
     "conta_nenhum": "Prefiero no decirlo",
     "conta_salvo": "Elección guardada.",
-    "em_breve": "Pronto el enlace del grupo aparecerá aquí."
+    "em_breve": "Pronto el enlace del grupo aparecerá aquí.",
+    "entrar": "Entrar",
+    "confirmar_pergunta": "¿Entraste al grupo?",
+    "sim_entrei": "Sí, entré",
+    "ainda_nao": "Todavía no",
+    "abrir_grupo": "Abrir el grupo"
   },
   "salvos": {
     "titulo": "Guardados",
@@ -8172,15 +8180,18 @@
   },
   "entrada": {
     "rotulo": "Comunidad cristiana",
-    "titulo": "Discipulei es un lugar para leer la Biblia, escribir lo que Dios te habla y caminar junto a otros discípulos.",
-    "descricao": "Las conversaciones de la comunidad son para quien tiene cuenta. Entra o crea la tuya para leer, publicar y orar juntos.",
+    "titulo": "Leer la Biblia de {{destaque}}, junto a otros discípulos.",
+    "descricao": "Las conversaciones de la comunidad son para quien tiene cuenta. Entra o crea la tuya: es gratis.",
     "entrar": "Entrar",
     "criar_conta": "Crear cuenta",
     "areas_titulo": "Áreas de la comunidad",
     "areas_descricao": "Cada área tiene su tema. Entra para ver las conversaciones.",
-    "convite_fim": "¿Listo para participar?",
     "sessao_titulo": "No fue posible renovar tu sesión",
-    "sessao_descricao": "Entra de nuevo para seguir donde lo dejaste."
+    "sessao_descricao": "Entra de nuevo para seguir donde lo dejaste.",
+    "titulo_destaque": "cerca",
+    "trilha_titulo": "Ruta del Discipulado",
+    "trilha_texto": "Estudios a tu ritmo para empezar a caminar con Jesús.",
+    "trilha_link": "Conocer la Ruta"
   },
   "legal": {
     "titulo_termos": "Términos de uso",
@@ -8203,14 +8214,17 @@
       "sair": "Salir"
     },
     "campos": {
-      "nascimento": "Mes y año de nacimiento",
-      "nascimento_ajuda": "Debes tener 16 años o más.",
+      "nascimento": "Fecha de nacimiento",
+      "nascimento_ajuda": "Para confirmar la edad mínima y felicitarte en tu día. Solo tú lo ves.",
+      "dia": "Día",
+      "mes": "Mes",
+      "ano": "Año",
       "aceite": "He leído y acepto los {termos} y la {privacidade}.",
       "fe": "Autorizo a Discipulei a tratar datos sobre mi fe — lo que escribo en notas, publicaciones y desafíos — para que la app funcione. Es un dato sensible según la LGPD (art. 11). Sin esta autorización no es posible usar la app.",
       "selecione": "Selecciona"
     },
     "erros": {
-      "mes_obrigatorio": "Indica el mes y el año de nacimiento.",
+      "data_obrigatoria": "Indica el día, el mes y el año de nacimiento.",
       "menor_16": "Debes tener 16 años o más para usar Discipulei.",
       "aceite_obrigatorio": "Acepta los Términos de uso y la Política de privacidad para continuar.",
       "fe_obrigatoria": "Sin la autorización para tratar datos sobre la fe no es posible usar la app.",
@@ -8218,7 +8232,7 @@
       "account_blocked_age": "Esta cuenta está bloqueada por no alcanzar la edad mínima de 16 años.",
       "terms_version_outdated": "Los términos cambiaron. Recarga la página y acepta la versión actual.",
       "faith_consent_required": "La autorización para tratar datos sobre la fe es obligatoria.",
-      "birth_month_required": "Indica el mes y el año de nacimiento.",
+      "birth_month_required": "Indica el día, el mes y el año de nacimiento.",
       "under_min_age": "Debes tener 16 años o más para crear una cuenta.",
       "deletion_forbidden": "No tienes permiso para completar esta eliminación.",
       "deletion_not_pending": "Esta solicitud de eliminación ya no está pendiente.",
@@ -8284,5 +8298,17 @@
     "nada_encontrado": "No se encontró nada",
     "fechar": "Cerrar",
     "escolher": "Elegir"
+  },
+  "aniversario": {
+    "pedido_titulo": "¿Quieres que te felicitemos en tu cumpleaños?",
+    "pedido_texto": "Indica el día. Solo tú lo ves.",
+    "salvar": "Guardar",
+    "agora_nao": "Ahora no",
+    "parabens_titulo": "Feliz cumpleaños, {{nome}}",
+    "parabens_destaque": "cumpleaños",
+    "parabens_texto": "[DONO: texto final] Que este nuevo año sea de caminar cerca de Dios.",
+    "fechar": "Cerrar",
+    "data_invalida": "Fecha de nacimiento no válida.",
+    "erro": "No se pudo guardar. Inténtalo de nuevo."
   }
 }

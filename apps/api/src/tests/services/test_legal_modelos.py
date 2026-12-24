@@ -36,9 +36,10 @@ def _alembic_heads() -> set:
 def test_single_alembic_head():
     # Chain: N60 (f2b4d6e8a0c3) -> N59 (a3c5e7f9b1d2) -> N55 stage 2
     # (f9a1c3e5b7d6) -> N58 scheduled posts (b2d4f6a8c0e1) -> N58 MCP
-    # (c3e5a7b9d1f2). A second head means a newly merged migration was not
+    # (c3e5a7b9d1f2) -> birth_day (f2a4c6e8b0d1) -> WhatsApp "Sim, entrei"
+    # (d4f6a8c0e2b4). A second head means a newly merged migration was not
     # re-chained.
-    assert _alembic_heads() == {"c3e5a7b9d1f2"}
+    assert _alembic_heads() == {"d4f6a8c0e2b4"}
 
 
 def test_tables_registered_with_user_fks():

@@ -126,7 +126,7 @@ function CartaoMeuPerfil({ orgId, token }: { orgId: number; token?: string }) {
   const mudarAceite = async (acao: 'aceitar' | 'retirar') => {
     setSalvando(true)
     try {
-      const nova = acao === 'aceitar' ? await aceitarAceite(orgId, null, token) : await retirarAceite(orgId, token)
+      const nova = acao === 'aceitar' ? await aceitarAceite(orgId, null, null, token) : await retirarAceite(orgId, token)
       queryClient.setQueryData(chaveAceite(orgId), nova)
       queryClient.invalidateQueries({ queryKey: ['social'] })
       // O botão pressionado sai de cena; o foco vai para o botão que o substitui.
