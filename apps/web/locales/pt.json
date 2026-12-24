@@ -8324,5 +8324,11 @@
     "respostas_other": "{{count}} pessoas da igreja responderam",
     "primeira": "Seja a primeira pessoa a responder",
     "versao_aberta": "Mostrando na {{versao}}"
+  },
+  "versiculo_dia": {
+    "titulo": "Versículo do dia",
+    "ler_capitulo": "Ler o capítulo",
+    "anotar": "Anotar",
+    "erro_texto": "Não foi possível carregar o texto agora."
   }
 }

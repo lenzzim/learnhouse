@@ -13,24 +13,21 @@ import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { getUriWithOrg } from '@services/config/config'
 import { obterPassagemHoje } from '@services/passagem/passagem'
-import { getVersesComRecuo, rotuloVerso, type Trecho } from '@/lib/biblia/fontes'
+import { rotuloVerso } from '@/lib/biblia/fontes'
 import { formatarReferencia, lerCodigoReferencia } from '@/lib/biblia/referencias'
-import { CHAVE_VERSAO_LEITOR, versaoPorId } from '@/lib/biblia/versoes'
+import { versaoPorId } from '@/lib/biblia/versoes'
 import { dataLocal } from '@/lib/caderno/conteudo'
 import {
   chaveRespostas,
-  comPrazo,
   diaBrasilia,
   esperaCartao,
   estadoDoCartao,
   lembrarCartao,
-  PRAZO_FONTE_MS,
   urlLeitor,
   urlTcdComCitacao,
-  versaoDoCartao,
 } from '@/lib/discipulei/passagem'
 import { useBibliaIdioma, useNomesLivros } from '@components/Biblia/useBibliaIdioma'
-import { useAcessoBiblia, useFums } from '@components/Biblia/useFonteBiblia'
+import { useTextoDoTrecho } from '@components/Biblia/useTextoDoTrecho'
 import { useOrg } from '@components/Contexts/OrgContext'
 import { useDadosNav } from '@components/Discipulei/Navegacao/useDadosNav'
 import {
@@ -49,61 +46,6 @@ const CARTAO = 'min-h-[23rem] sm:min-h-72 rounded-2xl border border-[var(--line)
 const LINK =
   'inline-flex min-h-11 items-center gap-1 text-sm font-medium text-[var(--text)] underline ' +
   'decoration-[var(--link-underline)] underline-offset-4 ' + FOCO
-
-type Texto =
-  | { tipo: 'carregando' }
-  | { tipo: 'erro' }
-  | { tipo: 'pronto'; trecho: Trecho; versao: string; recuou: boolean }
-
-/** O texto na versão da pessoa; se ela falhar, na aberta do idioma. */
-function useTextoDaPassagem(codigo: string | undefined): { versao: string; texto: Texto } {
-  const acesso = useAcessoBiblia()
-  const { versaoPadrao, versaoAberta, montado } = useBibliaIdioma()
-  const [salva, setSalva] = useState<string | null>(null)
-  useEffect(() => {
-    try {
-      setSalva(window.localStorage.getItem(CHAVE_VERSAO_LEITOR))
-    } catch {
-      // sem armazenamento: fica a padrão
-    }
-  }, [])
-  const versao = versaoDoCartao(salva, versaoPadrao)
-  const esperaSessao = versaoPorId(versao)?.fonte === 'licenciada' && acesso.carregandoSessao
-  const [texto, setTexto] = useState<Texto>({ tipo: 'carregando' })
-
-  useEffect(() => {
-    if (!codigo || !montado || esperaSessao) return
-    let vivo = true
-    const carregar = async () => {
-      const ref = lerCodigoReferencia(codigo)
-      if (!ref) throw new Error('referencia_invalida')
-      const ler = async (id: string) => {
-        const r = await comPrazo(getVersesComRecuo(id, ref, acesso), PRAZO_FONTE_MS)
-        if (!r.versos.length) throw new Error('sem_texto')
-        return r
-      }
-      try {
-        const r = await ler(versao)
-        return { trecho: r, versao: r.recuo?.para ?? versao, recuou: !!r.recuo }
-      } catch (erro) {
-        if (versao === versaoAberta) throw erro
-        return { trecho: await ler(versaoAberta), versao: versaoAberta, recuou: true }
-      }
-    }
-    setTexto({ tipo: 'carregando' })
-    carregar()
-      .then((r) => vivo && setTexto({ tipo: 'pronto', ...r }))
-      .catch(() => vivo && setTexto({ tipo: 'erro' }))
-    return () => {
-      vivo = false
-    }
-    // o token entra pela chave `acesso.logado`
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [codigo, versao, versaoAberta, montado, esperaSessao, acesso.logado])
-
-  useFums(texto.tipo === 'pronto' ? [texto.trecho.capitulo.fums] : [])
-  return { versao, texto }
-}
 
 export function CartaoPassagem({ className = '' }: { className?: string }) {
   const { t } = useTranslation()
@@ -127,7 +69,7 @@ export function CartaoPassagem({ className = '' }: { className?: string }) {
   useEffect(() => {
     if (orgId && passagem !== undefined) lembrarCartao(guarda, orgId, diaBrasilia(), passagem !== null)
   }, [orgId, passagem, dataUpdatedAt, errorUpdatedAt])
-  const { versao, texto } = useTextoDaPassagem(passagem?.ref)
+  const { versao, texto } = useTextoDoTrecho(passagem?.ref)
   // nome do livro no idioma da interface, como no "Continue lendo"
   const { versaoPadrao, montado } = useBibliaIdioma()
   const nomes = useNomesLivros(montado ? versaoPadrao : null)
