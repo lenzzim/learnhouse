@@ -66,3 +66,20 @@ test('rótulo abreviado de livro de nome longo, na abreviação da versão', () 
   const en = { '1TH': { nome: '1 Thessalonians', abrev: '1Thess' } }
   assert.equal(s.rotuloSelecao('1TH', 4, sel, en, true), '1Thess 4:13-18')
 })
+
+// Barra dupla (Task 2): quanto rolar para o versículo tocado não ficar atrás da barra.
+test('ja visivel nao rola', () => {
+  assert.equal(s.rolagemParaMostrar({ topo: 300, fundo: 360 }, 600), 0)
+})
+
+test('atras da barra rola o necessario', () => {
+  assert.equal(s.rolagemParaMostrar({ topo: 520, fundo: 580 }, 500), 92)
+})
+
+test('nao passa do topo minimo', () => {
+  assert.equal(s.rolagemParaMostrar({ topo: 150, fundo: 900 }, 500), 70)
+})
+
+test('topo acima do minimo nao rola para cima', () => {
+  assert.equal(s.rolagemParaMostrar({ topo: 40, fundo: 900 }, 500), 0)
+})

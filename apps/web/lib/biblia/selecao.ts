@@ -103,3 +103,17 @@ export function copiaPermitida(versaoId: string | null | undefined, quantidade: 
   const max = limiteCopia(versaoId)
   return politicaCopia(versaoId).permiteCopiar && (max === null || quantidade <= max)
 }
+
+/**
+ * Pixels a rolar para baixo para o versículo tocado não ficar atrás da barra
+ * da seleção (celular). Rola só o necessário, sem levar o topo do versículo
+ * para cima de `topoMinimo` (o cabeçalho). Nunca negativo.
+ */
+export function rolagemParaMostrar(
+  verso: { topo: number; fundo: number },
+  topoBarra: number,
+  folga = 12,
+  topoMinimo = 80,
+): number {
+  return Math.max(0, Math.min(verso.fundo + folga - topoBarra, verso.topo - topoMinimo))
+}

@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { ESTADO_INICIAL, proximoEstado, type EstadoImersivo } from '@/lib/discipulei/leituraImersiva'
+import { rolagemProgramadaAtiva } from '@/lib/discipulei/rolagemProgramada'
 
 /**
  * Leitura imersiva: no celular/tablet as barras do shell (topo e abas) saem
@@ -91,9 +92,10 @@ function focoNasBarras(): boolean {
   }
 }
 
-/** Seletor, modal ou menu aberto, ou foco de teclado numa das barras. */
+/** Seletor, modal ou menu aberto, foco de teclado numa das barras, ou rolagem feita pelo código. */
 function bloqueado(): boolean {
   return (
+    rolagemProgramadaAtiva() ||
     !!document.querySelector('[data-seletor-conteudo]') ||
     !!document.querySelector('[role="dialog"][data-state="open"]') ||
     !!document.querySelector('[role="menu"][data-state="open"]') ||

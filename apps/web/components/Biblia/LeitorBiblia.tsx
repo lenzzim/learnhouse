@@ -23,11 +23,13 @@ import {
   estenderSelecao,
   limiteCopia,
   referenciasDosTrechos,
+  rolagemParaMostrar,
   rotuloSelecao,
   textoCopia,
 } from '@/lib/biblia/selecao'
 import { blocoCitacao, textoDoBloco } from '@/lib/biblia/citacao'
 import { guardarCitacaoPendente } from '@/lib/caderno/citacaoPendente'
+import { marcarRolagemProgramada } from '@/lib/discipulei/rolagemProgramada'
 import { dataLocal } from '@/lib/caderno/conteudo'
 import type { Cor } from '@/lib/caderno/cores'
 import { URL_STEPBIBLE, idiomaOriginal, type PalavraOriginal } from '@/lib/biblia/original'
@@ -290,6 +292,24 @@ export default function LeitorBiblia() {
     setSelecao([])
     setAncora(null)
   }
+  // Celular: o versículo tocado não pode ficar atrás da barra da seleção
+  // (duas faixas, mais alta que antes). Rola só o necessário.
+  useEffect(() => {
+    if (!selecao.length || foco === null || !selecao.includes(foco)) return
+    if (!window.matchMedia('(max-width: 1023.98px)').matches) return
+    const quadro = requestAnimationFrame(() => {
+      const verso = document.getElementById(`v${foco}`)
+      const barra = document.querySelector<HTMLElement>('[data-barra-selecao]')
+      if (!verso || !barra) return
+      const r = verso.getBoundingClientRect()
+      const dy = rolagemParaMostrar({ topo: r.top, fundo: r.bottom }, barra.getBoundingClientRect().top)
+      if (dy <= 0) return
+      const reduzir = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      marcarRolagemProgramada()
+      window.scrollBy({ top: dy, behavior: reduzir ? 'auto' : 'smooth' })
+    })
+    return () => cancelAnimationFrame(quadro)
+  }, [selecao, foco])
   const primeiroVerso = versosA.findIndex(Boolean) + 1 || 1
   const focoAtual = foco ?? (ini !== undefined && existeVerso(ini) ? ini : primeiroVerso)
   /** Setas/Home/End nos números (lista com um só ponto de Tab); Shift+seta estende. */
