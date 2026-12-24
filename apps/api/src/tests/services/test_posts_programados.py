@@ -680,11 +680,14 @@ async def test_publicando_preso_volta_para_pendente(db, mundo, fabrica, sem_efei
     m = mundo
     preso = await _agendar(db, m["membro"], "community_geral", _novo("2026-12-23T07:00", title="Preso"))
     recente = await _agendar(db, m["membro"], "community_geral", _novo("2026-12-23T08:00", title="Recente"))
-    agora = datetime.now(timezone.utc)
+    # Relógio fixo (antes das 07:00 do dia 23): com datetime.now() o teste
+    # passava a publicar "Preso" depois de 23/12/2026 e quebrava.
+    agora = AGORA
+    agora_local = agora.astimezone().replace(tzinfo=None)  # como o agendador compara updated_at
     for r, minutos in ((preso, 11), (recente, 5)):
         sp = await _row(db, r.scheduled_uuid)
         sp.status = STATUS_PUBLICANDO
-        sp.updated_at = str(datetime.now() - timedelta(minutes=minutos))
+        sp.updated_at = str(agora_local - timedelta(minutes=minutos))
         db.add(sp)
     await db.commit()
 
