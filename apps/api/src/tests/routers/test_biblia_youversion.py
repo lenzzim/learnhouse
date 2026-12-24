@@ -13,6 +13,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from src.services.biblia import apibible, youversion
+from src.services.biblia.versiculo_do_dia import _limpar_cache
 from src.tests.routers.test_biblia_router import RedisFalso, _app
 
 CHAVE_YV = "yv-chave-secreta-de-teste-fedcba9876543210"
@@ -343,3 +344,25 @@ class TestVersoes:
         assert por_id["nvi"]["disponivel"] and por_id["ara"]["disponivel"]
         assert por_id["ara"]["provedor"] == "apibible"
         assert CHAVE_AB not in r.text and CHAVE_YV not in r.text
+
+
+class TestVersiculoDoDia:
+    async def test_resposta_nao_vaza_nada(self, client_anonimo, com_chave, monkeypatch):
+        _limpar_cache()
+        monkeypatch.setattr(
+            youversion,
+            "TRANSPORTE",
+            httpx.MockTransport(
+                lambda req: httpx.Response(
+                    200, json={"day": 1, "passage_id": "LUK.2.11", "image_id": "img", "echo": CHAVE_YV}
+                )
+            ),
+        )
+        try:
+            r = await client_anonimo.get("/api/v1/biblia/versiculo-do-dia")
+        finally:
+            _limpar_cache()
+        assert r.status_code == 200
+        assert set(r.json()) == {"dia", "ref", "fonte"}
+        assert r.json()["ref"] == "LUK.2.11" and r.json()["fonte"] == "youversion"
+        _sem_chave(r)

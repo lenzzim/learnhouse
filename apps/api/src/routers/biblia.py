@@ -2,6 +2,7 @@
 Proxy das versões licenciadas da Bíblia (API.Bible e YouVersion Platform).
 
     GET /api/v1/biblia/versoes                                   público (sem texto bíblico)
+    GET /api/v1/biblia/versiculo-do-dia                          público (só a referência)
     GET /api/v1/biblia/{versao}/capitulo/{livro}/{capitulo}      só com sessão
     GET /api/v1/biblia/{versao}/versiculos/{livro}/{capitulo}?ini=&fim=   só com sessão
 
@@ -28,6 +29,7 @@ from fastapi.responses import JSONResponse
 from src.security.api_token_utils import get_authenticated_non_api_token_user
 from src.services.biblia import apibible, youversion
 from src.services.biblia.apibible import ErroBiblia
+from src.services.biblia.versiculo_do_dia import VersiculoDoDia, obter_versiculo_do_dia
 from src.services.security.rate_limiting import check_rate_limit
 
 logger = logging.getLogger(__name__)
@@ -79,6 +81,12 @@ async def listar_versoes():
         content={"ativo": any(provedores.values()), "provedores": provedores, "versoes": yv + ab},
         headers={"Cache-Control": "public, max-age=3600"},
     )
+
+
+@router.get("/versiculo-do-dia", response_model=VersiculoDoDia)
+async def versiculo_do_dia():
+    """A referência do versículo de hoje (data de Brasília); o texto vem pelas rotas de versão."""
+    return await obter_versiculo_do_dia()
 
 
 @router.get("/{versao}/capitulo/{livro}/{capitulo}")

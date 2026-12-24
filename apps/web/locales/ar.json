@@ -8039,5 +8039,11 @@
     "respostas_other": "أجاب {{count}} شخص من الكنيسة",
     "primeira": "كن أول من يُجيب",
     "versao_aberta": "يُعرض بترجمة {{versao}}"
+  },
+  "versiculo_dia": {
+    "titulo": "آية اليوم",
+    "ler_capitulo": "اقرأ الأصحاح",
+    "anotar": "دوّن ملاحظة",
+    "erro_texto": "تعذّر تحميل النص الآن."
   }
 }

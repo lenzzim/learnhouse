@@ -147,7 +147,9 @@ test('cartão: usa o estado e a lembrança do dia', () => {
 })
 
 test('cartão: a leitura do texto tem prazo (cai na versão aberta ou no erro)', () => {
-  assert.match(ler(CARTAO), /comPrazo\(getVersesComRecuo\(id, ref, acesso\), PRAZO_FONTE_MS\)/)
+  // a leitura mora no hook que este cartão divide com o do versículo do dia
+  assert.match(ler(CARTAO), /useTextoDoTrecho\(passagem\?\.ref\)/)
+  assert.match(ler('components/Biblia/useTextoDoTrecho.ts'), /comPrazo\(getVersesComRecuo\(id, ref, acesso\), PRAZO_FONTE_MS\)/)
 })
 
 test('cartão: PWA retomada no dia seguinte busca de novo e refaz o link do TCD', () => {

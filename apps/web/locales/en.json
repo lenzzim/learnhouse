@@ -8326,5 +8326,11 @@
     "respostas_other": "{{count}} people from church have replied",
     "primeira": "Be the first to reply",
     "versao_aberta": "Showing the {{versao}}"
+  },
+  "versiculo_dia": {
+    "titulo": "Verse of the day",
+    "ler_capitulo": "Read the chapter",
+    "anotar": "Take a note",
+    "erro_texto": "Couldn't load the text right now."
   }
 }
