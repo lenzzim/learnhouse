@@ -128,7 +128,7 @@ async def publicar_passagem_do_dia(
         return None
 
     linha = DailyPassagePost(
-        org_id=org_id, dia=dia, ref=item.ref, status=STATUS_FALHOU,
+        org_id=org_id, dia=dia, ref=item.ref, pergunta=item.pergunta, status=STATUS_FALHOU,
         motivo=MOTIVO_PUBLICANDO, created_at=str(datetime.now()),
     )
     db.add(linha)

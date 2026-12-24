@@ -26,7 +26,6 @@ from src.services.communities.moderacao import ensure_discussion_reachable
 from src.services.communities.publicador import request_de_sistema
 from src.services.communities.social import _require_member
 from src.services.communities.visibility import is_private
-from src.services.passagem.lista import ListaInvalida, carregar_lista
 from src.services.passagem.publicar import dia_brasilia_de
 
 
@@ -39,21 +38,13 @@ class PassagemHojeRead(SQLModel):
     respostas: int  # pessoas que comentaram, fora o autor do post
 
 
-def _pergunta(ref: str) -> str:
-    try:
-        itens = carregar_lista().itens
-    except (ListaInvalida, OSError):
-        return ""
-    return next((item.pergunta for item in itens if item.ref == ref), "")
-
-
 async def obter_passagem_hoje(
     db: AsyncSession, current_user, org_id: int, agora_utc: Optional[datetime] = None
 ) -> Optional[PassagemHojeRead]:
     viewer_id = await _require_member(db, current_user, org_id)
     dia = dia_brasilia_de(agora_utc or datetime.now(timezone.utc))
     achado = (await db.execute(
-        select(DailyPassagePost.ref, Discussion, Community.community_uuid)
+        select(DailyPassagePost.ref, DailyPassagePost.pergunta, Discussion, Community.community_uuid)
         .join(Discussion, Discussion.id == DailyPassagePost.discussion_id)
         .join(Community, Community.id == Discussion.community_id)
         .where(
@@ -64,7 +55,7 @@ async def obter_passagem_hoje(
     )).first()
     if achado is None:
         return None
-    ref, post, community_uuid = achado
+    ref, pergunta, post, community_uuid = achado
 
     # Escondido ou tornado privado: nem o autor nem a Equipe recebem o cartão.
     if post.moderation_state or is_private(post):
@@ -92,7 +83,7 @@ async def obter_passagem_hoje(
     return PassagemHojeRead(
         ref=ref,
         referencia=ler_codigo(ref).formatar(),
-        pergunta=_pergunta(ref),
+        pergunta=pergunta,
         community_uuid=community_uuid,
         discussion_uuid=post.discussion_uuid,
         respostas=(await db.execute(contagem)).scalar_one(),

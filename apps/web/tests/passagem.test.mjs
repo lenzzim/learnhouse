@@ -156,3 +156,7 @@ test('cartão: PWA retomada no dia seguinte busca de novo e refaz o link do TCD'
   // lido no render: cada busca (mesmo com a resposta igual ou falha) redesenha e recalcula dataLocal()
   assert.match(fonte, /const \{ data: passagem, isError, dataUpdatedAt, errorUpdatedAt \} = useQuery/)
 })
+
+test('cartão: sem pergunta guardada, o parágrafo dela não aparece', () => {
+  assert.match(ler(CARTAO), /\{passagem\.pergunta && \(\s*<p[^>]*border-s-2/)
+})

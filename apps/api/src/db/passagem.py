@@ -8,7 +8,7 @@ dia)`` garante um post por dia mesmo com várias réplicas.
 from datetime import date
 from typing import Optional
 
-from sqlalchemy import Column, Date, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Column, Date, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 STATUS_PUBLICADO = "publicado"
@@ -26,6 +26,8 @@ class DailyPassagePost(SQLModel, table=True):
     # Dia de Brasília (America/Sao_Paulo).
     dia: date = Field(sa_column=Column(Date, nullable=False))
     ref: str = Field(sa_column=Column(String(40), nullable=False))
+    # A pergunta que foi para o post: o cartão lê daqui, não da lista.
+    pergunta: str = Field(default="", sa_column=Column(Text, nullable=False, server_default=""))
     discussion_id: Optional[int] = Field(
         default=None,
         sa_column=Column(Integer, ForeignKey("discussion.id", ondelete="SET NULL"), nullable=True),

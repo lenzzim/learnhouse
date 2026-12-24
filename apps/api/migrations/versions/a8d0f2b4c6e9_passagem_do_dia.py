@@ -58,6 +58,7 @@ def upgrade() -> None:
             sa.Column('org_id', sa.Integer(), sa.ForeignKey('organization.id', ondelete='CASCADE'), nullable=False),
             sa.Column('dia', sa.Date(), nullable=False),
             sa.Column('ref', sa.String(40), nullable=False),
+            sa.Column('pergunta', sa.Text(), nullable=False, server_default=''),
             sa.Column('discussion_id', sa.Integer(), sa.ForeignKey('discussion.id', ondelete='SET NULL'),
                       nullable=True),
             sa.Column('status', sa.String(12), nullable=False),

@@ -94,6 +94,7 @@ async def test_publica_as_0001_de_brasilia(db, configurado, sem_efeitos_externos
     linha = await publicar.publicar_passagem_do_dia(db, m["org"].id, AS_0001, lista=LISTA)
     assert linha.status == STATUS_PUBLICADO and linha.motivo is None
     assert linha.dia == date(2027, 3, 10) and linha.ref == "MRK.1.1-8"
+    assert linha.pergunta == "P1"  # a mesma que foi para o post
 
     [post] = await _posts(db)
     assert linha.discussion_id == post.id

@@ -213,9 +213,11 @@ export function CartaoPassagem({ className = '' }: { className?: string }) {
         </div>
       )}
 
-      <p className="mt-4 border-s-2 border-[var(--line-strong)] ps-3 text-base leading-snug text-[var(--text)]">
-        <bdi>{passagem.pergunta}</bdi>
-      </p>
+      {passagem.pergunta && (
+        <p className="mt-4 border-s-2 border-[var(--line-strong)] ps-3 text-base leading-snug text-[var(--text)]">
+          <bdi>{passagem.pergunta}</bdi>
+        </p>
+      )}
 
       {texto.tipo === 'erro' ? (
         <div className="mt-auto pt-4">

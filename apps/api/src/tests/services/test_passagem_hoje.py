@@ -18,22 +18,15 @@ from src.db.users import AnonymousUser, PublicUser
 from src.router import v1_router
 from src.security.auth import get_current_user
 from src.services.passagem import hoje
-from src.services.passagem.lista import ItemPassagem, ListaInvalida, ListaPassagem
 from src.tests.services.legal_apoio import aceitar
 from src.tests.services.test_posts_programados import _espaco, _pessoa
 
-LISTA = ListaPassagem(1, date(2027, 3, 10), (ItemPassagem("MRK.1.1-8", "P1"),))
 AGORA = datetime(2027, 3, 10, 12, 0, tzinfo=timezone.utc)
 CAMPOS = {"ref", "referencia", "pergunta", "community_uuid", "discussion_uuid", "respostas"}
 
 
 def _now() -> str:
     return str(datetime.now())
-
-
-@pytest.fixture(autouse=True)
-def lista(monkeypatch):
-    monkeypatch.setattr(hoje, "carregar_lista", lambda: LISTA)
 
 
 @pytest.fixture
@@ -58,9 +51,11 @@ async def _post(db, mundo, **campos) -> Discussion:
     return post
 
 
-async def _linha(db, mundo, post, *, dia=date(2027, 3, 10), status=STATUS_PUBLICADO, ref="MRK.1.1-8"):
+async def _linha(
+    db, mundo, post, *, dia=date(2027, 3, 10), status=STATUS_PUBLICADO, ref="MRK.1.1-8", pergunta="P1"
+):
     db.add(DailyPassagePost(
-        org_id=mundo["org"].id, dia=dia, ref=ref, status=status,
+        org_id=mundo["org"].id, dia=dia, ref=ref, status=status, pergunta=pergunta,
         discussion_id=post.id if post else None, created_at=_now(),
     ))
     await db.commit()
@@ -165,16 +160,10 @@ async def test_hoje_e_o_dia_de_brasilia(db, mundo):
     assert await _obter(db, mundo, agora=datetime(2027, 3, 10, 3, 0, tzinfo=timezone.utc)) is None
 
 
-async def test_ref_fora_da_lista_ou_lista_quebrada_sem_pergunta(db, mundo, monkeypatch):
-    await _linha(db, mundo, await _post(db, mundo), ref="MRK.1.9-13")
-    lido = await _obter(db, mundo)
-    assert (lido.referencia, lido.pergunta) == ("Marcos 1:9-13", "")
-
-    def quebrada():
-        raise ListaInvalida("ruim")
-
-    monkeypatch.setattr(hoje, "carregar_lista", quebrada)
-    assert (await _obter(db, mundo)).pergunta == ""
+async def test_pergunta_e_a_publicada_mesmo_que_a_lista_mude(db, mundo):
+    """A fonte de verdade é ``daily_passage_post``, não o arquivo."""
+    await _linha(db, mundo, await _post(db, mundo), pergunta="A que saiu no post")
+    assert (await _obter(db, mundo)).pergunta == "A que saiu no post"
 
 
 async def test_nao_membro_403(db, mundo, other_org, user_role):
