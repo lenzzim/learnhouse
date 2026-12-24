@@ -97,7 +97,7 @@ export default function ConvitesEstudoGlobais() {
     <div
       className="fixed inset-x-0 mx-auto w-auto max-w-md"
       style={{
-        bottom: 'calc(max(var(--altura-barra-inferior, 0px), env(safe-area-inset-bottom, 0px)) + 12px)',
+        bottom: 'calc(max(var(--altura-barra-inferior, 0px), env(safe-area-inset-bottom, 0px)) + var(--altura-pilula, 0px) + 12px)',
         // Físico de propósito (rtl-ok): os recuos de área segura são físicos.
         paddingLeft: 'calc(12px + env(safe-area-inset-left, 0px))',
         paddingRight: 'calc(12px + env(safe-area-inset-right, 0px))',

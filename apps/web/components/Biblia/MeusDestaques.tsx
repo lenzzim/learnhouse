@@ -22,6 +22,7 @@ export function MeusDestaques({
   token,
   nomes,
   hrefVerso,
+  aoFecharFoco,
 }: {
   aberto: boolean
   aoMudar: (v: boolean) => void
@@ -29,6 +30,7 @@ export function MeusDestaques({
   nomes?: NomesLivros | null
   /** href do leitor para o código ("JHN.3.16") */
   hrefVerso: (codigo: string) => string
+  aoFecharFoco?: (e: Event) => void
 }) {
   const { t } = useTranslation()
   const [filtro, setFiltro] = useState<Filtro>('todos')
@@ -61,7 +63,7 @@ export function MeusDestaques({
   }
 
   return (
-    <FolhaInferior aberta={aberto} aoMudar={aoMudar} titulo={t('biblia.meus_destaques')} descricao={t('biblia.meus_destaques_desc')} larguraDesktop="md">
+    <FolhaInferior aoFecharFoco={aoFecharFoco} aberta={aberto} aoMudar={aoMudar} titulo={t('biblia.meus_destaques')} descricao={t('biblia.meus_destaques_desc')} larguraDesktop="md">
       <div className="flex max-h-[65dvh] flex-col gap-3">
         <div role="group" aria-label={t('biblia.filtrar')} className="flex gap-1.5">
           {(['todos', 'highlight', 'favorite'] as Filtro[]).map((f) => (
