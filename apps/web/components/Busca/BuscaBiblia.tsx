@@ -52,6 +52,8 @@ export default function BuscaBiblia() {
   const livro = params.get('l') ?? ''
   const ordem = params.get('o') === 'canonica' ? 'canonica' : 'relevancia'
   const soNaVersao = params.get('e') === 'versao'
+  // x=1: só as palavras digitadas (desliga a busca por tema)
+  const exato = params.get('x') === '1'
   const pagina = Math.max(1, parseInt(params.get('page') ?? '1', 10) || 1)
 
   const [entrada, setEntrada] = useState(q)
@@ -82,7 +84,7 @@ export default function BuscaBiblia() {
     setCarregando(true)
     setErro(false)
     searchBible(
-      { query: q, versao: v, testamento, livro, ordem, escopo: soNaVersao ? 'versao' : 'todas', page: pagina, limit: POR_PAGINA },
+      { query: q, versao: v, testamento, livro, ordem, escopo: soNaVersao ? 'versao' : 'todas', exato, page: pagina, limit: POR_PAGINA },
       token,
     )
       .then((r) => {
@@ -109,7 +111,7 @@ export default function BuscaBiblia() {
     return () => {
       cancelado = true
     }
-  }, [q, v, testamento, livro, ordem, soNaVersao, pagina, token, slug, router])
+  }, [q, v, testamento, livro, ordem, soNaVersao, exato, pagina, token, slug, router])
 
   // FUMS: a API.Bible pede o relatório de cada exibição de texto licenciado
   useEffect(() => {
@@ -251,6 +253,32 @@ export default function BuscaBiblia() {
           <p className="py-10 text-center text-sm text-[var(--text-2)]">{t('busca.biblia_vazia', { query: q })}</p>
         ) : res ? (
           <>
+            {res.tema && res.tema.length > 0 && (
+              <div className="mb-3 flex flex-wrap items-center gap-x-3 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-xs text-[var(--text-2)]">
+                {res.por_tema ? (
+                  <>
+                    <p className="py-2">
+                      <bdi>{t('busca.por_tema', { temas: res.tema.map((id) => t(`busca.temas.${id}`)).join(' · ') })}</bdi>
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => atualizar({ x: '1', page: null })}
+                      className="min-h-11 font-medium text-[var(--text)] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
+                    >
+                      {t('busca.so_as_palavras')}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => atualizar({ x: null, page: null })}
+                    className="min-h-11 text-start font-medium text-[var(--text)] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
+                  >
+                    <bdi>{t('busca.buscar_por_tema', { temas: res.tema.map((id) => t(`busca.temas.${id}`)).join(' · ') })}</bdi>
+                  </button>
+                )}
+              </div>
+            )}
             <p className="mb-3 text-xs text-[var(--text-2)]">
               {t('busca.n_versiculos', { count: res.total })}
               {versaoPedida ? ` · ${versaoPedida.sigla}` : ''}
