@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   chaveRespostas,
+  conteudoVazio,
   focarComentarioPeloHash,
   urlLeitor,
   urlTcdComCitacao,
@@ -78,4 +79,17 @@ test('cartão: o título usa os nomes dos livros do idioma, com a referência da
 
 test('cartão: "Anotar" cita a versão mostrada, não a pedida', () => {
   assert.match(ler(CARTAO), /urlTcdComCitacao\(dataLocal\(\), passagem\.ref, pronto\?\.versao \?\? versao\)/)
+})
+
+test('TCD vazio: sem texto, ou só o parágrafo vazio; o resto não se toca', () => {
+  assert.equal(conteudoVazio(''), true)
+  assert.equal(conteudoVazio(null), true)
+  assert.equal(conteudoVazio(undefined), true)
+  assert.equal(conteudoVazio('{"type":"doc","content":[]}'), true)
+  assert.equal(conteudoVazio('{"type":"doc","content":[{"type":"paragraph"}]}'), true)
+  assert.equal(conteudoVazio('{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"oi"}]}]}'), false)
+  assert.equal(conteudoVazio('{"type":"doc","content":[{"type":"paragraph"},{"type":"paragraph"}]}'), false)
+  assert.equal(conteudoVazio('{"type":"doc","content":[{"type":"horizontalRule"}]}'), false)
+  assert.equal(conteudoVazio('texto solto, não é JSON'), false)
+  assert.equal(conteudoVazio('null'), false)
 })

@@ -33,3 +33,15 @@ export function focarComentarioPeloHash(
   campo.scrollIntoView({ block: 'center' })
   return true
 }
+
+/** Nota sem nada escrito: só aí a citação entra. Conteúdo ilegível não é vazio. */
+export function conteudoVazio(contentJson: string | null | undefined): boolean {
+  if (!contentJson) return true
+  try {
+    const blocos = JSON.parse(contentJson)?.content
+    if (!Array.isArray(blocos)) return false
+    return blocos.length === 0 || (blocos.length === 1 && blocos[0]?.type === 'paragraph' && !blocos[0].content?.length)
+  } catch {
+    return false
+  }
+}

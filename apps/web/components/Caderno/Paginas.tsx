@@ -5,6 +5,12 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslation } from 'react-i18next'
 import { abrirTcd, criarNota, idDaNota, obterNota, obterTcd, uuidDaNota, type Nota } from '@services/caderno/notas'
 import { dataBR, dataLocal, dataValida } from '@/lib/caderno/conteudo'
+import { guardarCitacaoPendente } from '@/lib/caderno/citacaoPendente'
+import { carregarNomesLivros } from '@/lib/biblia/dados'
+import { getVersesComRecuo } from '@/lib/biblia/fontes'
+import { conteudoVazio } from '@/lib/discipulei/passagem'
+import { lerCitacaoDaUrl, montarCitacao, urlSemCitacao } from '@/lib/discipulei/passagemNoTcd'
+import { versaoDosNomes } from '@components/Biblia/useBibliaIdioma'
 import { useCaderno } from './CadernoContexto'
 import { EditorNota } from './EditorNota'
 import { hrefCaderno } from './PainelEsquerdo'
@@ -116,6 +122,50 @@ export function PaginaNota({ id }: { id: string }) {
   )
 }
 
+/**
+ * `?citar=&versao=` ("Anotar" da passagem de hoje): com o TCD vazio, deixa a
+ * citação para o editor inserir ao abrir (a mesma entrega do leitor, consumida
+ * uma vez só) e tira os parâmetros da URL. false enquanto prepara: o editor só
+ * pode montar depois.
+ */
+function useCitacaoDaUrl(data: string, nota: Nota | null): boolean {
+  const params = useSearchParams()
+  // Lido uma vez, ao abrir: limpar a URL não remonta o editor.
+  const [pedido] = useState(() => lerCitacaoDaUrl(params?.get('citar'), params?.get('versao')))
+  const [feito, setFeito] = useState(!pedido)
+  useEffect(() => {
+    if (!pedido || feito || !nota) return
+    let vivo = true
+    const citar = async () => {
+      if (conteudoVazio(nota.content_json)) {
+        const { titulo, bloco } = await montarCitacao(pedido, {
+          lerVersos: getVersesComRecuo,
+          lerNomes: async (versao) => {
+            const fonte = versaoDosNomes(versao)
+            return fonte ? carregarNomesLivros(fonte) : null
+          },
+        })
+        if (!vivo) return
+        try {
+          guardarCitacaoPendente(window.sessionStorage, { destino: { tipo: 'tcd', data }, blocos: [bloco], titulo })
+        } catch {
+          // sem armazenamento: o TCD abre sem a citação
+        }
+      }
+      setFeito(true)
+      // History API (o Next acompanha) e não router.replace: sem ida ao servidor,
+      // que numa rede ruim vira recarga da página e perde a citação ainda não salva.
+      const { pathname, search, hash } = window.location
+      window.history.replaceState(null, '', urlSemCitacao(pathname, search, hash))
+    }
+    void citar()
+    return () => {
+      vivo = false
+    }
+  }, [pedido, feito, nota, data])
+  return feito
+}
+
 /** /caderno/tcd/<YYYY-MM-DD>: abre o TCD do dia; se não existir, abre em branco e só cria ao editar. */
 export function PaginaTcd({ data }: { data: string }) {
   const c = useCaderno()
@@ -135,8 +185,9 @@ export function PaginaTcd({ data }: { data: string }) {
       : null,
     data
   )
-  if (estado.tipo === 'carregando') return <Carregando />
+  const citacaoPronta = useCitacaoDaUrl(data, estado.tipo === 'pronto' ? estado.nota : null)
   if (estado.tipo === 'erro') return <Erro status={estado.status} aoTentar={tentar} />
+  if (estado.tipo === 'carregando' || !citacaoPronta) return <Carregando />
   return (
     <EditorNota
       key={estado.nota.note_uuid ? `${estado.nota.note_uuid}:${estado.nota.revision}` : `tcd-${data}`}
