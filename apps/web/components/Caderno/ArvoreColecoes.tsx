@@ -15,6 +15,7 @@ import {
   type Colecao,
 } from '@services/caderno/notas'
 import { arvoreColecoes, ehDescendente, type NoColecao } from '@/lib/caderno/conteudo'
+import { podeAcionarMenu } from '@/lib/discipulei/guardaMenu'
 import { useCaderno, CHAVES_CADERNO } from './CadernoContexto'
 import Seletor from '@components/Discipulei/Seletor/Seletor'
 import { CAMPO, ICONE_PEQUENO, LINHA, LINHA_ATIVA, LINHA_INATIVA, SECAO, FOCO } from './estilos'
@@ -149,6 +150,7 @@ export function ArvoreColecoes() {
 
   const [abertas, setAbertas] = useState<Record<string, boolean>>({})
   const [menu, setMenu] = useState<string | null>(null)
+  const menuAbertoEm = useRef<number | null>(null)
   const [renomeando, setRenomeando] = useState<string | null>(null)
   const [criandoEm, setCriandoEm] = useState<string | null | undefined>(undefined) // null = raiz
   const [movendo, setMovendo] = useState<string | null>(null)
@@ -250,7 +252,10 @@ export function ArvoreColecoes() {
             <div data-menu-colecao className="relative">
               <button
                 type="button"
-                onClick={() => setMenu(menu === no.collection_uuid ? null : no.collection_uuid)}
+                onClick={() => {
+                  menuAbertoEm.current = Date.now()
+                  setMenu(menu === no.collection_uuid ? null : no.collection_uuid)
+                }}
                 aria-haspopup="menu"
                 aria-expanded={menu === no.collection_uuid}
                 aria-label={t('caderno.acoes_colecao', { nome: no.name })}
@@ -274,7 +279,10 @@ export function ArvoreColecoes() {
                       key={op.k}
                       type="button"
                       role="menuitem"
-                      onClick={op.f}
+                      onClick={() => {
+                        // toque duplo no "⋯" caía no primeiro item
+                        if (podeAcionarMenu(menuAbertoEm.current, Date.now())) op.f()
+                      }}
                       className={`flex min-h-9 w-full items-center rounded-md px-2.5 text-start text-sm text-[var(--text-2)] hover:bg-[var(--surface)] hover:text-[var(--text)] ${FOCO}`}
                     >
                       {t(`caderno.${op.k}`)}

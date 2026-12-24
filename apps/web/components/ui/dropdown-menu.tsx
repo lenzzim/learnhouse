@@ -9,6 +9,7 @@ import {
 } from "@radix-ui/react-icons"
 
 import { cn } from "@/lib/utils"
+import { podeAcionarMenu } from "@/lib/discipulei/guardaMenu"
 
 const DropdownMenu = DropdownMenuPrimitive.Root
 
@@ -21,6 +22,37 @@ const DropdownMenuPortal = DropdownMenuPrimitive.Portal
 const DropdownMenuSub = DropdownMenuPrimitive.Sub
 
 const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup
+
+// Só monta com o menu aberto (o Radix desmonta o conteúdo ao fechar).
+function MarcaAbertura({ abertoEm }: { abertoEm: React.RefObject<number | null> }) {
+  React.useLayoutEffect(() => {
+    abertoEm.current = Date.now()
+  }, [abertoEm])
+  return null
+}
+
+/**
+ * Ignora cliques logo depois de abrir (lib/discipulei/guardaMenu.ts). Fica na
+ * fase de captura do conteúdo, e não em cada item, para valer também no que não
+ * repassa o onClick do item (o "excluir" dentro do ConfirmationModal) e antes
+ * do onClick do filho com asChild. O menu continua aberto.
+ */
+function useGuardaAbertura(onClickCapture?: React.MouseEventHandler<HTMLDivElement>) {
+  const abertoEm = React.useRef<number | null>(null)
+  return {
+    marca: <MarcaAbertura abertoEm={abertoEm} />,
+    props: {
+      onClickCapture: (e: React.MouseEvent<HTMLDivElement>) => {
+        if (!podeAcionarMenu(abertoEm.current, Date.now())) {
+          e.preventDefault()
+          e.stopPropagation()
+          return
+        }
+        onClickCapture?.(e)
+      },
+    },
+  }
+}
 
 const DropdownMenuSubTrigger = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.SubTrigger>,
@@ -49,38 +81,52 @@ DropdownMenuSubTrigger.displayName =
 const DropdownMenuSubContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.SubContent>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubContent>
->(({ className, ...props }, ref) => (
-  <DropdownMenuPrimitive.SubContent
-    ref={ref}
-    className={cn(
-      "min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
-      className
-    )}
-    style={{ zIndex: 'var(--z-dropdown)' }}
-    {...props}
-  />
-))
+>(({ className, children, onClickCapture, ...props }, ref) => {
+  const guarda = useGuardaAbertura(onClickCapture)
+  return (
+    <DropdownMenuPrimitive.SubContent
+      ref={ref}
+      className={cn(
+        "min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
+        className
+      )}
+      style={{ zIndex: 'var(--z-dropdown)' }}
+      {...props}
+      {...guarda.props}
+    >
+      {guarda.marca}
+      {children}
+    </DropdownMenuPrimitive.SubContent>
+  )
+})
 DropdownMenuSubContent.displayName =
   DropdownMenuPrimitive.SubContent.displayName
 
 const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>
->(({ className, sideOffset = 4, ...props }, ref) => (
-  <DropdownMenuPrimitive.Portal>
-    <DropdownMenuPrimitive.Content
-      ref={ref}
-      sideOffset={sideOffset}
-      className={cn(
-        "min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md",
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
-        className
-      )}
-      style={{ zIndex: 'var(--z-dropdown)' }}
-      {...props}
-    />
-  </DropdownMenuPrimitive.Portal>
-))
+>(({ className, sideOffset = 4, children, onClickCapture, ...props }, ref) => {
+  const guarda = useGuardaAbertura(onClickCapture)
+  return (
+    <DropdownMenuPrimitive.Portal>
+      <DropdownMenuPrimitive.Content
+        ref={ref}
+        sideOffset={sideOffset}
+        className={cn(
+          "min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md",
+          "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
+          className
+        )}
+        style={{ zIndex: 'var(--z-dropdown)' }}
+        {...props}
+        {...guarda.props}
+      >
+        {guarda.marca}
+        {children}
+      </DropdownMenuPrimitive.Content>
+    </DropdownMenuPrimitive.Portal>
+  )
+})
 DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName
 
 const DropdownMenuItem = React.forwardRef<
