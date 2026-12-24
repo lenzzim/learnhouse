@@ -100,3 +100,19 @@ test('o leitor rola para o versiculo tocado', () => {
   assert.match(leitor, /max-width: 1023\.98px/)
   assert.match(leitor, /prefers-reduced-motion: reduce/)
 })
+
+test('celular: compartilhar com rótulo curto, nome inteiro acessível', () => {
+  const celular = trecho(barraFonte(), "{/* celular", "{/* computador")
+  assert.match(celular, /<span className=\{ROTULO_ESTUDO\}>\{t\('biblia\.compartilhar_curto'\)\}<\/span>/)
+  assert.match(celular, /aria-label=\{t\('biblia\.compartilhar'\)\}/)
+  for (const idioma of ['pt', 'en', 'es', 'ar']) {
+    const j = JSON.parse(ler(`locales/${idioma}.json`))
+    assert.ok(j.biblia.compartilhar_curto, `${idioma}: compartilhar_curto`)
+    assert.ok(j.biblia.compartilhar_curto.length <= 9, `${idioma}: curto`)
+  }
+})
+
+test('reabrir pela pílula foca o primeiro controle de marcar, não o fechar', () => {
+  const reabrir = trecho(barraFonte(), 'const reabrir', '\n  }\n')
+  assert.match(reabrir, /querySelector<HTMLElement>\('\[role="group"\] :is\(button, a\)'\)/)
+})

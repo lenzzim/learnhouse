@@ -29,6 +29,7 @@ import {
 } from '@/lib/biblia/selecao'
 import { blocoCitacao, textoDoBloco } from '@/lib/biblia/citacao'
 import { guardarCitacaoPendente } from '@/lib/caderno/citacaoPendente'
+import { marcarRolagemProgramada } from '@/lib/discipulei/rolagemProgramada'
 import { dataLocal } from '@/lib/caderno/conteudo'
 import type { Cor } from '@/lib/caderno/cores'
 import { URL_STEPBIBLE, idiomaOriginal, type PalavraOriginal } from '@/lib/biblia/original'
@@ -304,6 +305,7 @@ export default function LeitorBiblia() {
       const dy = rolagemParaMostrar({ topo: r.top, fundo: r.bottom }, barra.getBoundingClientRect().top)
       if (dy <= 0) return
       const reduzir = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      marcarRolagemProgramada()
       window.scrollBy({ top: dy, behavior: reduzir ? 'auto' : 'smooth' })
     })
     return () => cancelAnimationFrame(quadro)

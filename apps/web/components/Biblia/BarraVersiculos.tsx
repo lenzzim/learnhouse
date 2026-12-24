@@ -98,7 +98,7 @@ export function BarraVersiculos(p: PropsBarraVersiculos) {
 
   const reabrir = () => {
     mostrarInterface()
-    requestAnimationFrame(() => barraRef.current?.querySelector<HTMLElement>('button, a')?.focus())
+    requestAnimationFrame(() => barraRef.current?.querySelector<HTMLElement>('[role="group"] :is(button, a)')?.focus())
   }
 
   const menuAnotar = (
@@ -277,7 +277,7 @@ export function BarraVersiculos(p: PropsBarraVersiculos) {
               className={ESTUDO}
             >
               <ShareNetwork size={20} aria-hidden="true" />
-              <span className={ROTULO_ESTUDO}>{t('biblia.compartilhar')}</span>
+              <span className={ROTULO_ESTUDO}>{t('biblia.compartilhar_curto')}</span>
             </button>
           </div>
         </div>

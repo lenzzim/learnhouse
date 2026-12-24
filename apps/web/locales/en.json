@@ -6704,6 +6704,7 @@
     "acoes_selecao": "Actions for {{ref}}",
     "grupo_marcar": "Mark",
     "grupo_estudar": "Study",
+    "compartilhar_curto": "Share",
     "n_selecionados": "{{count}} selected",
     "n_selecionados_one": "{{count}} selected",
     "n_selecionados_other": "{{count}} selected",

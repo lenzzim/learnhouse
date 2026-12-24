@@ -6709,6 +6709,7 @@
     "acoes_selecao": "Acciones para {{ref}}",
     "grupo_marcar": "Marcar",
     "grupo_estudar": "Estudiar",
+    "compartilhar_curto": "Compartir",
     "n_selecionados": "{{count}} seleccionados",
     "n_selecionados_one": "{{count}} seleccionado",
     "n_selecionados_other": "{{count}} seleccionados",
