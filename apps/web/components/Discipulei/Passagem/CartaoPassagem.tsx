@@ -110,11 +110,15 @@ export function CartaoPassagem({ className = '' }: { className?: string }) {
   const org = useOrg() as any
   const orgslug: string = org?.slug ?? ''
   const { autenticado, orgId, token } = useDadosNav()
-  const { data: passagem, isError } = useQuery({
+  // `dataUpdatedAt`/`errorUpdatedAt` são lidos para cada busca redesenhar o
+  // cartão, mesmo sem mudança: o link do TCD recalcula o dia (dataLocal).
+  const { data: passagem, isError, dataUpdatedAt, errorUpdatedAt } = useQuery({
     queryKey: ['discipulei', 'passagem', 'hoje', orgId ?? 0],
     queryFn: () => obterPassagemHoje(orgId as number, token as string),
     enabled: autenticado && !!orgId && !!token,
     staleTime: 60_000,
+    // PWA retomada no dia seguinte: o cartão de ontem não pode ficar.
+    refetchOnWindowFocus: true,
   })
   const [esperado, setEsperado] = useState(false)
   useLayoutEffect(() => {
@@ -122,7 +126,7 @@ export function CartaoPassagem({ className = '' }: { className?: string }) {
   }, [orgId])
   useEffect(() => {
     if (orgId && passagem !== undefined) lembrarCartao(guarda, orgId, diaBrasilia(), passagem !== null)
-  }, [orgId, passagem])
+  }, [orgId, passagem, dataUpdatedAt, errorUpdatedAt])
   const { versao, texto } = useTextoDaPassagem(passagem?.ref)
   // nome do livro no idioma da interface, como no "Continue lendo"
   const { versaoPadrao, montado } = useBibliaIdioma()

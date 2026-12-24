@@ -149,3 +149,10 @@ test('cartão: usa o estado e a lembrança do dia', () => {
 test('cartão: a leitura do texto tem prazo (cai na versão aberta ou no erro)', () => {
   assert.match(ler(CARTAO), /comPrazo\(getVersesComRecuo\(id, ref, acesso\), PRAZO_FONTE_MS\)/)
 })
+
+test('cartão: PWA retomada no dia seguinte busca de novo e refaz o link do TCD', () => {
+  const fonte = ler(CARTAO)
+  assert.match(fonte, /refetchOnWindowFocus: true/)
+  // lido no render: cada busca (mesmo com a resposta igual ou falha) redesenha e recalcula dataLocal()
+  assert.match(fonte, /const \{ data: passagem, isError, dataUpdatedAt, errorUpdatedAt \} = useQuery/)
+})
