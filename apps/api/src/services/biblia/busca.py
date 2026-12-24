@@ -145,6 +145,8 @@ class Consulta:
     termos: List[Termo] = field(default_factory=list)
     frases: List[str] = field(default_factory=list)
     excluir: List[str] = field(default_factory=list)
+    # quantos termos bastam (busca por tema: 1); None = regra da busca ampla
+    minimo: Optional[int] = None
 
     @property
     def vazia(self) -> bool:
@@ -257,6 +259,8 @@ class BuscaBibliaResultado(BaseModel):
     versao_texto: str  # versão de onde veio o texto exibido
     recuo: bool = False  # True: licenciada sem busca/texto; texto de uma aberta
     provedor: Optional[str] = None  # 'youversion' | 'apibible' | None (banco)
+    tema: List[str] = []  # temas detectados na consulta (busca ampla)
+    por_tema: bool = False  # True: a busca usou as facetas dos temas
     referencia: Optional[str] = None  # consulta era uma referência: código p/ o leitor
     total: int = 0
     page: int = 1
@@ -500,6 +504,7 @@ async def buscar_biblia(
     limit: int = 20,
     ordem: str = "relevancia",
     escopo: str = "versao",
+    exato: bool = False,
 ) -> BuscaBibliaResultado:
     """Busca na versão pedida, com as regras de cada fonte.
 
@@ -538,7 +543,7 @@ async def buscar_biblia(
     if escopo == "todas":
         from src.services.biblia.busca_ampla import buscar_ampla
 
-        return await buscar_ampla(db, consulta, versao, testamento, livro, page, limit, ordem)
+        return await buscar_ampla(db, consulta, versao, testamento, livro, page, limit, ordem, exato)
 
     if versao in VERSOES_ABERTAS:
         return await buscar_aberta(db, consulta, versao, testamento, livro, page, limit, ordem)

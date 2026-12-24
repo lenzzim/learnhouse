@@ -116,8 +116,10 @@ def _palavras(texto: str) -> List[str]:
 def _bate(termo, palavras: List[str]) -> bool:
     if termo.prefixo:
         return any(p.startswith(termo.palavra) for p in palavras)
-    formas = {termo.palavra, *(normalizar(v) for v in termo.variacoes)}
-    return any(p in formas for p in palavras)
+    formas = [termo.palavra, *(normalizar(v) for v in termo.variacoes)]
+    conjunto = set(palavras)
+    # forma com espaço ("vida eterna", faceta de tema): todas as palavras no versículo
+    return any(all(x in conjunto for x in f.split()) for f in formas)
 
 
 def _tem_frase(frase: str, palavras: List[str]) -> bool:
@@ -158,7 +160,8 @@ async def _ampla_like(
             continue
         total = len(c.termos)
         n = sum(1 for t in c.termos if _bate(t, palavras))
-        if total and n < minimo_palavras(total):
+        minimo = c.minimo if c.minimo is not None else minimo_palavras(total)
+        if total and n < minimo:
             continue
         achados.append(Achado(r.book, r.chapter, r.verse, r.version, r.text, r.book_order, n, total))
     return escolher_por_versiculo(a for a in achados if (a.livro, a.capitulo, a.verso) not in fora)
@@ -254,9 +257,14 @@ def sql_ampla(
         else:
             palavras = total = "0"
             rank = f"ts_rank_cd(v.tsv, {' && '.join(frases)})"
+        # quantos termos bastam: o da consulta (tema: 1) ou todos até 2, depois 60%
+        if c.minimo is not None:
+            minimo = f"CAST({par(int(c.minimo))} AS integer)"
+        else:
+            minimo = f"CAST(CASE WHEN ({total}) <= 2 THEN ({total}) ELSE ceil(0.6 * ({total})) END AS integer)"
         blocos.append(
             "SELECT v.book, v.chapter, v.verse, v.version, v.text, v.book_order, "
-            f"{palavras} AS palavras, {total} AS total_palavras, {rank} AS rank "
+            f"{palavras} AS palavras, {total} AS total_palavras, {minimo} AS minimo, {rank} AS rank "
             f"FROM bible_verse v, {cte} q WHERE {' AND '.join(where)}{filtro}"
         )
     if not blocos:
@@ -281,8 +289,7 @@ def sql_ampla(
     ordem_versao = " ".join(f"WHEN '{v}' THEN {i}" for v, i in _ORDEM_VERSAO.items())
     base = (
         f"WITH {', '.join(ctes)}, todos AS ({' UNION ALL '.join(blocos)}), "
-        "validos AS (SELECT * FROM todos t WHERE (t.total_palavras = 0 OR t.palavras >= "
-        "CASE WHEN t.total_palavras <= 2 THEN t.total_palavras ELSE ceil(0.6 * t.total_palavras) END)"
+        "validos AS (SELECT * FROM todos t WHERE (t.total_palavras = 0 OR t.palavras >= t.minimo)"
         f"{corte}), "
         "melhor AS (SELECT DISTINCT ON (w.book, w.chapter, w.verse) w.* FROM validos w "
         f"ORDER BY w.book, w.chapter, w.verse, (w.palavras = w.total_palavras) DESC, w.palavras DESC, w.rank DESC, "
@@ -376,8 +383,12 @@ async def buscar_ampla(
     page: int = 1,
     limit: int = 20,
     ordem: str = "relevancia",
+    exato: bool = False,
 ) -> BuscaBibliaResultado:
     """Busca em todas as versões abertas; texto na versão do leitor quando dá.
+
+    Consulta com tema (``temas.detectar_tema``) procura as facetas do tema,
+    salvo ``exato``; a resposta diz o tema detectado e se foi aplicado.
 
     Nunca chama API.Bible nem YouVersion. Erro do banco: aviso (sem a
     consulta) e a busca de uma versão aberta, a de exibição.
@@ -386,7 +397,15 @@ async def buscar_ampla(
     page = max(1, page)
     limit = max(1, min(limit, MAX_POR_PAGINA))
     res = BuscaBibliaResultado(consulta=consulta, versao=versao, versao_texto=exib or versao, page=page, limit=limit)
-    consultas = consultas_por_idioma(consulta)
+    from src.services.biblia.temas import consultas_do_tema, detectar_tema
+
+    tema = detectar_tema(consulta)
+    res.tema = tema.ids if tema else []
+    if tema and not exato:
+        consultas = consultas_do_tema(tema)
+        res.por_tema = True
+    else:
+        consultas = consultas_por_idioma(consulta)
     if not consultas:
         return res
     try:
@@ -411,4 +430,8 @@ async def buscar_ampla(
         return recuo
     res.total = total
     res.versiculos = [_montar(a, textos, exib, res.versao_texto, consultas, consulta) for a in pagina]
+    if res.por_tema:
+        # "n de total palavras" não faz sentido com facetas de tema
+        for v in res.versiculos:
+            v.palavras = v.total_palavras = None
     return res
