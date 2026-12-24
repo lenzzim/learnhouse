@@ -14,6 +14,8 @@ interface FolhaInferiorProps {
   children: React.ReactNode
   /** Largura máxima no desktop, onde a folha vira um diálogo centralizado. */
   larguraDesktop?: 'sm' | 'md'
+  /** Para quem abre sem gatilho do Radix: decidir onde o foco volta. */
+  aoFecharFoco?: (e: Event) => void
 }
 
 /**
@@ -28,6 +30,7 @@ export function FolhaInferior({
   descricao,
   children,
   larguraDesktop = 'sm',
+  aoFecharFoco,
 }: FolhaInferiorProps) {
   const { t } = useTranslation()
   return (
@@ -38,6 +41,7 @@ export function FolhaInferior({
           style={{ zIndex: 'var(--z-modal-backdrop)' }}
         />
         <DialogPrimitive.Content
+          onCloseAutoFocus={aoFecharFoco}
           className={`folha-inferior fixed inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--line-strong)] bg-[var(--panel)] text-[var(--text)] lg:inset-x-auto lg:bottom-auto lg:left-1/2 lg:top-1/2 lg:w-full lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-2xl lg:border ${
             larguraDesktop === 'md' ? 'lg:max-w-lg' : 'lg:max-w-md'
           }`}

@@ -40,6 +40,8 @@ export interface SeletorProps {
   desativado?: boolean
   /** Largura do gatilho. */
   className?: string
+  /** Gatilho com texto próprio (no lugar da opção atual) e nome acessível. */
+  gatilho?: { texto: string; nome: string; icone?: React.ReactNode }
 }
 
 /**
@@ -95,6 +97,7 @@ export default function Seletor({
   erro,
   desativado,
   className,
+  gatilho: proprio,
 }: SeletorProps) {
   const { t } = useTranslation()
   const computador = useComputador()
@@ -309,7 +312,7 @@ export default function Seletor({
     if (!v) fechar()
   }
 
-  const gatilho = (
+  const botao = (
     <button
       ref={gatilhoRef}
       type="button"
@@ -318,7 +321,8 @@ export default function Seletor({
       aria-haspopup="listbox"
       aria-expanded={aberto}
       aria-controls={aberto ? idLista : undefined}
-      aria-labelledby={`${idRotulo} ${idValor}`}
+      aria-label={proprio?.nome}
+      aria-labelledby={proprio ? undefined : `${idRotulo} ${idValor}`}
       aria-invalid={erro ? true : undefined}
       aria-describedby={erro}
       onClick={(e) => (aberto ? fechar() : abrir(e.detail === 0))}
@@ -335,11 +339,12 @@ export default function Seletor({
         className,
       )}
     >
+      {proprio?.icone}
       <span id={idRotulo} className="sr-only">
         {rotulo}
       </span>
       <span id={idValor} className={cn('min-w-0 flex-1 truncate', !atual && 'text-[var(--text-2)]')}>
-        {atual ? atual.rotulo : (marcador ?? t('seletor.escolher'))}
+        {proprio ? <bdi>{proprio.texto}</bdi> : atual ? atual.rotulo : (marcador ?? t('seletor.escolher'))}
       </span>
       <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-[var(--text-2)]" />
     </button>
@@ -465,7 +470,7 @@ export default function Seletor({
   return (
     <>
       <PopoverPrimitive.Root open={aberto && computador} onOpenChange={aoMudarAberto} modal>
-        <PopoverPrimitive.Anchor asChild>{gatilho}</PopoverPrimitive.Anchor>
+        <PopoverPrimitive.Anchor asChild>{botao}</PopoverPrimitive.Anchor>
         <PopoverPrimitive.Portal>
           <PopoverPrimitive.Content
             // Com dir="rtl" no conteúdo, o floating-ui do Radix já espelha
