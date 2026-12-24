@@ -46,6 +46,11 @@ export interface RefGrupo {
   name: string
 }
 
+export interface RefEspaco {
+  community_uuid: string
+  name: string
+}
+
 export interface ConfigOrgAdmin {
   authors_usergroup: RefGrupo | null
   men_usergroup: RefGrupo | null
@@ -57,6 +62,10 @@ export interface ConfigOrgAdmin {
   /** Grupo sem link nenhum (nem painel nem env): mostrar aviso ao admin. */
   whatsapp_men_missing: boolean
   whatsapp_women_missing: boolean
+  /** Passagem do dia: espaço que recebe o post (null = desligada). */
+  passagem_community: RefEspaco | null
+  /** Username de quem assina os posts (null = ninguém). */
+  passagem_author_name: string | null
 }
 
 export interface ConfigOrgAdminUpdate {
@@ -66,6 +75,10 @@ export interface ConfigOrgAdminUpdate {
   women_usergroup_uuid?: string
   whatsapp_men_url?: string
   whatsapp_women_url?: string
+  /** "" limpa; ausente mantém. */
+  passagem_community_uuid?: string
+  /** true = quem salva passa a assinar; false limpa; ausente mantém. */
+  passagem_author_self?: boolean
 }
 
 export interface EscolhaWhatsappAdmin {

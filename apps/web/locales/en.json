@@ -7739,7 +7739,15 @@
     "proxima": "Next",
     "abrir_grupos": "Open user groups",
     "link_sem_padrao": "Empty = no link (members see \"Soon\").",
-    "aviso_sem_link": "This group has no link: anyone who picks it sees \"The group link will show up here soon\". Paste the WhatsApp invite here."
+    "aviso_sem_link": "This group has no link: anyone who picks it sees \"The group link will show up here soon\". Paste the WhatsApp invite here.",
+    "passagem_titulo": "Passage of the day",
+    "passagem_espaco": "Passage space",
+    "passagem_nenhum": "None (turned off)",
+    "passagem_autor": "Who signs the posts",
+    "passagem_assinar": "Sign with my account",
+    "passagem_remover": "Remove",
+    "passagem_sem_autor": "No one yet",
+    "passagem_ajuda": "The signing account must have accepted the current terms. Without a space and a signer, nothing is published."
   },
   "compartilhar": {
     "acoes": "Post actions",

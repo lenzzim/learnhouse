@@ -8,6 +8,7 @@
  * - **Grupos Homens e Mulheres** (N31/N42): usados só para *sugerir* ao admin
  *   em que grupo cada pessoa deveria entrar; ninguém é adicionado
  *   automaticamente — a entrada continua aprovada por um líder.
+ * - **Passagem do dia**: espaço que recebe o post diário e a conta que o assina.
  * - **Links do WhatsApp**: vazio = padrão (variável de ambiente ou o link fixo).
  * - **Escolhas**: quem escolheu qual grupo (visível só aqui, para admins).
  */
@@ -25,8 +26,11 @@ import {
   obterConfigOrgAdmin,
   salvarConfigOrgAdmin,
   type ConfigOrgAdmin,
+  type ConfigOrgAdminUpdate,
   type EscolhaWhatsappAdmin,
+  type RefEspaco,
 } from '@services/communities/membros'
+import { BOTAO_SECUNDARIO } from '@components/Discipulei/Navegacao/estilos'
 
 const CAMPO =
   'w-full min-h-11 rounded-lg border border-gray-200 bg-white px-3 text-sm text-gray-900 outline-none focus-visible:ring-2 focus-visible:ring-black'
@@ -39,7 +43,7 @@ interface Grupo {
   name: string
 }
 
-export default function ComunidadeConfigOrg({ orgId }: { orgId: number }) {
+export default function ComunidadeConfigOrg({ orgId, espacos = [] }: { orgId: number; espacos?: RefEspaco[] }) {
   const { t } = useTranslation()
   const session = useLHSession() as any
   const token: string | undefined = session?.data?.tokens?.access_token
@@ -75,33 +79,31 @@ export default function ComunidadeConfigOrg({ orgId }: { orgId: number }) {
   const [mulheres, setMulheres] = useState('')
   const [linkHomens, setLinkHomens] = useState('')
   const [linkMulheres, setLinkMulheres] = useState('')
+  const [passagem, setPassagem] = useState('')
   const [salvando, setSalvando] = useState(false)
 
-  useEffect(() => {
-    const c = config.data
-    if (!c) return
-    setAutores(c.authors_usergroup?.usergroup_uuid ?? '')
-    setHomens(c.men_usergroup?.usergroup_uuid ?? '')
-    setMulheres(c.women_usergroup?.usergroup_uuid ?? '')
-    setLinkHomens(c.whatsapp_men_url ?? '')
-    setLinkMulheres(c.whatsapp_women_url ?? '')
-  }, [config.data])
+  // Valores do servidor, um a um: assinar ou remover a assinatura não apaga o
+  // que ainda não foi salvo nos outros campos.
+  const salvoAutores = config.data?.authors_usergroup?.usergroup_uuid ?? ''
+  const salvoHomens = config.data?.men_usergroup?.usergroup_uuid ?? ''
+  const salvoMulheres = config.data?.women_usergroup?.usergroup_uuid ?? ''
+  const salvoLinkHomens = config.data?.whatsapp_men_url ?? ''
+  const salvoLinkMulheres = config.data?.whatsapp_women_url ?? ''
+  const salvoPassagem = config.data?.passagem_community?.community_uuid ?? ''
 
-  const salvar = async (e: React.FormEvent) => {
-    e.preventDefault()
+  useEffect(() => {
+    setAutores(salvoAutores)
+    setHomens(salvoHomens)
+    setMulheres(salvoMulheres)
+    setLinkHomens(salvoLinkHomens)
+    setLinkMulheres(salvoLinkMulheres)
+    setPassagem(salvoPassagem)
+  }, [salvoAutores, salvoHomens, salvoMulheres, salvoLinkHomens, salvoLinkMulheres, salvoPassagem])
+
+  const enviar = async (dados: ConfigOrgAdminUpdate) => {
     setSalvando(true)
     try {
-      const novo = await salvarConfigOrgAdmin(
-        orgId,
-        {
-          authors_usergroup_uuid: autores,
-          men_usergroup_uuid: homens,
-          women_usergroup_uuid: mulheres,
-          whatsapp_men_url: linkHomens.trim(),
-          whatsapp_women_url: linkMulheres.trim(),
-        },
-        token
-      )
+      const novo = await salvarConfigOrgAdmin(orgId, dados, token)
       queryClient.setQueryData(chave, novo)
       queryClient.invalidateQueries({ queryKey: ['discipulei', 'admin', 'whatsapp', orgId] })
       toast.success(t('admin_comunidade.salvo'))
@@ -110,6 +112,18 @@ export default function ComunidadeConfigOrg({ orgId }: { orgId: number }) {
     } finally {
       setSalvando(false)
     }
+  }
+
+  const salvar = (e: React.FormEvent) => {
+    e.preventDefault()
+    enviar({
+      authors_usergroup_uuid: autores,
+      men_usergroup_uuid: homens,
+      women_usergroup_uuid: mulheres,
+      whatsapp_men_url: linkHomens.trim(),
+      whatsapp_women_url: linkMulheres.trim(),
+      passagem_community_uuid: passagem,
+    })
   }
 
   const listaGrupos = grupos.data ?? []
@@ -123,6 +137,14 @@ export default function ComunidadeConfigOrg({ orgId }: { orgId: number }) {
       ))}
     </select>
   )
+
+  // O espaço salvo continua na lista mesmo que não tenha vindo na página de espaços.
+  const espacoSalvo = config.data?.passagem_community
+  const listaEspacos =
+    espacoSalvo && !espacos.some((c) => c.community_uuid === espacoSalvo.community_uuid)
+      ? [espacoSalvo, ...espacos]
+      : espacos
+  const autorPassagem = config.data?.passagem_author_name
 
   const nomePessoa = (p: EscolhaWhatsappAdmin) => `${p.first_name || ''} ${p.last_name || ''}`.trim() || p.username
 
@@ -212,6 +234,55 @@ export default function ComunidadeConfigOrg({ orgId }: { orgId: number }) {
               </p>
             )}
           </div>
+
+          <fieldset className="grid gap-5 border-t border-gray-100 pt-5 md:col-span-2 md:grid-cols-2">
+            <legend className="sr-only">{t('admin_comunidade.passagem_titulo')}</legend>
+            <h3 aria-hidden="true" className="text-base font-bold text-gray-900 md:col-span-2">
+              {t('admin_comunidade.passagem_titulo')}
+            </h3>
+            <div>
+              <label htmlFor="cfg-passagem-espaco" className={ROTULO}>
+                {t('admin_comunidade.passagem_espaco')}
+              </label>
+              <select id="cfg-passagem-espaco" value={passagem} onChange={(e) => setPassagem(e.target.value)} className={CAMPO}>
+                <option value="">{t('admin_comunidade.passagem_nenhum')}</option>
+                {listaEspacos.map((c) => (
+                  <option key={c.community_uuid} value={c.community_uuid}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div role="group" aria-labelledby="cfg-passagem-autor">
+              <span id="cfg-passagem-autor" className={ROTULO}>
+                {t('admin_comunidade.passagem_autor')}
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span role="status" className="me-1 inline-flex min-h-11 min-w-0 items-center break-all text-sm text-gray-900">
+                  {autorPassagem ? `@${autorPassagem}` : t('admin_comunidade.passagem_sem_autor')}
+                </span>
+                <button
+                  type="button"
+                  disabled={salvando}
+                  onClick={() => enviar({ passagem_author_self: true })}
+                  className={`${BOTAO_SECUNDARIO} min-h-11 rounded-full! px-4 text-sm disabled:opacity-60`}
+                >
+                  {t('admin_comunidade.passagem_assinar')}
+                </button>
+                {autorPassagem && (
+                  <button
+                    type="button"
+                    disabled={salvando}
+                    onClick={() => enviar({ passagem_author_self: false })}
+                    className={`${BOTAO_SECUNDARIO} min-h-11 rounded-full! px-4 text-sm disabled:opacity-60`}
+                  >
+                    {t('admin_comunidade.passagem_remover')}
+                  </button>
+                )}
+              </div>
+            </div>
+            <p className={`${AJUDA} md:col-span-2 -mt-3`}>{t('admin_comunidade.passagem_ajuda')}</p>
+          </fieldset>
 
           <div className="md:col-span-2">
             <button
