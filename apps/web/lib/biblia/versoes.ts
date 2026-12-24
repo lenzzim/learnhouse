@@ -149,6 +149,9 @@ export const VERSOES_LICENCIADAS: VersaoInfo[] = [
 
 export const VERSAO_PADRAO = 'blivre'
 
+/** localStorage: a versão que a pessoa escolheu no leitor. */
+export const CHAVE_VERSAO_LEITOR = 'discipulei_biblia_versao'
+
 /**
  * Versão padrão de cada idioma da interface, usada quando o usuário ainda
  * não escolheu uma (dono, 21/11/2026): pt -> BLIVRE, en -> WEB, es -> RV1909.

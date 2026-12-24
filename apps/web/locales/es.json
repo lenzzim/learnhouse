@@ -8318,5 +8318,16 @@
     "fechar": "Cerrar",
     "data_invalida": "Fecha de nacimiento no válida.",
     "erro": "No se pudo guardar. Inténtalo de nuevo."
+  },
+  "passagem": {
+    "titulo": "Pasaje de hoy",
+    "continuar": "Seguir en el lector",
+    "ler": "Leer el pasaje",
+    "anotar": "Anotar",
+    "conversar": "Conversar",
+    "respostas_one": "{{count}} persona de la iglesia respondió",
+    "respostas_other": "{{count}} personas de la iglesia respondieron",
+    "primeira": "Sé la primera persona en responder",
+    "versao_aberta": "Mostrando en la {{versao}}"
   }
 }

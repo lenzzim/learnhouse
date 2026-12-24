@@ -8022,5 +8022,20 @@
     "areas_descricao": "لكل قسم موضوعه. سجّل الدخول لرؤية المحادثات.",
     "sessao_titulo": "تعذّر تجديد جلستك",
     "sessao_descricao": "سجّل الدخول مرة أخرى لتتابع من حيث توقفت."
+  },
+  "passagem": {
+    "titulo": "مقطع اليوم",
+    "continuar": "تابِع في القارئ",
+    "ler": "اقرأ المقطع",
+    "anotar": "دوِّن",
+    "conversar": "شارِك في الحديث",
+    "respostas_zero": "لم يُجب أحد من الكنيسة بعد",
+    "respostas_one": "أجاب شخص واحد من الكنيسة",
+    "respostas_two": "أجاب شخصان من الكنيسة",
+    "respostas_few": "أجاب {{count}} أشخاص من الكنيسة",
+    "respostas_many": "أجاب {{count}} شخصًا من الكنيسة",
+    "respostas_other": "أجاب {{count}} شخص من الكنيسة",
+    "primeira": "كن أول من يُجيب",
+    "versao_aberta": "يُعرض بترجمة {{versao}}"
   }
 }

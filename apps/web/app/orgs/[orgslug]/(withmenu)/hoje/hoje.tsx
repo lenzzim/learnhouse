@@ -20,6 +20,7 @@ import { CartaoProximoBatepapo } from '@components/Discipulei/Batepapos/CartaoPr
 import { ConviteEstudo } from '@components/Discipulei/ChamadaEstudo'
 import { CartaoParabens } from '@components/Discipulei/Aniversario/CartaoParabens'
 import { PedidoDia } from '@components/Discipulei/Aniversario/PedidoDia'
+import { CartaoPassagem } from '@components/Discipulei/Passagem/CartaoPassagem'
 import { feedSeguindo } from '@services/communities/social'
 import { ROTA_PESSOAS } from '@components/Discipulei/Social/comum'
 import {
@@ -168,6 +169,9 @@ export default function HojeClient({ orgslug }: { orgslug: string }) {
           {dataExtenso || ' '}
         </p>
       </header>
+
+      {/* O começo do dia; some quando não há passagem publicada. */}
+      <CartaoPassagem className="mt-8" />
 
       {/* Pessoa nova: dois começos possíveis, sem painéis vazios. */}
       {pessoaNova ? (

@@ -15,7 +15,7 @@ import {
   livroPorId,
   type Referencia,
 } from '@/lib/biblia/referencias'
-import { VERSOES, versaoPorId, type VersaoInfo } from '@/lib/biblia/versoes'
+import { CHAVE_VERSAO_LEITOR, VERSOES, versaoPorId, type VersaoInfo } from '@/lib/biblia/versoes'
 import {
   alternarVerso as alternarSelecao,
   codigoSelecao,
@@ -72,7 +72,7 @@ import { useInterfaceOculta, useLeituraImersiva } from '@components/Discipulei/N
 
 // Também lida pela tela Hoje ("Continue lendo").
 const CHAVE_ULTIMO = CHAVE_ULTIMO_CAPITULO
-const CHAVE_VERSAO = 'discipulei_biblia_versao'
+const CHAVE_VERSAO = CHAVE_VERSAO_LEITOR
 const CHAVE_ORIGINAL = 'discipulei_biblia_original'
 
 function lerArmazenado(chave: string): string | null {
