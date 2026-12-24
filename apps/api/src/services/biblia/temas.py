@@ -47,6 +47,8 @@ class Tema:
 class TemaDetectado:
     ids: List[str] = field(default_factory=list)
     extras: List[str] = field(default_factory=list)
+    # gatilhos como foram digitados (sem acento): sobem na ordem quem tem a palavra
+    digitadas: List[str] = field(default_factory=list)
 
 
 # id: (gatilhos pt · en · es, facetas pt · en · es) — "a, b" e "x,y | z"
@@ -54,42 +56,42 @@ _DADOS: Tuple[Tuple[str, Tuple[str, str, str], Tuple[str, str, str]], ...] = (
     ("medo",
      ("medo, temor, assust, pavor, receio", "fear, afraid, scared", "miedo, temor, asust"),
      ("medo,temor,temer,temas | pavor,espanto | coragem,animo,esforca | refugio,abrigo,fortaleza",
-      "fear,afraid | dismayed,terror | courage,strong | refuge,fortress",
+      "fear,afraid | dismayed,terror | courage | refuge,fortress",
       "miedo,temor,temas | espanto,pavor | esfuerzate,animo,valiente | refugio,fortaleza")),
     ("ansiedade",
-     ("ansie, preocup, aflit, nervos", "anxi, worr", "ansie, preocup, afan"),
+     ("ansie, ansios, preocup, aflit, nervos", "anxi, worr", "ansie, ansios, preocup, afan"),
      ("ansiosos,ansiedade,inquieto | cuidado,cuidados,preocupacao | paz,descanso,sossego | lancai,entregai,confiai",
-      "anxious,careful,careth | worry,thought | peace,rest | cast,trust",
+      "anxious,careful,careth | worry | peace | casting,care",
       "afanosos,afan,congoja,inquieto | cuidado,solicito | paz,descanso,reposo | echad,confiad,confia")),
     ("tristeza",
-     ("trist, luto, chor, deprim, desanim", "sad, grie, mourn, sorrow, depress", "trist, luto, llor, deprim, desanim"),
+     ("trist, luto, chor, deprim, desanim, consol", "sad, sadness, grie, mourn, sorrow, depress, comfort", "trist, luto, llor, deprim, desanim, consuel"),
      ("tristeza,triste,angustia | choro,chorar,lagrimas,pranto | consolo,consolar,consolacao | luto,lamento",
-      "sorrow,grief,heavy | weep,tears,mourn | comfort,comforted | brokenhearted,broken",
+      "sorrow,grief | weep,tears,mourn | comfort,comforted | brokenhearted",
       "tristeza,triste,angustia | llanto,llorar,lagrimas | consuelo,consolar,consolacion | luto,lamento")),
     ("solidao",
-     ("solid, sozinh, abandon, rejeit", "lonel, alone, forsak, abandon, reject", "soled, solo, abandon, rechaz"),
-     ("desampararei,desamparo,abandonar,deixarei | sozinho,solitario | orfaos,desolado",
-      "forsake,forsaken,leave | alone,desolate | fatherless,orphans",
-      "desamparare,desamparo,dejare | solo,solitario,desolado | huerfanos")),
+     ("solidao, solitari, sozinh, abandon, rejeit", "lonel, alone, forsak, abandon, reject", "soled, solitari, abandon, rechaz"),
+     ("desampararei,desamparo,abandonar | sozinho,solitario | orfaos,desolado",
+      "forsake,forsaken | alone,desolate | fatherless,orphans",
+      "desamparare,desamparo | solitario,desolado | huerfanos")),
     ("perdao",
      ("perdo, perdao", "forgiv, pardon", "perdon"),
-     ("perdao,perdoar,perdoai | remissao,purificar,lavar | misericordia,compaixao | ofensas,dividas,transgressoes",
+     ("perdao,perdoar,perdoai | remissao,purificar | misericordia,compaixao | ofensas,dividas,transgressoes",
       "forgive,forgiveness,forgiven | pardon,cleanse,remission | mercy,compassion | trespasses,debts,iniquity",
-      "perdon,perdonar,perdonad | remision,limpiar,lavar | misericordia,compasion | ofensas,deudas,transgresiones")),
+      "perdon,perdonar,perdonad | remision,limpiar | misericordia,compasion | ofensas,deudas,transgresiones")),
     ("culpa",
      ("culp, arrepend, remorso, vergonh", "guilt, repent, shame, remorse", "culp, arrepent, verguen, remordim"),
      ("arrependimento,arrependei,arrepender | confessar,confissao | culpa,vergonha | pecado,pecados,iniquidade",
       "repent,repentance | confess | guilt,shame | sin,sins,iniquity",
       "arrepentimiento,arrepentios,arrepentir | confesar,confesamos | culpa,verguenza | pecado,pecados,iniquidad")),
     ("forca",
-     ("cansa, fraquez, exaust, esgot, forca", "tired, weary, weak, exhaust, strength", "cansa, debil, agota, fuerza"),
+     ("cansa, fraco, fraca, fraquez, exaust, esgot, forca", "tired, weary, weak, exhaust, strength", "cansa, debil, agota, fuerza"),
      ("forca,forcas,fortalece,fortalecer | cansado,cansados,fatigado | fraqueza,fraco | descanso,aliviarei,renovam",
-      "strength,strengthen | weary,faint | weak,weakness | rest,renew",
+      "strength,strengthen | weary,faint | weak,weakness | renew,renewed",
       "fuerza,fuerzas,fortalece | cansados,trabajados,fatiga | debilidad,debil,flaco | descanso,reposo,renovaran")),
     ("paz",
      ("paz, calma, sereni, tranquil", "peace, calm", "paz, calma, sereni, tranquil"),
      ("paz | descanso,sossego,tranquilo | confianca,confiar | quietude,calma",
-      "peace | rest,quiet,still | trust | calm",
+      "peace | quiet | trust | calm",
       "paz | descanso,reposo,quietud | confianza,confiar | calma,sosiego")),
     ("esperanca",
      ("esperan", "hope", "esperanz"),
@@ -102,7 +104,7 @@ _DADOS: Tuple[Tuple[str, Tuple[str, str, str], Tuple[str, str, str]], ...] = (
       "faith,believe | doubt,unbelief | trust | faithful",
       "fe,creer,cree | duda,dudar,incredulidad | confiar,confianza | fiel,fidelidad")),
     ("amor",
-     ("amor, amad, amar", "love, belov", "amor, amad, amar"),
+     ("amor, amad", "love, belov", "amor, amad"),
      ("amor,amar,caridade,amou | graca | misericordia,benignidade,bondade | amado,amados",
       "love,loved,charity | grace | mercy,lovingkindness,kindness | beloved",
       "amor,amar,caridad,amo | gracia | misericordia,benignidad,bondad | amado,amados")),
@@ -113,31 +115,31 @@ _DADOS: Tuple[Tuple[str, Tuple[str, str, str], Tuple[str, str, str]], ...] = (
       "marriage,married,marry | husband,husbands | wife,wives",
       "matrimonio,casarse,casados | marido,maridos | mujer,esposa,mujeres")),
     ("familia",
-     ("famil, filhos, filhas, criancas, educar", "family, children, parent, household", "famil, hijos, hijas, ninos, criar"),
-     ("filhos,filhas,filho | pais,mae | casa,familia | ensina,instrui,educai",
-      "children,son,daughter | father,mother,parents | house,household | train,teach",
-      "hijos,hijas,hijo | padres,madre | casa,familia | instruye,ensena,criad")),
+     ("famil, criancas, educar", "family, parent, household", "famil, ninos, criar"),
+     ("familia,familias | criancas,menino,meninos | ensina,instrui,educai | honra,honrai",
+      "family,families,household | children,child | train,teach | honour,honor",
+      "familia,familias | ninos,nino,muchacho | instruye,ensena | honra,honrad")),
     ("provisao",
-     ("dinheir, divid, financ, pobrez, provis, sustent, emprego", "money, debt, financ, poverty, provi",
+     ("dinheir, divida, financ, pobrez, provis, sustent, emprego", "money, debt, financ, poverty, provi",
       "dinero, deuda, financ, pobreza, provis, sustent"),
      ("dinheiro,riquezas,rico,ricos | pobre,pobres,necessitado | suprira,prover,sustento | tesouro,tesouros",
       "money,riches,rich | poor,needy | supply,provide | treasure",
       "dinero,riquezas,rico | pobre,pobres,necesitado | suplira,proveer,sustento | tesoro,tesoros")),
     ("trabalho",
      ("trabalh, empreg", "work, job, labour, labor", "trabaj, empleo"),
-     ("trabalho,trabalhar,trabalhai | obra,obras | diligente,diligencia | fruto,salario",
-      "work,labour,labor | works | diligent | wages,fruit",
-      "trabajo,trabajar | obra,obras | diligente,diligencia | salario,fruto")),
+     ("trabalho,trabalhar,trabalhai | obra,obras | diligente,diligencia | salario",
+      "work,labour,labor | works | diligent | wages,hire",
+      "trabajo,trabajar | obra,obras | diligente,diligencia | salario")),
     ("doenca",
      ("doen, enferm, cura, curar, saude, hospit", "sick, ill, heal, health, disease", "enferm, cura, sana, salud, hospit"),
      ("doenca,enfermidade,enfermo,doente | curar,cura,sarar,sarou | saude | dor,dores",
       "sickness,sick,disease,infirmity | heal,healed,healing | health | pain",
       "enfermedad,enfermo,dolencia | sanar,sano,sanidad,curar | salud | dolor,dolores")),
     ("raiva",
-     ("raiva, ira, irad, odio, rancor, magoa", "anger, angry, wrath, hate, bitter, resent", "ira, enoj, odio, rencor, amargura"),
-     ("ira,irar,irados | raiva,furor,colera | odio,rancor,amargura | mansidao,manso,paciencia",
+     ("raiva, irad, odio, rancor, magoa, amargur", "anger, angry, wrath, hate, bitter, resent", "airad, enoj, odio, rencor, amargura"),
+     ("irado,irados,iracundo | raiva,furor,colera,indignacao | odio,rancor,amargura | mansidao,manso,paciencia",
       "anger,angry | wrath,fury | hatred,bitterness | meek,meekness,patience",
-      "ira,airaos,enojo | furor,colera | odio,rencor,amargura | mansedumbre,manso,paciencia")),
+      "airaos,enojo,enojado | furor,colera,indignacion | odio,rencor,amargura | mansedumbre,manso,paciencia")),
     ("tentacao",
      ("tenta, vicio, pornog, lascivi", "tempt, lust, addict", "tenta, vicio, lujuria"),
      ("tentacao,tentado,tentar | escape,livrar,fugi | concupiscencia,cobica | resisti,vigiai",
@@ -147,11 +149,11 @@ _DADOS: Tuple[Tuple[str, Tuple[str, str, str], Tuple[str, str, str]], ...] = (
      ("sabedor, sabio, decis, decid, escolh, conselh, direc",
       "wisdom, wise, decision, decide, choose, guidance, counsel",
       "sabidur, sabio, decis, decid, escog, consej, direcc"),
-     ("sabedoria,sabio,entendimento | conselho,conselhos | caminho,veredas,endireitara | guiar,guiara,conduzira",
-      "wisdom,wise,understanding | counsel | way,paths,direct | guide,lead",
-      "sabiduria,sabio,inteligencia | consejo,consejos | camino,veredas,enderezara | guiara,guiar,conducira")),
+     ("sabedoria,sabio,entendimento | conselho,conselhos | veredas,endireitara | guiara,conduzira",
+      "wisdom,wise,understanding | counsel | paths,direct | guide",
+      "sabiduria,sabio,inteligencia | consejo,consejos | veredas,enderezara | guiara,conducira")),
     ("gratidao",
-     ("gratid, grato, agradec", "grat, thank", "gratitud, agradec, gracias"),
+     ("gratid, grato, agradec", "gratef, gratitud, thank", "gratitud, agradec, gracias"),
      ("gracas,agradecer,agradecimento | louvor,louvar,louvai | bendizei,bendito | alegria,alegrai",
       "thanks,thanksgiving,thankful | praise | bless,blessed | rejoice,joy",
       "gracias,agradecer | alabanza,alabar,alabad | bendecid,bendito | alegria,gozaos")),
@@ -161,11 +163,11 @@ _DADOS: Tuple[Tuple[str, Tuple[str, str, str], Tuple[str, str, str]], ...] = (
       "salvation,saved,save | eternal life | grace | redemption,ransom,redeem",
       "salvacion,salvo,salvar | vida eterna | gracia | redencion,rescate,redimir")),
     ("morte",
-     ("morte, morrer, morr, falec, ceu, eternid", "death, die, dying, heaven, eternal",
-      "muerte, morir, muer, falleci, cielo, eternid"),
-     ("morte,morrer,morreu | ressurreicao,ressuscitar | vida eterna | ceu,ceus,morada",
-      "death,die,dead | resurrection,raised | eternal life,everlasting | heaven,mansions",
-      "muerte,morir,muerto | resurreccion,resucitar | vida eterna | cielo,cielos,moradas")),
+     ("morte, morrer, morr, falec, eternid", "death, die, dying, eternal",
+      "muerte, morir, muer, falleci, eternid"),
+     ("morte,morrer,morreu | ressurreicao,ressuscitar | vida eterna | morada,moradas",
+      "death,die,dead | resurrection,raised | eternal life,everlasting | mansions",
+      "muerte,morir,muerto | resurreccion,resucitar | vida eterna | moradas")),
     ("sofrimento",
      ("sofr, provac, dificul, crise, injustic", "suffer, trial, hardship, persecut", "sufr, prueba, dificul, crisis, persecu"),
      ("sofrimento,sofrer,aflicao,aflicoes | provacao,provacoes,prova | perseverar,perseveranca,paciencia | tribulacao,tribulacoes",
@@ -173,9 +175,9 @@ _DADOS: Tuple[Tuple[str, Tuple[str, str, str], Tuple[str, str, str]], ...] = (
       "sufrimiento,padecer,aflicion | prueba,pruebas | paciencia,perseverar | tribulacion,tribulaciones")),
     ("oracao",
      ("oracao, orar, clamar", "pray, prayer", "oracion, orar, clamar"),
-     ("oracao,orar,orai | clamar,clamor,clamei | pedir,pedi,rogai | ouvira,ouve,responde",
-      "prayer,pray | cry,cried | ask,seek | hear,answer",
-      "oracion,orar,orad | clamar,clamor | pedid,pedir,rogad | oira,oye,respondera")),
+     ("oracao,orar,orai | clamar,clamor,clamei | rogai,suplica,suplicas",
+      "prayer,pray | cry,cried | supplication,supplications",
+      "oracion,orar,orad | clamar,clamor | ruego,suplica,ruegos")),
 )
 
 
@@ -222,6 +224,8 @@ def detectar_tema(consulta: str) -> Optional[TemaDetectado]:
         if tema is not None:
             if tema not in d.ids and len(d.ids) < MAX_TEMAS:
                 d.ids.append(tema)
+            if tema in d.ids and palavra not in d.digitadas and len(d.digitadas) < MAX_TEMAS:
+                d.digitadas.append(palavra)
             continue
         if len(palavra) < 3 or palavra in _VAZIAS_TODAS or palavra in PERGUNTA:
             continue
@@ -231,13 +235,20 @@ def detectar_tema(consulta: str) -> Optional[TemaDetectado]:
 
 
 def consultas_do_tema(d: TemaDetectado) -> Dict[str, Consulta]:
-    """Uma consulta por idioma: um termo por faceta dos temas, mais as extras; basta um."""
+    """Uma consulta por idioma: um termo por faceta dos temas (basta uma), depois
+    as extras e as palavras digitadas, que só contam para a ordem.
+
+    Destaque estrito: só as formas listadas (e o que começa por elas, 5+ letras).
+    """
     out: Dict[str, Consulta] = {}
     for idioma in IDIOMAS:
         termos: List[Termo] = []
         for id_ in d.ids:
             for faceta in TEMAS[id_].facetas[idioma]:
                 termos.append(Termo(faceta[0], variacoes=list(faceta[1:]), original=faceta[0]))
-        termos += [Termo(x, original=x) for x in d.extras]
-        out[idioma] = Consulta(termos=termos, minimo=1)
+        essenciais = len(termos)
+        for x in [*d.extras, *d.digitadas]:
+            if all(t.palavra != x for t in termos[essenciais:]):
+                termos.append(Termo(x, original=x))
+        out[idioma] = Consulta(termos=termos, minimo=1, essenciais=essenciais, estrito=True)
     return out

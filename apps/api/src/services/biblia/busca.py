@@ -147,6 +147,11 @@ class Consulta:
     excluir: List[str] = field(default_factory=list)
     # quantos termos bastam (busca por tema: 1); None = regra da busca ampla
     minimo: Optional[int] = None
+    # tema: pelo menos um dos primeiros ``essenciais`` termos (as facetas) precisa
+    # bater; os demais (extras, palavras digitadas) só contam para a ordem
+    essenciais: Optional[int] = None
+    # destaque só das formas listadas (tema), sem a raiz grosseira
+    estrito: bool = False
 
     @property
     def vazia(self) -> bool:
@@ -208,7 +213,13 @@ def _raiz(p: str) -> str:
 def destacar(texto: str, consulta: Consulta) -> List[Tuple[int, int]]:
     """Intervalos [início, fim) das palavras do versículo que casam com a consulta."""
     alvos: List[Tuple[str, bool]] = []
-    for t in consulta.termos:
+    if consulta.estrito:
+        # tema: a forma exata, ou o que começa por ela quando tem 5+ letras
+        for t in consulta.termos:
+            for forma in [t.palavra, *t.variacoes]:
+                for w in normalizar(forma).split():
+                    alvos.append((w, len(w) >= 5))
+    for t in ([] if consulta.estrito else consulta.termos):
         if t.prefixo:
             alvos.append((t.palavra, True))
         else:

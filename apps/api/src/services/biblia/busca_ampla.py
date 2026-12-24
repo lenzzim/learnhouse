@@ -163,6 +163,8 @@ async def _ampla_like(
         minimo = c.minimo if c.minimo is not None else minimo_palavras(total)
         if total and n < minimo:
             continue
+        if c.essenciais and not any(_bate(t, palavras) for t in c.termos[: c.essenciais]):
+            continue
         achados.append(Achado(r.book, r.chapter, r.verse, r.version, r.text, r.book_order, n, total))
     return escolher_por_versiculo(a for a in achados if (a.livro, a.capitulo, a.verso) not in fora)
 
@@ -220,7 +222,8 @@ def sql_ampla(
         dic = DICIONARIOS[idioma]  # lista fechada
         cols: List[str] = []
         termos: List[str] = []
-        for t in c.termos:
+        essenciais: List[str] = []  # facetas do tema: pelo menos uma precisa bater
+        for i, t in enumerate(c.termos):
             if t.prefixo:
                 raiz = re.sub(r"[^a-z0-9]", "", t.palavra)
                 if not raiz:
@@ -233,6 +236,8 @@ def sql_ampla(
             nome = f"t{len(termos)}"
             cols.append(f"{expr} AS {nome}")
             termos.append(f"q.{nome}")
+            if c.essenciais and i < c.essenciais:
+                essenciais.append(f"q.{nome}")
         frases: List[str] = []
         for f in c.frases:
             nome = f"f{len(frases)}"
@@ -262,9 +267,13 @@ def sql_ampla(
             minimo = f"CAST({par(int(c.minimo))} AS integer)"
         else:
             minimo = f"CAST(CASE WHEN ({total}) <= 2 THEN ({total}) ELSE ceil(0.6 * ({total})) END AS integer)"
+        if essenciais:
+            ess = " + ".join(f"(CASE WHEN numnode({q}) > 0 AND v.tsv @@ {q} THEN 1 ELSE 0 END)" for q in essenciais)
+        else:
+            ess = "1"
         blocos.append(
             "SELECT v.book, v.chapter, v.verse, v.version, v.text, v.book_order, "
-            f"{palavras} AS palavras, {total} AS total_palavras, {minimo} AS minimo, {rank} AS rank "
+            f"{palavras} AS palavras, {total} AS total_palavras, {minimo} AS minimo, {ess} AS essenciais, {rank} AS rank "
             f"FROM bible_verse v, {cte} q WHERE {' AND '.join(where)}{filtro}"
         )
     if not blocos:
@@ -289,7 +298,7 @@ def sql_ampla(
     ordem_versao = " ".join(f"WHEN '{v}' THEN {i}" for v, i in _ORDEM_VERSAO.items())
     base = (
         f"WITH {', '.join(ctes)}, todos AS ({' UNION ALL '.join(blocos)}), "
-        "validos AS (SELECT * FROM todos t WHERE (t.total_palavras = 0 OR t.palavras >= t.minimo)"
+        "validos AS (SELECT * FROM todos t WHERE (t.total_palavras = 0 OR t.palavras >= t.minimo) AND t.essenciais >= 1"
         f"{corte}), "
         "melhor AS (SELECT DISTINCT ON (w.book, w.chapter, w.verse) w.* FROM validos w "
         f"ORDER BY w.book, w.chapter, w.verse, (w.palavras = w.total_palavras) DESC, w.palavras DESC, w.rank DESC, "

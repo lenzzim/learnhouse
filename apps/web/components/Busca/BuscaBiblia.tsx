@@ -152,8 +152,37 @@ export default function BuscaBiblia() {
     const texto = entrada.trim()
     if (!texto) return
     gravarBuscaNoAparelho(texto)
-    atualizar({ q: texto, page: null, v })
+    atualizar({ q: texto, page: null, v, x: null })
   }
+
+  // tema detectado: aparece com ou sem resultado, para nunca prender a pessoa num modo
+  const nomesTema = res?.tema?.length ? res.tema.map((id) => t(`busca.temas.${id}`)).join(' · ') : ''
+  const linhaTema = nomesTema ? (
+    <div className="mb-3 flex flex-wrap items-center gap-x-3 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-xs text-[var(--text-2)]">
+      {res?.por_tema ? (
+        <>
+          <p className="py-2">
+            <bdi>{t('busca.por_tema', { temas: nomesTema })}</bdi>
+          </p>
+          <button
+            type="button"
+            onClick={() => atualizar({ x: '1', page: null })}
+            className="min-h-11 font-medium text-[var(--text)] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
+          >
+            {t('busca.so_as_palavras')}
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          onClick={() => atualizar({ x: null, page: null })}
+          className="min-h-11 text-start font-medium text-[var(--text)] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
+        >
+          <bdi>{t('busca.buscar_por_tema', { temas: nomesTema })}</bdi>
+        </button>
+      )}
+    </div>
+  ) : null
 
   return (
     <div className="mx-auto w-full max-w-[760px] px-4 pb-16 pt-6 text-[var(--text)] sm:pt-10">
@@ -250,35 +279,13 @@ export default function BuscaBiblia() {
         ) : erro ? (
           <p className="py-10 text-center text-sm text-[var(--text-2)]">{t('busca.erro')}</p>
         ) : res && res.total === 0 ? (
-          <p className="py-10 text-center text-sm text-[var(--text-2)]">{t('busca.biblia_vazia', { query: q })}</p>
+          <>
+            {linhaTema}
+            <p className="py-10 text-center text-sm text-[var(--text-2)]">{t('busca.biblia_vazia', { query: q })}</p>
+          </>
         ) : res ? (
           <>
-            {res.tema && res.tema.length > 0 && (
-              <div className="mb-3 flex flex-wrap items-center gap-x-3 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 text-xs text-[var(--text-2)]">
-                {res.por_tema ? (
-                  <>
-                    <p className="py-2">
-                      <bdi>{t('busca.por_tema', { temas: res.tema.map((id) => t(`busca.temas.${id}`)).join(' · ') })}</bdi>
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => atualizar({ x: '1', page: null })}
-                      className="min-h-11 font-medium text-[var(--text)] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
-                    >
-                      {t('busca.so_as_palavras')}
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => atualizar({ x: null, page: null })}
-                    className="min-h-11 text-start font-medium text-[var(--text)] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
-                  >
-                    <bdi>{t('busca.buscar_por_tema', { temas: res.tema.map((id) => t(`busca.temas.${id}`)).join(' · ') })}</bdi>
-                  </button>
-                )}
-              </div>
-            )}
+            {linhaTema}
             <p className="mb-3 text-xs text-[var(--text-2)]">
               {t('busca.n_versiculos', { count: res.total })}
               {versaoPedida ? ` · ${versaoPedida.sigla}` : ''}

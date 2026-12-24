@@ -46,3 +46,22 @@ test('textos do tema nos quatro idiomas', () => {
     for (const id of TEMAS) assert.ok(b.temas?.[id], `${idioma}: busca.temas.${id}`)
   }
 })
+
+test('linha do tema também quando não há resultado', () => {
+  const fonte = ler('components/Busca/BuscaBiblia.tsx')
+  assert.match(fonte, /const linhaTema =/)
+  assert.ok(fonte.split('{linhaTema}').length - 1 >= 2)
+})
+
+test('busca nova sai do modo só as palavras', () => {
+  const fonte = ler('components/Busca/BuscaBiblia.tsx')
+  const inicio = fonte.indexOf('const enviar = ')
+  assert.match(fonte.slice(inicio, fonte.indexOf('\n  }\n', inicio)), /atualizar\(\{ q: texto, page: null, v, x: null \}\)/)
+})
+
+test('busca geral mostra o tema e a saída para as palavras', () => {
+  const fonte = ler('app/orgs/[orgslug]/(withmenu)/search/page.tsx')
+  assert.ok(fonte.includes("t('busca.por_tema'"))
+  assert.ok(fonte.includes("t('busca.so_as_palavras')"))
+  assert.ok(fonte.includes('&x=1'))
+})

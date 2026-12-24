@@ -8,7 +8,7 @@ import json
 
 import pytest
 
-from src.services.biblia.busca import buscar_biblia, indexar_versao
+from src.services.biblia.busca import buscar_biblia, destacar, indexar_versao
 from src.services.biblia.busca_ampla import buscar_ampla, consultas_por_idioma, sql_ampla
 from src.services.biblia.temas import TEMAS, consultas_do_tema, detectar_tema
 
@@ -30,6 +30,8 @@ async def biblias(db, tmp_path):
     ))
     _livro(tmp_path, "kjv", "ISA", _isa41("Fear thou not; for I am with thee: be not dismayed; for I am thy God."))
     _livro(tmp_path, "blivre", "GEN", [["No princípio criou Deus os céus e a terra."]])
+    _livro(tmp_path, "blivre", "1CO", [[""]] * 12 + [[""] * 3 + ["O amor é paciente, o amor é bondoso."]])
+    _livro(tmp_path, "blivre", "PSA", [[""]] * 135 + [["Louvai ao Senhor, porque ele é bom; a sua bondade dura para sempre."]])
     for v in ("blivre", "kjv"):
         await indexar_versao(db, str(tmp_path), v)
 
@@ -109,3 +111,55 @@ class TestBusca:
         res = await buscar_biblia(db, "medo", "blivre", escopo="versao")
         assert res.tema == []
         assert res.por_tema is False
+
+
+class TestRevisao:
+    """Achados da revisão final (vocabulário, extras, destaque, ordem)."""
+
+    def test_falsos_positivos(self):
+        assert detectar_tema("Deus irá suprir") is None
+        assert detectar_tema("no solo de pan") is None
+        assert detectar_tema("assim na terra como no céu") is None
+        assert detectar_tema("filhos de Israel") is None
+        assert detectar_tema("reino dividido") is None
+        assert detectar_tema("amargura").ids == ["raiva"]
+        for idioma in ("pt", "es"):
+            assert all("ira" not in f for f in TEMAS["raiva"].facetas[idioma])
+
+    def test_gatilhos_que_faltavam(self):
+        assert detectar_tema("estou ansioso").ids == ["ansiedade"]
+        assert detectar_tema("ansiosa").ids == ["ansiedade"]
+        assert detectar_tema("versículos de consolo").ids == ["tristeza"]
+        assert detectar_tema("solitário").ids == ["solidao"]
+        assert detectar_tema("sadness").ids == ["tristeza"]
+        assert detectar_tema("fraco").ids == ["forca"]
+
+    def test_palavra_digitada_sobe(self):
+        c = consultas_do_tema(detectar_tema("amor"))["pt"]
+        assert c.essenciais == len(TEMAS["amor"].facetas["pt"])
+        assert c.termos[-1].palavra == "amor"
+
+    def test_sql_exige_faceta(self):
+        q = sql_ampla(consultas_do_tema(detectar_tema("medo de altura")), None, None, "relevancia", 1, 20)
+        assert "AS essenciais" in q.pagina
+        assert "t.essenciais >= 1" in q.pagina
+
+    def test_destaque_estrito(self):
+        en = consultas_do_tema(detectar_tema("medo"))["en"]
+        marcadas = lambda texto, c: [texto[i:j] for i, j in destacar(texto, c)]
+        assert marcadas("Fear thou not; for I am with thee", en) == ["Fear"]
+        pt = consultas_do_tema(detectar_tema("medo"))["pt"]
+        assert marcadas("Esforça-te, e anime-se o teu coração", pt) == ["Esforça"]
+        sal = consultas_do_tema(detectar_tema("salvação"))["pt"]
+        assert marcadas("para que tenha a vida eterna", sal) == ["vida", "eterna"]
+
+    async def test_extra_sozinha_nao_entra(self, db, biblias):
+        res = await buscar_ampla(db, "medo de Deus", "blivre")
+        codigos = [v.codigo for v in res.versiculos]
+        assert "ISA.41.10" in codigos
+        assert "GEN.1.1" not in codigos
+
+    async def test_digitada_primeiro(self, db, biblias):
+        res = await buscar_ampla(db, "amor", "blivre")
+        codigos = [v.codigo for v in res.versiculos]
+        assert codigos.index("1CO.13.4") < codigos.index("PSA.136.1")
