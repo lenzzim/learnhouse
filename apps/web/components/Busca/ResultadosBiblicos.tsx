@@ -73,6 +73,9 @@ export interface BibliaResultadoApi {
   recuo: boolean
   provedor?: string | null
   referencia?: string | null
+  /** temas detectados na consulta (busca ampla) e se a busca usou as palavras deles */
+  tema?: string[]
+  por_tema?: boolean
   total: number
   page: number
   limit: number

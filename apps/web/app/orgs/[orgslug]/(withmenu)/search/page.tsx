@@ -598,6 +598,17 @@ function SearchPage() {
           {t('busca.tipos.biblia')}
           <span className="text-[var(--text-2)] font-normal normal-case tracking-normal">({biblia.total})</span>
         </h2>
+        {biblia.por_tema && biblia.tema?.length ? (
+          <div className="mb-2 flex flex-wrap items-center gap-x-3 text-xs text-[var(--text-2)]">
+            <bdi>{t('busca.por_tema', { temas: biblia.tema.map((id) => t(`busca.temas.${id}`)).join(' · ') })}</bdi>
+            <Link
+              href={getUriWithOrg(renderContext.orgSlug, `/biblia/buscar?q=${encodeURIComponent(urlQuery)}&x=1`)}
+              className="inline-flex min-h-11 items-center text-[var(--text)] underline decoration-[var(--link-underline)] underline-offset-4"
+            >
+              {t('busca.so_as_palavras')}
+            </Link>
+          </div>
+        ) : null}
         <ListaVersiculos resultado={biblia} hrefVersiculo={(v) => hrefLeitor(v.codigo)} limite={limite} />
         <div className="mt-2 flex flex-wrap items-center gap-x-4">
           {limite && biblia.total > limite ? (

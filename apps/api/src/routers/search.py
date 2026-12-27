@@ -123,7 +123,9 @@ async def api_search_passage(
         "recua para a versão aberta do idioma. Consulta que é referência devolve "
         "só `referencia` (abrir no leitor). `escopo=todas` (padrão): busca em todas "
         "as versões abertas (pt, en, es), aceita parte das palavras e mostra o texto "
-        "na versão pedida ou na aberta do idioma dela; `escopo=versao`: só a versão pedida."
+        "na versão pedida ou na aberta do idioma dela; `escopo=versao`: só a versão pedida. "
+        "Na busca ampla, pergunta com tema (\"quando estou com medo\") busca pelas palavras "
+        "do tema (`tema`, `por_tema`); `exato=true` busca só as palavras digitadas."
     ),
 )
 async def api_search_bible(
@@ -134,6 +136,7 @@ async def api_search_bible(
     livro: str | None = Query(default=None, max_length=3),
     ordem: str = Query(default="relevancia", pattern="^(relevancia|canonica)$"),
     escopo: str = Query(default="todas", pattern="^(todas|versao)$"),
+    exato: bool = Query(default=False),
     page: int = Query(default=1, ge=1, le=200),
     limit: int = Query(default=20, ge=1, le=50),
     db_session: AsyncSession = Depends(get_db_session),
@@ -155,7 +158,7 @@ async def api_search_bible(
         versao = ABERTA_DO_IDIOMA.get(lic.idioma if lic else "pt", "blivre")
     res = await buscar_biblia(
         db_session, query, versao, testamento=testamento, livro=livro,
-        page=page, limit=limit, ordem=ordem, escopo=escopo,
+        page=page, limit=limit, ordem=ordem, escopo=escopo, exato=exato,
     )
     if versao != pedida:
         res.versao = pedida

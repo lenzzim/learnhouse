@@ -39,6 +39,8 @@ export interface BuscaBibliaParams {
   ordem?: 'relevancia' | 'canonica'
   /** 'todas' (padrão da API): todas as versões abertas; 'versao': só a pedida. */
   escopo?: 'todas' | 'versao'
+  /** true: só as palavras digitadas, sem a busca por tema. */
+  exato?: boolean
   page?: number
   limit?: number
 }
@@ -51,6 +53,7 @@ export async function searchBible(params: BuscaBibliaParams, access_token?: any)
   if (params.livro) q.set('livro', params.livro)
   if (params.ordem && params.ordem !== 'relevancia') q.set('ordem', params.ordem)
   if (params.escopo === 'versao') q.set('escopo', 'versao')
+  if (params.exato) q.set('exato', 'true')
   q.set('page', String(params.page ?? 1))
   q.set('limit', String(params.limit ?? 20))
   const result: any = await fetch(
